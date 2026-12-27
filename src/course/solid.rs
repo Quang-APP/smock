@@ -258,7 +258,7 @@ impl Solid {
 pub struct Light { pub dir: Vec3, pub fill: f32, /// 0: smooth. Otherwise that many even steps.
     pub steps: u8, /// A shadow on the ground at this height.
     pub floor: Option<f32> }
-impl Default for Light { fn default() -> Self { Self { dir: vec3(-0.5, 0.9, 0.62), fill: 0.34, steps: 0, floor: None } } }
+impl Default for Light { fn default() -> Self { Self { dir: vec3(-0.5, 0.9, 0.62), fill: 0.46, steps: 0, floor: None } } }
 
 /// A picture of the model, on nothing. Drawn on the processor; it is small and only drawn when something moved.
 pub fn picture(m: &Model, v: &View, light: &Light, w: usize, h: usize) -> Vec<u8> {
@@ -266,7 +266,8 @@ pub fn picture(m: &Model, v: &View, light: &Light, w: usize, h: usize) -> Vec<u8
     let (ww, hh) = (w * 2, h * 2);
     let mut z = vec![f32::MAX; ww * hh];
     let mut col = vec![[0f32; 3]; ww * hh];
-    let l = light.dir.normalize();
+    // For drawing from, the light stands behind the left shoulder, wherever one looks from.
+    let l = if light.floor.is_none() && light.steps == 0 { let (r, u, f) = v.cam.axes(); (u * 0.85 - r * 0.55 - f * 0.4).normalize() } else { light.dir.normalize() };
     let eye = v.cam.eye();
     let shade = |n: Vec3, p: Vec3, tone: [f32; 3]| {
         let n = if n.dot(eye - p) < 0.0 { -n } else { n };

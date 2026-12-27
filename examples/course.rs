@@ -1,6 +1,6 @@
 //! Runs the course without a window and takes pictures of it: `course <folder> [vi] [what…]`.
 //! what: home, practice, past, or lesson:step:time[:good|poor|learner[:next]].
-use egui::{Pos2, Rect, pos2, vec2};
+use egui::{Pos2, Rect, vec2};
 use glam::Vec2;
 use smock::{course::{Class, drills::PAGE, front::Page, geo::Rng, judge::Aim, plan::{Step, plan}, room::{Phase, Run}, sim, solid::Need}, gpu::Gpu, i18n, ui::theme};
 use std::sync::Arc;
@@ -40,9 +40,11 @@ impl Lab {
     /// Draws what the page asks for, through the same door as a real pen.
     fn draw(&mut self, hand: sim::Hand, r: &mut Rng) {
         let ways: Vec<Vec<Vec2>> = { let run = self.run(); match &run.page.form {
-            Some(f) => { let over = run.page.aims.is_empty() && matches!(run.is(), Step::Drill { with, .. } if with.text("help", "none") == "over"); smock::course::drills::order(f).into_iter().filter(|i| f.parts[*i].need == Need::Must).map(|i| f.parts[i].line.points().into_iter().map(|p| p + if over { Vec2::ZERO } else { f.to }).collect()).collect() }
+            Some(f) => { let through = matches!(run.is(), Step::Drill { with, .. } if with.on("through")); let over = run.page.aims.is_empty() && matches!(run.is(), Step::Drill { with, .. } if with.text("help", "none") == "over"); smock::course::drills::order(f).into_iter().filter(|i| f.parts[*i].need == Need::Must || through && f.parts[*i].need == Need::Behind).map(|i| f.parts[i].line.points().into_iter().map(|p| p + if over { Vec2::ZERO } else { f.to }).collect()).collect() }
             None => run.page.aims.iter().map(|a| match a { Aim::Round(e, _) => e.arc(0.3, 12.9), a => a.points() }).collect() } };
-        for w in ways { let s = hand.draw(&if w.len() == 1 { vec![w[0], w[0] + Vec2::splat(0.5)] } else { w }, r);
+        let kinds: Vec<u8> = self.run().page.aims.iter().map(|a| if let Aim::Weight(_, _, k) = a { *k } else { 9 }).collect();
+        for (wi, w) in ways.into_iter().enumerate() { let mut s = hand.draw(&if w.len() == 1 { vec![w[0], w[0] + Vec2::splat(0.5)] } else { w }, r);
+            if let Some(k) = kinds.get(wi).filter(|k| **k < 9) && hand.speed > 500.0 { let n = s.dots.len() as f32; for (i, d) in s.dots.iter_mut().enumerate() { let u = i as f32 / n; d.k = match k { 0 => 0.1 + 0.7 * u, 1 => 0.8 - 0.7 * u, 2 => 0.1 + 0.7 * (u * 3.14).sin(), _ => 0.18 }; } }
             let rect = self.run().rect; let k = rect.width() / PAGE.x; let to = |p: Vec2| rect.min + vec2(p.x, p.y) * k;
             let t0 = self.t; let c = &mut self.c; assert!(c.over(to(s.dots[0].p)) || !rect.contains(to(s.dots[0].p)));
             c.press(to(s.dots[0].p), 0, s.dots[0].k, false, t0); for d in &s.dots[1..] { c.moved(to(d.p), d.k, t0 + d.t as f64); } c.release(); self.frame(0.05, None); }
@@ -84,7 +86,7 @@ fn walk(l: &mut Lab, only: Option<usize>) {
     for (i, le) in plan().lessons.iter().enumerate() { if only.is_some_and(|o| o != i) { continue; } for (hn, h) in [("sure", sim::SURE), ("learner", sim::LEARNER), ("poor", sim::Hand { miss: 34.0, ..sim::POOR })] {
         l.c.run = Some(Run::lesson(i, &l.c.store)); let mut tally = [0; 3]; let mut n = 0; let mut unread = 0;
         while l.c.run.is_some() { n += 1; assert!(n < 400, "stuck in {} at {}", le.id, l.run().step);
-            let t = std::time::Instant::now(); l.frame(0.05, None); slow = slow.max(t.elapsed().as_secs_f64());
+            let t = std::time::Instant::now(); l.frame(0.05, None); if t.elapsed().as_secs_f64() > slow { slow = t.elapsed().as_secs_f64(); if slow > 0.05 { println!("   {} ms in {} {:?}", (slow * 1000.0) as u32, le.id, l.c.run.as_ref().map(|r| (r.step, r.phase))); } }
             if l.c.run.is_none() { break; }
             let me = l.run(); let (phase, step) = (me.phase, me.is().clone());
             if let (Step::Drill { .. }, Phase::Draw) = (&step, phase) && me.strokes.is_empty() && !me.ready() { l.draw(h, &mut r); }

@@ -132,12 +132,12 @@ pub fn draw(name: &str, b: &Bag, s: &mut Stage<'_>) -> f32 {
             let flat = b.on("grow"); let k = if flat { go(t, 1.2, 2.6) } else { 1.0 };
             (s.model)(&m, &v, &Light { floor: b.get("floor").map(|_| -1.0), ..Light::default() }, k * b.num("shade", 1.0));
             let p = drills::parts(&m, &v);
-            let fam = [INK, RED, INK, BLUE];
+            let green = Color32::from_rgb(62, 150, 98); let fam = [INK, RED, green, BLUE];
             let tint = b.on("families");
             if b.on("extend") { let g = go(t, 0.8, 2.6); for q in &p { if let Line::Seg(a, z) = q.line && q.family > 0 && q.need == Need::Must { let d = z - a; let c = if tint { fam[q.family as usize] } else { BLUE }; s.line(&[a, a + d * (1. + 7. * g)], 1.8, see(c, 0.55), 1.); s.line(&[z, z - d * (1. + 7. * g)], 1.8, see(c, 0.55), 1.); } } }
             for q in &p {
                 let w = q.line.points();
-                match q.need { Need::Extra => if b.on("axis") { s.line(&w, 3., RED, 1.) }, Need::Behind => if b.on("hidden") { dashed(s.p, &w, s.to, 2.2 * s.k, see(BLUE, 0.9 * go(t, 1.0, 2.0))) }, Need::Must => s.line(&w, 6., see(if tint && q.family > 0 { if q.family == 2 { Color32::from_rgb(62, 150, 98) } else { fam[q.family as usize] } } else { INK }, if q.of == u16::MAX { k } else { 1. }), 1.) }
+                match q.need { Need::Extra => if b.on("axis") { s.line(&w, 3., RED, 1.) }, Need::Behind => if b.on("hidden") { dashed(s.p, &w, s.to, 2.2 * s.k, see(BLUE, 0.9 * go(t, 1.0, 2.0))) }, Need::Must => s.line(&w, 6., see(if tint && q.family > 0 { fam[q.family as usize] } else { INK }, if q.of == u16::MAX { k } else { 1. }), 1.) }
                 if b.on("axes") && let Line::Round(e, ..) = q.line && q.need == Need::Must && q.of != u16::MAX { let d = e.short_way() * e.b; s.line(&[e.c - d, e.c + d], 2.6, RED, 1.); let d = e.long_way() * e.a; s.line(&[e.c - d, e.c + d], 2.6, BLUE, 1.); }
             }
             if b.on("diag") { let h = vec3(1.0, 0.7, 0.75); let f = |x: f32, y: f32| v.on(vec3(x * h.x, y * h.y, h.z)); let g = go(t, 1., 2.4); s.line(&[f(-1., -1.), f(1., 1.)], 3., BLUE, g); s.line(&[f(-1., 1.), f(1., -1.)], 3., BLUE, g); let g = go(t, 2.4, 3.2); s.dot(f(0., 0.), 9. * g, RED); s.line(&[f(0., -1.), f(0., 1.)], 3., RED, g); }

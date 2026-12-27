@@ -58,7 +58,7 @@ fn path(c: &mut Class, ui: &mut Ui, w: f32) {
     let due = c.store.due_skills();
     if !due.is_empty() && next.is_none_or(|n| n > 1) { ui.horizontal(|ui| { note(ui, say2("Worth repeating today:", "Hôm nay nên ôn:")); for s in due.iter().take(4) { if button(ui, Some(icons::RESET), room::name_of(s), false).clicked() && let Some(r) = Run::practise(s, &c.store) { c.run = Some(r); } } }); }
     else if done(c, "straight") && c.store.p.free * 5 < c.store.p.done.len() as u32 { note(ui, say2("You've been practising well. Take an evening to draw just what you like.", "Bạn luyện đều rồi đó. Dành một buổi chỉ để vẽ thứ mình thích nhé.")); }
-    let cols = (w / 190.0).floor().max(2.0); let cw = (w - 12.0 * (cols - 1.0)) / cols;
+    let cols = ((w + 12.0) / 200.0).floor().max(2.0); let cw = ((w - 12.0 * (cols - 1.0)) / cols - 0.5).floor();
     for (si, s) in p.stages.iter().enumerate() {
         ui.add_space(14.0);
         let mine: Vec<usize> = (0..p.lessons.len()).filter(|i| p.lessons[*i].stage == si).collect();
@@ -92,7 +92,7 @@ fn practice(c: &mut Class, ui: &mut Ui, w: f32) {
     note(ui, say2("Every page is new. Stop whenever you like; a few minutes a day beat an hour a week.", "Trang nào cũng mới. Muốn dừng lúc nào thì dừng, mỗi ngày vài phút hơn mỗi tuần một tiếng."));
     let mut all: Vec<String> = vec![];
     for l in &plan().lessons { for s in &l.steps { if let super::plan::Step::Drill { kind, with, .. } = s { let k = room::skill(kind, with); if !all.iter().any(|a| room::name_of(a) == room::name_of(&k)) { all.push(k); } } } }
-    let cols = (w / 250.0).floor().max(1.0); let cw = (w - 12.0 * (cols - 1.0)) / cols;
+    let cols = (w / 250.0).floor().max(1.0); let cw = ((w - 12.0 * (cols - 1.0)) / cols - 0.5).floor();
     let due = c.store.due_skills();
     ui.horizontal_wrapped(|ui| for s in all {
         let (r, resp) = ui.allocate_exact_size(ev(cw, 66.0), Sense::click()); let h = motion::ease(ui.ctx(), resp.id.with("h"), resp.hovered(), 0.16);

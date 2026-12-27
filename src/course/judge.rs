@@ -309,7 +309,7 @@ pub fn figure(parts: &[Part], strokes: &[&Stroke], fixed: bool, band: f32) -> Ve
     let mut mine: Vec<Vec<&Piece>> = vec![vec![]; parts.len()];
     for p in &pieces { if let Some((i, c)) = now.iter().map(|l| cost(l, p, unit)).enumerate().min_by(|a, b| a.1.total_cmp(&b.1)) && c < unit * 0.16 { mine[i].push(p); } }
     let mut found: Vec<(f32, Fault, Option<usize>)> = vec![];
-    let cover = |i: usize| -> f32 { let e = even(&now[i].points(), 24); e.iter().filter(|q| mine[i].iter().any(|p| nearest(&p.p, **q).0.distance(**q) < unit * 0.1)).count() as f32 / 24.0 };
+    let cover = |i: usize| -> f32 { let e = even(&now[i].points(), 24); (0..24).filter(|j| { let (q, d) = (e[*j], (e[(j + 1).min(23)] - e[(*j).max(1) - 1]).normalize_or_zero()); mine[i].iter().any(|p| nearest(&p.p, q).0.distance(q) < unit * 0.1) || pieces.iter().any(|p| { let (n, u) = nearest(&p.p, q); if n.distance(q) > unit * 0.06 { return false; } let k = ((u * (p.p.len() - 1) as f32) as usize).min(p.p.len().max(2) - 2); (p.p[(k + 1).min(p.p.len() - 1)] - p.p[k]).normalize_or_zero().perp_dot(d).abs() < 0.42 }) }).count() as f32 / 24.0 };
     let missing: Vec<usize> = must.iter().copied().filter(|i| long(&now[*i].points()) > unit * 0.07 && cover(*i) < 0.45).collect();
     if missing.len() * 5 > must.len() * 2 { let mut v = none(if missing.len() * 10 > must.len() * 7 { Fault::Unread } else { Fault::Missing(missing.len() as u32) }, 2.5, right); if let Some(Fault::Missing(_)) = v.fault { v.wrong = missing.iter().map(|i| moved(&parts[*i].line, &level_sim)).collect(); } return v; }
     if !missing.is_empty() { found.push((1.3 + 0.35 * missing.len() as f32, Fault::Missing(missing.len() as u32), None)); }
@@ -336,7 +336,7 @@ pub fn figure(parts: &[Part], strokes: &[&Stroke], fixed: bool, band: f32) -> Ve
             found.push(((f.ratio() - e.ratio()).abs() / (0.11 * band), Fault::Rounder, Some(i)));
             found.push(((f.a / t.a - 1.0).abs() / (0.15 * band), if f.a > t.a { Fault::Wide } else { Fault::Narrow }, Some(i)));
             let rough = (v.iter().map(|p| f.off(*p).powi(2)).sum::<f32>() / v.len() as f32).sqrt();
-            found.push((rough / (2.0 + (f.a + f.b) * 0.024) / band, Fault::Point, Some(i)));
+            found.push((rough / (2.0 + (f.a + f.b) * 0.015) / band, Fault::Point, Some(i)));
         } else { let d = v.iter().map(|p| dist(&now[i], *p).0).sum::<f32>() / v.len() as f32; found.push((d / (4.0 + unit * 0.026) / band, Fault::Shape, Some(i))); }
     } }
     for i in 0..parts.len() { if matches!(parts[i].line, Line::Path(_)) && !mine[i].is_empty() { let v: Vec<Vec2> = mine[i].iter().flat_map(|p| even(&p.p, 40)).collect(); let d = v.iter().map(|p| dist(&now[i], *p).0).sum::<f32>() / v.len() as f32; found.push((d / (4.0 + unit * 0.028) / band, Fault::Shape, Some(i))); } }

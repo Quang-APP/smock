@@ -139,6 +139,7 @@ pub fn fit(m: &Model, cam: Cam, at: Vec2, half: f32) -> View {
 /// Its lines, with the middle line of round forms to draw along.
 pub fn parts(m: &Model, v: &View) -> Vec<Part> {
     let mut p = m.parts(v);
+    if m.solids.len() > 1 { let mut i = 0; while i < p.len() { let q = even(&p[i].line.points(), 12); let l = long(&q); let twin = p[i].need == Need::Must && (0..p.len()).any(|j| j != i && p[j].need == Need::Must && { let w = p[j].line.points(); (long(&w) > l || long(&w) == l && j < i) && q.iter().all(|z| nearest(&w, *z).0.distance(*z) < 2.5) }); if l < 5.0 || twin { p.remove(i); } else { i += 1; } } }
     for (i, s) in m.solids.iter().enumerate() { if let Shape::Drum(_, _, h) = s.shape { let q = |y: f32| v.on(s.put.transform_point3(vec3(0.0, y, 0.0))); p.push(Part { line: Line::Seg(q(-h * 1.25), q(h * 1.25)), need: Need::Extra, family: 0, of: i as u16 }); } }
     p
 }

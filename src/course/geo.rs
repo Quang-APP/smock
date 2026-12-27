@@ -125,7 +125,7 @@ pub struct Ell { pub c: Vec2, pub a: f32, pub b: f32, pub ang: f32 }
 impl Ell {
     pub fn circle(c: Vec2, r: f32) -> Self { Self { c, a: r, b: r, ang: 0.0 } }
     pub fn at(&self, t: f32) -> Vec2 { self.c + Vec2::from_angle(self.ang).rotate(vec2(self.a * t.cos(), self.b * t.sin())) }
-    pub fn arc(&self, from: f32, to: f32) -> Vec<Vec2> { let n = (((to - from).abs() * self.a.max(self.b) / 6.0) as usize).clamp(8, 160); (0..=n).map(|i| self.at(from + (to - from) * i as f32 / n as f32)).collect() }
+    pub fn arc(&self, from: f32, to: f32) -> Vec<Vec2> { let n = (((to - from).abs() * self.a.max(self.b) / 6.0) as usize).clamp(40, 160); (0..=n).map(|i| self.at(from + (to - from) * i as f32 / n as f32)).collect() }
     pub fn all(&self) -> Vec<Vec2> { self.arc(0.0, std::f32::consts::TAU) }
     /// The turn at which a point lies, seen from the middle.
     pub fn when(&self, p: Vec2) -> f32 { let q = Vec2::from_angle(-self.ang).rotate(p - self.c); (q.y / self.b.max(1e-3)).atan2(q.x / self.a.max(1e-3)) }
