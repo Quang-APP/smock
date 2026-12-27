@@ -323,7 +323,7 @@ impl Studio {
     fn spare_model(&self, e: &mut Export) {
         let Some(m) = self.doc.as_ref().and_then(|d| d.model.as_ref()) else { return };
         let to = e.dir.join(format!("{}.glb", e.name));
-        if to == *m || to.canonicalize().is_ok_and(|a| m.canonicalize().is_ok_and(|b| a == b)) { e.name.push_str("_painted"); }
+        if to == *m || to.canonicalize().is_ok_and(|a| m.canonicalize().is_ok_and(|b| a == b)) { e.name += "_painted"; }
     }
     /// Once more what was exported last, without questions.
     pub fn export_again(&mut self) { match self.doc.as_ref().and_then(|d| d.export.clone()) { Some(e) => self.export(e), None => self.ask_export() } }
