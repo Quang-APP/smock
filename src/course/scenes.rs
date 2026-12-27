@@ -9,23 +9,24 @@ pub struct Stage<'a> { pub p: &'a Painter, pub to: &'a dyn Fn(Vec2) -> Pos2, pub
     pub t: f32, /// Turned by hand.
     pub turn: Vec2, /// Puts a shaded model on the page.
     pub model: &'a mut dyn FnMut(&Model, &View, &Light, f32) }
-fn go(t: f32, a: f32, b: f32) -> f32 { let u = ((t - a) / (b - a)).clamp(0.0, 1.0); u * u * (3.0 - 2.0 * u) }
+pub fn go(t: f32, a: f32, b: f32) -> f32 { let u = ((t - a) / (b - a)).clamp(0.0, 1.0); u * u * (3.0 - 2.0 * u) }
 /// Speed of a hand: starts and stops softly.
 pub fn hand(u: f32) -> f32 { let u = u.clamp(0.0, 1.0); u * u * u * (10.0 + u * (6.0 * u - 15.0)) }
 fn at(v: &[Vec2], u: f32) -> Vec2 { let e = even(v, 101); let k = u.clamp(0.0, 1.0) * 100.0; e[k as usize].lerp(e[(k as usize + 1).min(100)], k.fract()) }
 
 impl Stage<'_> {
-    fn line(&self, v: &[Vec2], w: f32, c: Color32, share: f32) { line(self.p, v, self.to, w * self.k, c, share) }
-    fn seg(&self, a: Vec2, b: Vec2, w: f32, c: Color32) { self.line(&[a, b], w, c, 1.0) }
-    fn dash(&self, a: Vec2, b: Vec2, c: Color32) { dashed(self.p, &[a, b], self.to, 1.4, c) }
-    fn dot(&self, p: Vec2, r: f32, c: Color32) { dot(self.p, (self.to)(p), r * self.k, c) }
-    fn pen(&self, p: Vec2, up: f32) { pen(self.p, (self.to)(p), up, 1.0) }
-    fn text(&self, p: Vec2, s: &str, size: f32, c: Color32) { self.p.text((self.to)(p), Align2::CENTER_CENTER, s, crate::ui::theme::bold(size * self.k.max(0.7)), c); }
-    fn ell(&self, e: &Ell, w: f32, c: Color32, share: f32) { self.line(&e.all(), w, c, share) }
+    pub fn line(&self, v: &[Vec2], w: f32, c: Color32, share: f32) { line(self.p, v, self.to, w * self.k, c, share) }
+    pub fn seg(&self, a: Vec2, b: Vec2, w: f32, c: Color32) { self.line(&[a, b], w, c, 1.0) }
+    pub fn dash(&self, a: Vec2, b: Vec2, c: Color32) { dashed(self.p, &[a, b], self.to, 1.4, c) }
+    pub fn dot(&self, p: Vec2, r: f32, c: Color32) { dot(self.p, (self.to)(p), r * self.k, c) }
+    pub fn pen(&self, p: Vec2, up: f32) { pen(self.p, (self.to)(p), up, 1.0) }
+    pub fn text(&self, p: Vec2, s: &str, size: f32, c: Color32) { self.p.text((self.to)(p), Align2::CENTER_CENTER, s, crate::ui::theme::bold(size * self.k.max(0.7)), c); }
+    pub fn ell(&self, e: &Ell, w: f32, c: Color32, share: f32) { self.line(&e.all(), w, c, share) }
 }
 
 /// Draws one; answers how long it lasts. A still end stays on the page.
 pub fn draw(name: &str, b: &Bag, s: &mut Stage<'_>) -> f32 {
+    if let Some(d) = super::views::draw(name, b, s) { return d; }
     let t = s.t;
     let wave = |a: Vec2, b: Vec2, m: f32| -> Vec<Vec2> { let d = (b - a).normalize().perp(); (0..=140).map(|i| { let u = i as f32 / 140.0; a.lerp(b, u) + d * m * ((u * 37.0).sin() * 0.6 + (u * 61.0 + 1.0).sin() * 0.4 + (u * 11.0).sin() * 0.9) }).collect() };
     match name {

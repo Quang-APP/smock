@@ -14,11 +14,14 @@ pub struct Page {
     pub form: Option<Form>,
     /// Colour is poured in here when the shape is done.
     pub pour: Vec<Vec2>,
+    /// What stands on the page already.
+    pub set: super::place::Set,
 }
 #[derive(Clone)]
 pub struct Form { pub model: Model, pub view: View, /// The lines, where the model stands.
     pub parts: Vec<Part>, /// Moves them to where they are to be drawn over.
-    pub to: Vec2, pub turn: bool }
+    pub to: Vec2, pub turn: bool, /// It is finished right where it stands, instead of being copied beside it.
+    pub place: bool }
 /// How much help there is: 0: draw over it, 1: only its ends or marks, 2: nothing.
 pub fn help(b: &Bag) -> u8 { match b.text("help", "none") { "over" => 0, "dots" => 1, _ => 2 } }
 
@@ -31,6 +34,7 @@ fn grid(n: usize, r: &mut Rng) -> Vec<(Vec2, f32)> {
 fn dir(b: &Bag, i: usize, r: &mut Rng) -> f32 { (match b.text("dir", "all") { "flat" => 0.0, "up" => 90.0, "rise" => -35.0, "fall" => 35.0, _ => [0.0, 90.0, -40.0, 40.0, -20.0, 65.0, 20.0, -65.0][i % 8] } + r.to(-6.0, 6.0) as f32).to_radians() }
 
 pub fn page(kind: &str, b: &Bag, r: &mut Rng) -> Page {
+    if let Some(p) = super::place::page(kind, b, r) { return p; }
     let n = b.num("n", 6.0) as usize;
     let mut p = Page::default();
     match kind {
@@ -60,7 +64,7 @@ pub fn page(kind: &str, b: &Bag, r: &mut Rng) -> Page {
             if what == "ball" { for (c, s) in grid(n, r) { let rad = s * 0.72; let t = r.to(-1.3, 1.3); p.grey.push(Ell::circle(c, rad).all()); p.aims.push(Aim::Round(Ell { c, a: rad, b: rad * r.to(0.2, 0.6), ang: t }, false)); } }
             else { for (c, s) in grid(n, r) { let (spine, rad) = tube(c, s, r); let (l, rr) = sides(&spine, &rad); let mut o = l; o.extend(cap(&spine, &rad, false)); o.extend(rr.into_iter().rev()); o.extend(cap(&spine, &rad, true)); let first = o[0]; o.push(first); p.grey.push(o); let v: Vec<Vec2> = spine.iter().map(|s| s.truncate()).collect(); p.grey.push(v.clone()); let m = b.num("rings", 4.0) as usize; for j in 0..m { let k = ((j as f32 + 0.7) / (m as f32 + 0.4) * (v.len() - 1) as f32) as usize; let t = (spine[(k + 1).min(v.len() - 1)] - spine[k.max(1) - 1]).normalize(); p.aims.push(Aim::Round(Ell { c: v[k], a: rad[k], b: rad[k] * t.z.abs().max(0.16), ang: t.truncate().to_angle() + PI * 0.5 }, true)); } } }
         }
-        "flat" => { let name = pick(b, art::FLAT, r); let v = art::flat(name); let (lo, hi) = bounds(v.iter().flatten().copied()); let k = 420.0 / (hi - lo).max_element(); let parts = v.iter().map(|l| { let q: Vec<Vec2> = l.iter().map(|p| (*p - (lo + hi) * 0.5) * k + vec2(300.0, 400.0)).collect(); Part { line: if q.len() == 2 { Line::Seg(q[0], q[1]) } else { Line::Path(q) }, need: Need::Must, family: 0, of: 0 } }).collect(); p.form = Some(Form { model: Model::default(), view: View { cam: Cam::default(), at: vec2(300.0, 400.0), size: 200.0 }, parts, to: vec2(600.0, 0.0), turn: false }); }
+        "flat" => { let name = pick(b, art::FLAT, r); let v = art::flat(name); let (lo, hi) = bounds(v.iter().flatten().copied()); let k = 420.0 / (hi - lo).max_element(); let parts = v.iter().map(|l| { let q: Vec<Vec2> = l.iter().map(|p| (*p - (lo + hi) * 0.5) * k + vec2(300.0, 400.0)).collect(); Part { line: if q.len() == 2 { Line::Seg(q[0], q[1]) } else { Line::Path(q) }, need: Need::Must, family: 0, of: 0 } }).collect(); p.form = Some(Form { model: Model::default(), view: View { cam: Cam::default(), at: vec2(300.0, 400.0), size: 200.0 }, parts, to: vec2(600.0, 0.0), turn: false, place: false }); }
         "close" => { let sides = [3, 4, 5, 6][r.below(4)]; let turn = r.to(0.0, 6.0); let v: Vec<Vec2> = (0..sides).map(|i| { let t = turn + (i as f32 + r.to(-0.18, 0.18)) / sides as f32 * TAU; PAGE * 0.5 + Vec2::from_angle(t) * r.to(190.0, 300.0) }).collect(); for i in 0..sides { p.aims.push(Aim::Line(v[i], v[(i + 1) % sides])); } p.pour.push(v.iter().copied().sum::<Vec2>() / sides as f32); }
         _ => p.form = Some(form(b, r)),
     }
@@ -110,14 +114,24 @@ pub fn model(name: &str, r: &mut Rng) -> Model {
         "chest" => Model::one(Shape::Box(vec3(1.05, 0.46, 0.66))).tone(WOOD).turned(up(-0.42)).with(Shape::Box(vec3(1.12, 0.24, 0.73)), up(0.28)).tone([0.66, 0.46, 0.32]).with(Shape::Box(vec3(0.17, 0.2, 0.06)), at(0.0, 0.0, 0.78)).tone([0.86, 0.70, 0.36]),
         "lamp" => Model::one(Shape::Drum(0.36, 0.36, 0.8)).tone(IRON).turned(lay * up(0.35)).with(Shape::Drum(0.36, 0.66, 0.32), at(0.77, 0.0, 0.0) * Mat4::from_rotation_z(-PI * 0.5)).tone(RED),
         "mushroom" => Model::one(Shape::Drum(0.36, 0.28, 0.6)).turned(up(-0.55)).with(Shape::Drum(1.0, 0.34, 0.42), up(0.42)).tone(RED),
+        "gable" => Model::one(Shape::Prism(outline(&[(-0.8, -0.8), (0.8, -0.8), (0.8, 0.15), (0.0, 0.85), (-0.8, 0.15)]), 1.0)),
+        "stairs" => Model::one(Shape::Prism(outline(&[(1.0, -0.8), (1.0, 0.72), (0.5, 0.72), (0.5, 0.34), (0.0, 0.34), (0.0, -0.04), (-0.5, -0.04), (-0.5, -0.42), (-1.0, -0.42), (-1.0, -0.8)]), 0.62)).turned(Mat4::from_rotation_y(PI * 0.5)),
+        "ramp" => Model::one(Shape::Prism(outline(&[(-1.1, -0.5), (1.1, -0.5), (1.1, 0.45)]), 0.6)).turned(Mat4::from_rotation_y(PI * 0.5)),
+        "sofa" => Model::one(Shape::Prism(outline(&[(-0.6, -0.5), (0.6, -0.5), (0.6, 0.62), (0.3, 0.62), (0.3, 0.0), (-0.6, 0.0)]), 1.1)).tone(BLUE).turned(Mat4::from_rotation_y(PI * 0.5)),
+        "car" => { let w = lay_wheel(); Model::one(Shape::Prism(outline(&[(-1.3, -0.3), (1.3, -0.3), (1.3, 0.06), (0.72, 0.1), (0.42, 0.5), (-0.62, 0.5), (-1.0, 0.1), (-1.3, 0.06)]), 0.58)).tone(RED).with(Shape::Drum(0.27, 0.27, 0.1), at(-0.8, -0.32, 0.56) * w).tone([0.42, 0.42, 0.46]).with(Shape::Drum(0.27, 0.27, 0.1), at(0.8, -0.32, 0.56) * w).tone([0.42, 0.42, 0.46]).with(Shape::Drum(0.27, 0.27, 0.1), at(-0.8, -0.32, -0.56) * w).tone([0.42, 0.42, 0.46]).with(Shape::Drum(0.27, 0.27, 0.1), at(0.8, -0.32, -0.56) * w).tone([0.42, 0.42, 0.46]) }
+        "cart" => { let w = lay_wheel(); Model::one(Shape::Box(vec3(0.95, 0.3, 0.55))).tone(WOOD).with(Shape::Drum(0.46, 0.46, 0.07), at(0.0, -0.32, 0.66) * w).tone(IRON).with(Shape::Drum(0.46, 0.46, 0.07), at(0.0, -0.32, -0.66) * w).tone(IRON) }
         "notch" => Model::one(Shape::Box(vec3(1.0, 0.3, 0.8))).turned(up(-0.4)).with(Shape::Box(vec3(0.3, 0.4, 0.8)), at(-0.7, 0.3, 0.0)).with(Shape::Box(vec3(0.3, 0.4, 0.8)), at(0.7, 0.3, 0.0)),
         _ => Model::one(Shape::Box(vec3(1.0, 0.7, 0.75))),
     }
 }
+fn outline(p: &[(f32, f32)]) -> std::rc::Rc<Vec<Vec2>> { let mut v: Vec<Vec2> = p.iter().map(|p| vec2(p.0, p.1)).collect(); let a: f32 = (0..v.len()).map(|i| v[i].perp_dot(v[(i + 1) % v.len()])).sum(); if a < 0.0 { v.reverse(); } std::rc::Rc::new(v) }
+fn lay_wheel() -> Mat4 { Mat4::from_rotation_x(PI * 0.5) }
 /// A view from which the form can be read: never straight at a face.
 pub fn pose(b: &Bag, r: &mut Rng) -> (Cam, Mat4) {
     let yaw = (r.below(4) as f32) * PI * 0.5 * b.on("around") as u8 as f32 + r.to(0.42, 1.12) * r.sign();
     let cam = Cam { yaw, pitch: match b.text("pose", "stand") { "low" => r.to(-0.5, -0.3), "high" => r.to(0.7, 0.95), _ => r.to(0.34, 0.62) }, ..Cam::default() };
+    // Seen as games show it: no matter how far away, everything keeps its size.
+    let cam = if b.on("game") { Cam { yaw: PI * 0.25 * r.sign(), pitch: 0.6155, dist: 80.0, ..cam } } else { Cam { dist: b.num("dist", cam.dist), ..cam } };
     let m = match b.text("pose", "stand") { "lie" => Mat4::from_rotation_y(r.to(-0.5, 0.5)) * Mat4::from_rotation_z(PI * 0.5), "any" => Mat4::from_rotation_z(r.to(0.35, 0.95) * r.sign()) * Mat4::from_rotation_x(r.to(-0.4, 0.4)), _ => Mat4::IDENTITY };
     (cam, m)
 }
@@ -128,7 +142,7 @@ fn form(b: &Bag, r: &mut Rng) -> Form {
     let model = model(name, r).turned(turn);
     let view = fit(&model, cam, vec2(300.0, 400.0), 230.0);
     let parts = parts(&model, &view);
-    Form { model, view, parts, to: vec2(600.0, 0.0), turn: b.on("turn") }
+    Form { model, view, parts, to: vec2(600.0, 0.0), turn: b.on("turn"), place: false }
 }
 /// Makes it as large as its place allows.
 pub fn fit(m: &Model, cam: Cam, at: Vec2, half: f32) -> View {
@@ -146,6 +160,7 @@ pub fn parts(m: &Model, v: &View) -> Vec<Part> {
 }
 /// The order in which a teacher would draw the lines: the middle line, rims, then what joins them; for a box the nearest corner first.
 pub fn order(f: &Form) -> Vec<usize> {
+    if f.place { return (0..f.parts.len()).collect(); }
     let mut o: Vec<usize> = (0..f.parts.len()).filter(|i| f.parts[*i].need != Need::Behind && long(&f.parts[*i].line.points()) > 4.0).collect();
     let near = |i: usize| -> f32 { let p = &f.parts[i]; let k = match (&p.line, p.need) { (_, Need::Extra) => 0.0, (Line::Round(..), _) => 1.0, (Line::Seg(..), _) if p.family == 2 => 0.5, _ => 2.0 }; let low = p.line.points().iter().map(|p| p.y).fold(f32::MIN, f32::max); (if p.of == u16::MAX { 99.0 } else { p.of as f32 }) * 10.0 + k - low * 1e-3 };
     o.sort_by(|a, b| near(*a).total_cmp(&near(*b)));

@@ -1,0 +1,213 @@
+stage Perspective | Phối cảnh
+aim Put things into a room, onto a street, into a whole world. | Đặt đồ vật vào phòng, ra phố, vào cả một thế giới.
+end a place of your own, with things and people in it | một nơi của riêng bạn, có đồ vật và có người
+
+lesson eyelevel horizon | Eye level | Tầm mắt
+goal See at once how high the eyes are in a picture. | Nhìn tranh là biết ngay mắt người xem cao tới đâu.
+learn eyelevel | Every picture is seen by somebody. Their eyes are at some height, and that height is the horizon. What is lower shows its top. What is higher shows its underside. Drag up and down to change the height. | Bức tranh nào cũng có người đang nhìn. Mắt họ ở một độ cao, và độ cao đó chính là đường chân trời. Vật thấp hơn thì thấy mặt trên. Vật cao hơn thì thấy mặt dưới. Kéo lên xuống để đổi độ cao.
+drill level demo=1 shown=1 help=over | In each picture, draw one level line at the height of the eyes. Which tops can you see? | Trong mỗi hình, kẻ một đường ngang đúng tầm mắt. Bạn thấy mặt trên của những món nào?
+drill level back=1 rounds=2 | Look for two edges that slope down and two that slope up. The eyes are in between. | Tìm hai cạnh dốc xuống và hai cạnh dốc lên. Tầm mắt nằm ở giữa.
+free | Look around your room. Draw three boxes: one below your eyes, one above, one right at their height. | Nhìn quanh phòng. Vẽ ba cái hộp: một dưới tầm mắt, một trên tầm mắt, một ngang tầm mắt.
+ask Does the lowest box show its top? | Hộp thấp nhất có thấy mặt trên không?
+ask Does the highest one show its underside? | Hộp cao nhất có thấy mặt dưới không?
+
+lesson onepoint road | One vanishing point | Một điểm tụ
+goal Send lines into the distance so that they belong together. | Cho các đường chạy ra xa mà vẫn ăn khớp nhau.
+learn vanish | Rails, wires, the edge of a road: in truth they never come closer. But everything gets smaller with distance, the gap between them too, until it is nothing. That point always lies at eye level. | Đường ray, dây điện, mép đường: thật ra chúng không hề lại gần nhau. Nhưng càng xa thì mọi thứ càng nhỏ, khoảng cách giữa chúng cũng vậy, tới khi bằng không. Điểm đó luôn nằm trên tầm mắt.
+drill meet | Where do the lines meet? Tap that point in each picture. | Các đường gặp nhau ở đâu? Chấm vào điểm đó trong từng hình.
+drill toward n=8 demo=1 help=over | From each dot towards the vanishing point. | Từ mỗi chấm, kéo về phía điểm tụ.
+drill toward n=8 rounds=2 back=1 | Hover all the way to the point, then draw only the first part. | Lướt tới tận điểm tụ, rồi chỉ vẽ đoạn đầu.
+free grid=one | A road, a corridor or a tunnel. The light lines all lead to one point. | Một con đường, hành lang hoặc đường hầm. Các đường mờ đều dẫn về một điểm.
+ask Do all lines that go away lead to the same point? | Mọi đường đi ra xa có dẫn về cùng một điểm không?
+
+lesson boxesfront front | Boxes from the front | Hộp nhìn thẳng mặt
+goal Give a flat front its depth. | Cho mặt trước phẳng có chiều sâu.
+learn facing | When a thing faces you, its front stays as it is: level lines level, uprights upright. Only the lines that go away run to the point. | Khi món đồ quay thẳng về bạn, mặt trước giữ nguyên: ngang vẫn ngang, đứng vẫn đứng. Chỉ những đường đi ra xa mới chạy về điểm tụ.
+drill place shape=front n=1 help=over demo=1 | The front is there. Add what goes away, as far as the blue dot, then close it. | Mặt trước có sẵn. Vẽ tiếp phần đi ra xa, tới chấm xanh thì khép lại.
+drill place shape=front n=2 help=dots | From mark to mark. | Đi theo các mốc.
+drill place shape=front n=3 rounds=2 back=1 | One dot tells how deep it is. The back edges run just like the front ones. | Một chấm cho biết sâu tới đâu. Cạnh sau chạy y như cạnh trước.
+free grid=one | A wall of shelves with boxes in it, seen from the front. | Một kệ tủ nhiều ngăn có hộp bên trong, nhìn thẳng mặt.
+ask Are the back edges level and upright, too? | Cạnh phía sau có ngang và đứng như phía trước không?
+
+lesson room room | A room | Căn phòng
+goal Build a room you could walk into. | Dựng căn phòng như có thể bước vào.
+learn inside | A room is a box seen from inside. Choose the height of the eyes first: it decides how much floor and how much ceiling one sees. | Căn phòng là cái hộp nhìn từ bên trong. Chọn độ cao của mắt trước: nó quyết định thấy bao nhiêu sàn, bao nhiêu trần.
+drill place shape=room demo=1 help=over | The back wall is there. Four lines come out of its corners, away from the vanishing point. | Bức tường sau có sẵn. Bốn đường đi ra từ bốn góc, ngược hướng với điểm tụ.
+drill place shape=room door=1 help=dots | Now with a door in the side wall. | Giờ thêm một cái cửa ở tường bên.
+drill place shape=room door=1 rounds=2 back=1 | Uprights first, then the top edge towards the point. | Hai cạnh đứng trước, rồi cạnh trên chạy về điểm tụ.
+free grid=one | An empty room with a door, a window and a carpet. | Một căn phòng trống có cửa ra vào, cửa sổ và tấm thảm.
+ask Would a person fit through the door? | Người có đi lọt qua cái cửa đó không?
+ask Do the carpet's sides run to the point? | Hai mép thảm có chạy về điểm tụ không?
+
+lesson stand m-chest | Things that stand on the floor | Đồ vật đứng trên sàn
+goal Draw furniture from its footprint. | Vẽ đồ đạc từ dấu chân của nó trên sàn.
+learn footprint | Where does a table stand? Draw the patch of floor it covers first, then pull the corners up. Nothing floats that way. | Cái bàn đứng ở đâu? Vẽ mảng sàn nó chiếm trước, rồi kéo các góc lên. Làm vậy thì không món nào lơ lửng.
+drill place shape=stand n=1 demo=1 help=over | The footprint is there, the dot tells how high it goes. | Dấu chân có sẵn, chấm cho biết cao tới đâu.
+drill place shape=stand n=2 help=dots | Uprights first. | Các cạnh đứng trước.
+drill place shape=stand n=2 rounds=2 back=1 | Uprights, then the front edge on top, then the edges that go away. | Cạnh đứng, rồi cạnh trước ở trên, rồi các cạnh đi ra xa.
+free grid=one | A room with a bed, a table and a cupboard. Footprints first, light. | Căn phòng có giường, bàn và tủ. Vẽ dấu chân trước, thật nhẹ.
+ask Do they all stand on the same floor? | Mọi món có đứng trên cùng một mặt sàn không?
+
+lesson middle halves | Find the middle | Tìm điểm giữa
+goal Put a door or a window exactly in the middle of a wall that runs away. | Đặt cửa vào đúng giữa bức tường chạy ra xa.
+learn middle | A ruler is no help here, because the far half looks shorter. Two diagonals always cross in the true middle. | Thước không giúp được ở đây, vì nửa ở xa nhìn ngắn hơn. Hai đường chéo thì luôn cắt nhau đúng điểm giữa thật.
+drill place shape=middle demo=1 help=over | Two diagonals, then straight up through the crossing. | Hai đường chéo, rồi một đường đứng qua chỗ cắt.
+drill place shape=middle rounds=2 back=1 | Do it for both walls. | Làm cho cả hai bức tường.
+drill place shape=room door=1 | A door again, now with a better eye. | Lại một cái cửa, giờ mắt đã tinh hơn.
+free grid=one | A corridor with a door in the middle of each wall and a lamp in the middle of the ceiling. | Hành lang có cửa ở giữa mỗi bức tường và cái đèn ở giữa trần.
+ask Does the far half of each wall look shorter than the near one? | Nửa xa của bức tường có ngắn hơn nửa gần không?
+
+lesson spacing posts | Even spacing into the distance | Chia đều theo chiều sâu
+goal Set fence posts, windows or trees at even steps. | Đặt cọc rào, cửa sổ hay hàng cây cách đều nhau.
+learn spacing | The gaps shrink with distance, but not just by feeling. One slanting line through the middle of the next post tells where the one after it stands. | Khoảng cách nhỏ dần theo độ xa, nhưng không phải áng chừng. Một đường chéo qua điểm giữa cọc kế tiếp cho biết cọc sau nữa đứng ở đâu.
+drill place shape=posts n=2 demo=1 help=over | From the top of one post through the middle dot of the next, down to the rail. | Từ đỉnh một cọc, qua điểm giữa cọc kế, xuống tới thanh dưới.
+drill place shape=posts n=3 | Draw the light middle line first, then go on. | Kẻ nhẹ đường giữa trước, rồi làm tiếp.
+drill place shape=posts n=4 rounds=2 back=1 | Four more posts. | Thêm bốn cọc nữa.
+free grid=one | A road with lamp posts, or a bridge. | Con đường có cột đèn, hoặc một cây cầu.
+ask Does each gap look a little smaller than the one before? | Khoảng nào cũng nhỏ hơn khoảng trước một chút chứ?
+
+lesson tiles tiles | Floor tiles | Sàn gạch
+goal Lay a floor that lies flat. | Lát một mặt sàn nằm phẳng.
+learn spacing | Tiles are the fence lying down. One slanting line through the first tile crosses all the lines that go away, and at each crossing a new row begins. | Gạch lát chính là hàng rào nằm xuống. Một đường chéo qua viên đầu tiên cắt mọi đường đi ra xa, và ở mỗi chỗ cắt là một hàng mới.
+drill place shape=tiles n=3 demo=1 help=over | One slanting line, then the rows. | Một đường chéo, rồi tới các hàng.
+drill place shape=tiles n=3 | On your own. The rows stay level. | Tự vẽ. Các hàng vẫn nằm ngang.
+drill place shape=tiles n=4 rounds=2 back=1 | Four rows. The last ones lie close together. | Bốn hàng. Mấy hàng cuối nằm sát nhau.
+free grid=one | A kitchen, a chessboard or a dungeon with stone slabs. | Căn bếp, bàn cờ hoặc hầm ngục lát đá.
+ask Does the floor lie flat, or does it climb up? | Sàn nằm phẳng, hay như đang dốc lên?
+
+lesson people people | People in the picture | Người trong tranh
+goal Put people anywhere on the ground at the right size. | Đặt người ở đâu trên mặt đất cũng đúng cỡ.
+learn people | See where the horizon cuts the first person: at the eyes, the hips or the knees. It cuts everybody else of that height at the same place, near or far. | Xem đường chân trời cắt người đầu tiên ở đâu: ngang mắt, ngang hông hay ngang gối. Ai cao bằng họ cũng bị cắt đúng chỗ đó, dù gần hay xa.
+drill people from=stand demo=1 shown=2 help=over | One upright line from the dot to the top of the head is enough. | Chỉ cần một đường đứng, từ chấm tới đỉnh đầu.
+drill people from=low | You are sitting now. | Giờ bạn đang ngồi.
+drill people rounds=3 back=1 | Look at the first person before you begin. | Nhìn kỹ người đầu tiên rồi hãy bắt đầu.
+free | A place with six people, some close, some far away. Horizon first. | Một nơi có sáu người, người gần, người xa. Kẻ đường chân trời trước.
+ask Does the horizon cut them all at the same place? | Đường chân trời có cắt mọi người ở cùng một chỗ không?
+
+lesson inside m-sofa | A room of your own | Căn phòng của bạn
+goal Draw a whole room without a drill. | Vẽ trọn một căn phòng, không theo bài mẫu.
+key grid | The light lines help at the start. Switch them off to see whether the drawing stands without them. | Các đường mờ giúp lúc đầu. Tắt đi để xem bài vẽ có tự đứng vững không.
+drill place shape=room door=1 | Warm up with a room. | Khởi động bằng một căn phòng.
+drill place shape=stand n=3 | And some furniture. | Và vài món đồ.
+free grid=one | Your room, or one from your game. Eye level, back wall, corners, footprints, uprights. | Phòng của bạn, hoặc một phòng trong game. Tầm mắt, tường sau, bốn góc, dấu chân, cạnh đứng.
+ask Did you choose the eye level on purpose? | Bạn có chủ ý chọn tầm mắt không?
+ask Does it still look right with the lines switched off? | Tắt lưới đi nhìn có còn đúng không?
+
+lesson twopoint corner | Two vanishing points | Hai điểm tụ
+goal Turn a box so that you look at its corner. | Xoay cái hộp để nhìn vào góc của nó.
+learn turnbox | Now no side faces you. Two directions go away, and each has its own point. Both lie at eye level. Uprights stay upright. | Giờ không mặt nào quay thẳng về bạn. Có hai hướng đi ra xa, mỗi hướng một điểm tụ. Cả hai đều nằm trên tầm mắt. Cạnh đứng vẫn thẳng đứng.
+drill toward vp=2 n=8 demo=1 shown=4 help=over | From each end one line to the left and one to the right. | Từ mỗi đầu, một nét về bên trái và một nét về bên phải.
+drill toward vp=2 n=12 | The short blue mark shows which way. | Vạch xanh ngắn cho biết hướng.
+drill place shape=corner n=1 demo=1 help=over | The nearest edge is there. Left, right, uprights, then close it. | Cạnh gần nhất có sẵn. Trái, phải, cạnh đứng, rồi khép lại.
+drill place shape=corner n=1 rounds=2 back=1 | The two dots tell how far it goes. | Hai chấm cho biết dài tới đâu.
+free grid=two | Boxes of all sizes, all seen over the corner. | Đủ loại hộp to nhỏ, hộp nào cũng nhìn từ góc.
+ask Are all uprights upright? | Mọi cạnh đứng có thẳng đứng không?
+
+lesson farapart m-tall | Keep the points far apart | Để hai điểm tụ xa nhau
+goal Draw boxes that don't look torn. | Vẽ hộp mà không bị méo.
+learn tooclose | Same box, same size. When the points are close together, you stand with your nose at it, and it looks torn. Set the points far apart, even off the page. | Cùng một cái hộp, cùng cỡ. Hai điểm tụ sát nhau nghĩa là bạn đang dí mũi vào hộp, nên nó méo. Hãy để hai điểm thật xa, kể cả ra ngoài trang giấy.
+drill place shape=corner n=3 help=dots demo=1 | Three boxes with the same two points. | Ba cái hộp, chung hai điểm tụ.
+drill place shape=corner n=3 back=1 rounds=2 | Below, above and at eye level. | Dưới, trên và ngang tầm mắt.
+drill form shape=box,cube,tall dist=4 rounds=2 | By eye now, from close by. | Giờ nhìn mà vẽ, ở cự ly gần.
+free grid=two | A pile of crates, or a small market with stalls. | Một đống thùng, hoặc khu chợ nhỏ có quầy hàng.
+ask Is every box well inside, between the points? | Hộp nào cũng nằm gọn ở giữa hai điểm tụ chứ?
+
+lesson walls m-house | Doors and windows | Cửa đi và cửa sổ
+goal Put openings into walls that run away. | Trổ cửa vào bức tường chạy ra xa.
+learn middle | A window follows its wall. Its uprights stay upright, its top and bottom run to the same point as the wall. | Cửa sổ đi theo bức tường của nó. Hai cạnh đứng vẫn đứng, cạnh trên và dưới chạy về cùng điểm tụ với bức tường.
+drill place shape=wall demo=1 help=over | A door on one side, a window on the other. | Bên này một cửa đi, bên kia một cửa sổ.
+drill place shape=wall rounds=2 back=1 | The dots are two opposite corners. | Các chấm là hai góc đối nhau.
+free grid=two | A wall with three windows and a sign over the door. | Bức tường có ba cửa sổ và tấm biển trên cửa.
+ask Do the windows get narrower as they go away? | Cửa sổ càng xa có càng hẹp lại không?
+
+lesson roofs house | Houses and roofs | Nhà và mái
+goal Set a roof right on top of a house. | Đặt mái ngay ngắn trên ngôi nhà.
+learn gable | A house is a box with a tent on it. The peak stands above the true middle of the wall, not where a ruler would put it. The ridge runs with the wall below. | Nhà là cái hộp đội một cái lều. Đỉnh mái nằm trên điểm giữa thật của bức tường, không phải chỗ thước đo ra. Nóc nhà chạy cùng hướng với tường bên dưới.
+drill place shape=roof demo=1 help=over | Up to the dot, down again, then the ridge. | Lên tới chấm, xuống lại, rồi kẻ nóc.
+drill place shape=roof rounds=2 back=1 | Draw the diagonals lightly and see why the dot is there. | Kẻ nhẹ hai đường chéo để thấy vì sao chấm nằm ở đó.
+drill form shape=gable dist=4.5 turn=1 rounds=2 | A small house from any side. | Ngôi nhà nhỏ, nhìn từ phía bất kỳ.
+free grid=two | A cottage with a chimney, or the inn of your game. | Căn nhà tranh có ống khói, hoặc quán trọ trong game của bạn.
+ask Does the roof sit straight on the walls? | Mái có ngồi ngay ngắn trên tường không?
+
+lesson street street | A street | Con phố
+goal Let many houses share one street. | Cho nhiều ngôi nhà cùng nằm trên một con phố.
+learn vanish | However different the houses are, all of them stand along the same road. So their roofs and windows all run to the same point. | Nhà có khác nhau cỡ nào thì cũng đứng dọc cùng một con đường. Vì vậy mái và cửa sổ của chúng đều chạy về cùng một điểm.
+drill place shape=street demo=1 help=over | Roof lines and foot lines, house by house. | Đường mái và chân tường, từng nhà một.
+drill place shape=street rounds=2 back=1 | Lines above your eyes run down to the point, lines below run up. | Đường ở trên tầm mắt thì chạy xuống điểm tụ, ở dưới thì chạy lên.
+drill people from=stand | Some passers-by. | Thêm vài người qua đường.
+free grid=one | A street with houses of different heights and three people on it. | Một con phố có nhà cao thấp khác nhau và ba người đang đi.
+ask Does the horizon cut the people at the same place? | Đường chân trời có cắt mọi người ở cùng một chỗ không?
+
+lesson stairs stairs | Stairs and slopes | Cầu thang và dốc
+goal Draw stairs one could climb. | Vẽ cầu thang có thể bước lên được.
+learn steps | Don't draw step after step. Draw the slope first: two slanting lines that touch the edge of every step. They have their own point, straight above the one of the floor. | Đừng vẽ từng bậc một. Vẽ con dốc trước: hai đường nghiêng chạm mép của mọi bậc. Chúng có điểm tụ riêng, nằm ngay phía trên điểm tụ của sàn.
+drill form shape=ramp demo=1 help=over | A slope is a box cut in two. | Con dốc là cái hộp cắt đôi.
+drill form shape=stairs demo=1 help=over | The slope is hidden in it. | Con dốc nằm ẩn trong đó.
+drill form shape=stairs,sofa rounds=2 back=1 | The big box first, then the edges of the steps. | Hộp lớn trước, rồi tới mép các bậc.
+free grid=two | Stairs to a door, a tower or a temple. | Cầu thang dẫn lên cửa, tháp hoặc đền.
+ask Could one straight line touch all the step edges? | Một đường thẳng có chạm được hết mép các bậc không?
+
+lesson wheels wheel | Circles in space | Hình tròn trong không gian
+goal Draw wheels, plates and round windows that lie right. | Vẽ bánh xe, cái đĩa, cửa sổ tròn nằm đúng chỗ.
+learn wheel | A circle fits into a square and touches the middle of its four sides. Turn the square, and the circle becomes an ellipse. Its short width lies along the axle. | Hình tròn nằm vừa trong hình vuông và chạm giữa bốn cạnh. Xoay hình vuông đi thì hình tròn thành elip. Chiều hẹp của nó nằm dọc theo trục bánh xe.
+drill wheel demo=1 shown=2 help=over | Through the four dots, two rounds. | Đi qua bốn chấm, hai vòng.
+drill wheel rounds=3 back=1 | Hover until the round touches all four dots. | Lướt thử tới khi vòng chạm đủ bốn chấm.
+free grid=two | A cart wheel leaning on a wall, a well, a round table. | Bánh xe dựa tường, cái giếng, chiếc bàn tròn.
+ask Does the short width of each wheel lie along its axle? | Chiều hẹp của mỗi bánh có nằm dọc theo trục không?
+
+lesson vehicles car | Things that drive | Xe cộ
+goal Build a vehicle from a box and four wheels. | Dựng chiếc xe từ cái hộp và bốn bánh.
+learn spin shape=car swing=1.1 speed=0.45 pitch=0.35 hidden=0 | A car is a long box with a smaller one on it. All four wheels stand on the same ground and turn on two axles that run across. | Xe hơi là cái hộp dài đội một hộp nhỏ hơn. Bốn bánh đứng trên cùng mặt đất và quay quanh hai trục nằm ngang.
+drill form shape=cart demo=1 help=over | A cart: a box and two wheels. | Xe kéo: một cái hộp và hai bánh.
+drill form shape=cart turn=1 rounds=2 | Turn it, then draw. | Xoay rồi vẽ.
+drill form shape=car rounds=2 back=1 | The box first, then the cabin, wheels last. | Cái hộp trước, rồi khoang lái, bánh sau cùng.
+free grid=two | A cart, a truck or a tank for your game. | Xe kéo, xe tải hoặc xe tăng cho game của bạn.
+ask Do all wheels stand on the same ground? | Các bánh có đứng trên cùng một mặt đất không?
+
+lesson updown tower | Looking up, looking down | Nhìn lên, nhìn xuống
+goal Make a tower look huge and a valley look deep. | Làm tòa tháp trông khổng lồ, thung lũng trông sâu thẳm.
+learn tilt | Tilt your head, and uprights go away from you, too. They get a third point, high above or deep below. Use it when height is the story. | Ngửa đầu lên thì các cạnh đứng cũng đi ra xa. Chúng có điểm tụ thứ ba, ở tít trên cao hoặc sâu bên dưới. Dùng nó khi muốn kể về độ cao.
+drill place shape=tower demo=1 help=over | Looking up at a tower. | Ngước nhìn tòa tháp.
+drill place shape=tower down=1 demo=1 help=dots | Looking down from a roof. | Nhìn xuống từ mái nhà.
+drill place shape=tower rounds=2 back=1 | The uprights lean together. Compare them with the edge of the page. | Các cạnh đứng ngả vào nhau. So chúng với mép giấy.
+free grid=up | A giant's door, a skyscraper or a cliff. | Cánh cửa của người khổng lồ, tòa nhà chọc trời hoặc vách đá.
+ask Do you feel small in front of it? | Đứng trước nó bạn có thấy mình nhỏ bé không?
+
+lesson gameview game | The view of many games | Góc nhìn của nhiều game
+goal Draw things from above without any vanishing point. | Vẽ đồ vật từ trên cao mà không cần điểm tụ.
+learn flatten | Strategy and farming games often look from far away. Then nothing gets smaller, and lines of one direction run side by side. Everything can be moved around and still fits. | Game chiến thuật, game nông trại hay nhìn từ rất xa. Khi đó không gì nhỏ lại, và các đường cùng hướng chạy song song. Món nào dời đi đâu cũng vẫn khớp.
+drill form shape=cube,box game=1 demo=1 help=over | Three directions, side by side. | Ba hướng, song song nhau.
+drill form shape=box,steps,house game=1 rounds=2 | Same slope left and right. | Trái và phải dốc như nhau.
+drill form shape=gable,stairs,chest game=1 rounds=2 back=1 | Things for a map. | Đồ vật cho một bản đồ.
+free grid=game | A small island of tiles: a house, a tree, a well. Follow the light lines. | Một hòn đảo nhỏ bằng ô gạch: ngôi nhà, cái cây, cái giếng. Đi theo các đường mờ.
+ask Could you move the house to another tile and it would still fit? | Dời ngôi nhà sang ô khác thì có còn khớp không?
+
+lesson depth layers | Near, middle, far | Gần, giữa, xa
+goal Give a picture depth even without a single box. | Tạo chiều sâu cho tranh dù không có cái hộp nào.
+learn layers | Forests and hills have no edges to run anywhere. There depth comes from four things: overlap, size, how dark it is and how much detail it has. | Rừng và đồi không có cạnh nào để chạy về đâu. Chiều sâu ở đó đến từ bốn thứ: che nhau, to nhỏ, đậm nhạt và nhiều hay ít chi tiết.
+drill people from=high | People seen from a wall: how low do the near ones stand? | Người nhìn từ trên tường: người ở gần đứng thấp tới đâu?
+drill place shape=posts n=3 | A fence into the distance. | Hàng rào chạy ra xa.
+free | Three small frames. In each: something large in front, something in the middle, something far away. | Ba khung nhỏ. Mỗi khung: một thứ lớn ở trước, một thứ ở giữa, một thứ ở xa.
+ask Does something in front cover a part of what is behind? | Có thứ nào phía trước che một phần phía sau không?
+free | Now the best of the three, large. | Giờ vẽ to khung ưng nhất.
+ask Where does the eye go first? Is that what you wanted? | Mắt nhìn vào đâu trước? Có đúng ý bạn không?
+
+lesson byeye m-robot | Without helper lines | Không cần đường phụ
+goal Place things into space by eye. | Đặt đồ vật vào không gian chỉ bằng mắt.
+learn turnbox f=600 | You won't draw points and grids every time. Hold the two directions in your head and check at the end. | Không phải lúc nào cũng kẻ điểm tụ và lưới. Giữ hai hướng đó trong đầu, vẽ xong mới kiểm lại.
+drill place shape=corner n=2 blind=1 | Only the eye level is given. Where do the lines go? | Chỉ cho biết tầm mắt. Các đường chạy về đâu?
+drill place shape=corner n=3 blind=1 rounds=2 back=1 band=1.2 | The boxes belong to the same floor, so they share their points. | Các hộp chung một mặt sàn nên chung điểm tụ.
+drill form shape=gable,chest,sofa dist=4.5 turn=1 rounds=2 | Forms from close by. | Các khối nhìn từ gần.
+free | A corner of your home, by eye, in ten minutes. | Một góc nhà bạn, vẽ bằng mắt, trong mười phút.
+ask Do the lines of one direction still lead to one point? | Các đường cùng hướng có còn dẫn về một điểm không?
+
+lesson place m-gable | A place of your own | Một nơi của riêng bạn
+goal Design a place for your game and draw it. | Tự nghĩ một nơi cho game của bạn và vẽ nó.
+learn layers | Think of a place where something is about to happen. Who comes in, and where from? Choose the eye level that fits the feeling: low is mighty, high is calm. | Nghĩ tới một nơi sắp có chuyện xảy ra. Ai bước vào, từ đâu tới? Chọn tầm mắt hợp với cảm giác: thấp thì hùng vĩ, cao thì yên bình.
+free | Six tiny sketches, two minutes each. Only big forms and the horizon. | Sáu bản phác tí hon, mỗi bản hai phút. Chỉ khối lớn và đường chân trời.
+ask Is one of them clearly the best? | Có bản nào rõ ràng nổi trội không?
+free grid=two | The chosen one, large and light. Horizon, footprints, boxes, then the real things. Switch the grid with P. | Bản được chọn, vẽ to và nhẹ. Đường chân trời, dấu chân, hộp, rồi mới tới đồ vật thật. Bật tắt lưới bằng phím P.
+ask Do all things stand on the same ground? | Mọi thứ có đứng trên cùng mặt đất không?
+ask Is there something near, something in the middle and something far? | Có thứ ở gần, ở giữa và ở xa không?
+free | Add two people at the right size. Then clean lines, and "Colour it in Smock". There, P gives you the same helper lines for painting. | Thêm hai người đúng cỡ. Rồi đi nét sạch, và "Tô màu trong Smock". Ở đó, phím P cho bạn lưới phối cảnh để tô.
+ask Would you like to walk into this place? | Bạn có muốn bước vào nơi này không?

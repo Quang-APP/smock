@@ -41,7 +41,7 @@ impl Lab {
     fn draw(&mut self, hand: sim::Hand, r: &mut Rng) {
         let ways: Vec<Vec<Vec2>> = { let run = self.run(); match &run.page.form {
             Some(f) => { let through = matches!(run.is(), Step::Drill { with, .. } if with.on("through")); let over = run.page.aims.is_empty() && matches!(run.is(), Step::Drill { with, .. } if with.text("help", "none") == "over"); smock::course::drills::order(f).into_iter().filter(|i| f.parts[*i].need == Need::Must || through && f.parts[*i].need == Need::Behind).map(|i| f.parts[i].line.points().into_iter().map(|p| p + if over { Vec2::ZERO } else { f.to }).collect()).collect() }
-            None => run.page.aims.iter().map(|a| match a { Aim::Round(e, _) => e.arc(0.3, 12.9), a => a.points() }).collect() } };
+            None => run.page.aims.iter().map(|a| match a { Aim::Round(e, _) | Aim::Wheel(e) => e.arc(0.3, 12.9), a => a.points() }).collect() } };
         let kinds: Vec<u8> = self.run().page.aims.iter().map(|a| if let Aim::Weight(_, _, k) = a { *k } else { 9 }).collect();
         for (wi, w) in ways.into_iter().enumerate() { let mut s = hand.draw(&if w.len() == 1 { vec![w[0], w[0] + Vec2::splat(0.5)] } else { w }, r);
             if let Some(k) = kinds.get(wi).filter(|k| **k < 9) && hand.speed > 500.0 { let n = s.dots.len() as f32; for (i, d) in s.dots.iter_mut().enumerate() { let u = i as f32 / n; d.k = match k { 0 => 0.1 + 0.7 * u, 1 => 0.8 - 0.7 * u, 2 => 0.1 + 0.7 * (u * 3.14).sin(), _ => 0.18 }; } }
@@ -57,9 +57,9 @@ fn main() {
     ctx.options_mut(|o| o.max_passes = std::num::NonZeroUsize::new(1).unwrap());
     let paint = egui_wgpu::Renderer::new(&gpu.device, wgpu::TextureFormat::Rgba8Unorm, egui_wgpu::RendererOptions { dithering: false, ..Default::default() });
     let mut c = Class::open(std::path::PathBuf::from(&dir).join("data")); c.store.quiet = true;
-    let mut l = Lab { gpu, ctx, paint, t: 1.0, size: if a.iter().any(|a| a == "small") { [820, 516] } else { [1360, 806] }, k: 1.0, c };
+    let mut l = Lab { gpu, ctx, paint, t: 1.0, size: if a.iter().any(|a| a == "small") { [820, 516] } else if a.iter().any(|a| a == "tall") { [1360, 3000] } else { [1360, 806] }, k: 1.0, c };
     l.frame(0.1, None);
-    for w in a.iter().skip(1).filter(|w| !["vi", "light", "small"].contains(&w.as_str())) {
+    for w in a.iter().skip(1).filter(|w| !["vi", "light", "small", "tall"].contains(&w.as_str())) {
         let p: Vec<&str> = w.split(':').collect(); let name = format!("{dir}/{}.png", w.replace(':', "-"));
         match p[0] { "home" => l.c.page = Page::Path, "practice" => l.c.page = Page::Practice, "past" => l.c.page = Page::Past, _ => {} }
         if ["home", "practice", "past"].contains(&p[0]) { l.c.run = None; for _ in 0..40 { l.frame(0.05, None); } l.frame(0.05, Some(&name)); continue; }

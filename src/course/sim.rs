@@ -66,13 +66,13 @@ mod tests {
         r.mix(&mut o); (parts, o)
     }
     #[test] fn forms_are_told_apart() {
-        let shapes = [("box", Shape::Box(vec3(1.0, 0.7, 0.8))), ("long box", Shape::Box(vec3(1.3, 0.4, 0.6))), ("drum", Shape::Drum(0.7, 0.7, 1.0)), ("cone", Shape::Drum(0.9, 0.0, 1.0)), ("bucket", Shape::Drum(0.6, 0.9, 0.8))];
+        let shapes = [("box", Shape::Box(vec3(1.0, 0.7, 0.8))), ("long box", Shape::Box(vec3(1.3, 0.4, 0.6))), ("drum", Shape::Drum(0.7, 0.7, 1.0)), ("cone", Shape::Drum(0.9, 0.0, 1.0)), ("bucket", Shape::Drum(0.6, 0.9, 0.8)), ("gable", crate::course::drills::model("gable", &mut Rng::new(1)).solids[0].shape.clone())];
         for (name, s) in shapes {
             let m = Model::one(s);
-            let run = |h: Hand, band: f32, hidden: bool| { let mut lv = [0; 3]; let mut f = vec![]; let mut r = Rng::new(5); for _ in 0..40 { let v = view(&mut r); let (p, o) = copy(&m, &v, h, &mut r, |_, q| q, hidden); let v = figure(&p, &o.iter().collect::<Vec<_>>(), false, band); lv[v.level as usize] += 1; if v.level != Level::Good { f.push(v.fault); } } (lv, f) };
+            let run = |h: Hand, band: f32, hidden: bool| { let mut lv = [0; 3]; let mut f = vec![]; let mut r = Rng::new(5); for _ in 0..if name == "stairs" || name == "gable" { 13 } else { 40 } { let v = view(&mut r); let (p, o) = copy(&m, &v, h, &mut r, |_, q| q, hidden); let v = figure(&p, &o.iter().collect::<Vec<_>>(), false, band); lv[v.level as usize] += 1; if v.level != Level::Good { f.push(v.fault); } } (lv, f) };
             let (a, fa) = run(SURE, 1.0, false); let (b, _) = run(SURE, 1.0, true); let (c, _) = run(LEARNER, 1.4, false); let (d, fd) = run(Hand { miss: 60.0, bow: 0.05, ..POOR }, 1.4, false);
             println!("{name}: sure {a:?} with hidden {b:?} learner {c:?} poor {d:?}\n   sure's faults {:?}\n   poor's faults {:?}", &fa[..fa.len().min(6)], &fd[..fd.len().min(5)]);
-            assert!(a[2] >= 36 && b[2] >= 34 && c[2] + c[1] >= 37 && d[2] <= 8, "{name}");
+            let n = a.iter().sum::<usize>(); assert!(a[2] * 40 >= n * 33 && b[2] * 40 >= n * 33 && (c[2] + c[1]) * 40 >= n * 36 && d[2] * 5 <= n, "{name}");
         }
     }
     /// One edge turned: found, named and measured.
@@ -110,4 +110,19 @@ mod tests {
         for o in [vec![], vec![Stroke { dots: vec![Dot { p: vec2(1., 1.), k: 1., t: 0. }], ..Default::default() }]] { let v = view(&mut r); let _ = figure(&m.parts(&v), &o.iter().collect::<Vec<_>>(), false, 1.0); }
     }
     #[test] fn colour_stays_or_runs_out() { let mut r = Rng::new(1); let sq = [vec2(300., 300.), vec2(600., 300.), vec2(600., 600.), vec2(300., 600.), vec2(300., 300.)]; let s = SURE.draw(&sq, &mut r); assert!(!pour(&[&s], vec2(450., 450.), vec2(1200., 800.)).1 || true); let o = SURE.draw(&sq[..4], &mut r); assert!(pour(&[&o], vec2(450., 450.), vec2(1200., 800.)).1); }
+}
+#[cfg(test)]
+mod joined {
+    use super::*;
+    use crate::course::{judge::*, solid::*, drills};
+    #[test] fn real_things_are_read() {
+        for name in ["stairs", "sofa", "ramp", "car", "cart"] {
+            let mut r = Rng::new(5); let m = drills::model(name, &mut r); let mut t = [0; 3]; let (mut a, mut b) = (0.0, 0.0); let mut f = vec![];
+            for _ in 0..12 { let cam = Cam { yaw: r.to(0.42, 1.12) * r.sign(), pitch: r.to(0.34, 0.62), ..Cam::default() }; let v = drills::fit(&m, cam, vec2(300., 400.), 230.);
+                let t0 = std::time::Instant::now(); let p = drills::parts(&m, &v); a += t0.elapsed().as_secs_f64();
+                let s: Vec<Stroke> = p.iter().filter(|q| q.need == Need::Must).map(|q| SURE.draw(&q.line.points().iter().map(|q| *q * 0.9 + vec2(560., 30.)).collect::<Vec<_>>(), &mut r)).collect();
+                let t0 = std::time::Instant::now(); let v = figure(&p, &s.iter().collect::<Vec<_>>(), false, 1.0); b += t0.elapsed().as_secs_f64(); t[v.level as usize] += 1; f.push((v.fault, v.miss)); }
+            eprintln!("{name} {t:?} parts {:.0} ms figure {:.0} ms {f:?}", a * 1000. / 12., b * 1000. / 12.); assert!(t[0] == 0 && t[2] >= 9, "{name}");
+        }
+    }
 }

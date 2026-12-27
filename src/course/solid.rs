@@ -29,6 +29,8 @@ pub enum Shape {
     /// Radius below, radius above, half the height. The same radius twice is a cylinder, none above a cone.
     Drum(f32, f32, f32),
     Ball(f32),
+    /// An outline (seen from +z, turning left) pushed out to both sides by this much: roofs, stairs, cars.
+    Prism(Rc<Vec<Vec2>>, f32),
     /// Triangles with a normal at each corner.
     Mesh(Rc<Vec<[Vec3; 6]>>),
 }
@@ -78,7 +80,7 @@ impl Model {
     pub fn parts(&self, v: &View) -> Vec<Part> {
         let eye = v.cam.eye();
         let mut out = vec![];
-        let single = self.solids.len() == 1;
+        let single = self.solids.len() == 1 && !matches!(self.solids[0].shape, Shape::Prism(..));
         for (n, s) in self.solids.iter().enumerate() {
             for (curve, behind, family) in s.curves(eye) {
                 if single { out.push(make(v, &curve, if behind { Need::Behind } else { Need::Must }, family, n)); continue; }
@@ -148,6 +150,7 @@ impl Shape {
         match self {
             Shape::Box(h) => (0..8).map(|i| corner(*h, i)).collect(),
             Shape::Drum(a, b, h) => (0..12).flat_map(|i| { let t = i as f32 / 12.0 * TAU; [vec3(a * t.cos(), -h, a * t.sin()), vec3(b * t.cos(), *h, b * t.sin())] }).collect(),
+            Shape::Prism(o, h) => o.iter().flat_map(|p| [p.extend(-h), p.extend(*h)]).collect(),
             Shape::Ball(r) => [Vec3::X, Vec3::Y, Vec3::Z, -Vec3::X, -Vec3::Y, -Vec3::Z].map(|v| v * *r).to_vec(),
             Shape::Mesh(t) => t.iter().map(|t| t[0]).collect(),
         }
@@ -172,6 +175,11 @@ impl Shape {
                 }
                 o
             }
+            Shape::Prism(o, h) => {
+                let n = o.len(); let mut v: Vec<[Vec3; 6]> = (0..n).flat_map(|i| { let (a, b) = (o[i], o[(i + 1) % n]); let m = side(o, i); quad(a.extend(-h), b.extend(-h), b.extend(*h), a.extend(*h), [m; 4]) }).collect();
+                for t in ears(o) { for (z, m) in [(*h, Vec3::Z), (-h, Vec3::NEG_Z)] { v.push([o[t[0]].extend(z), o[t[1]].extend(z), o[t[2]].extend(z), m, m, m]); } }
+                v
+            }
             Shape::Ball(r) => {
                 let (n, m) = (48, 28);
                 let p = |i: usize, j: usize| { let (t, f) = (i as f32 / n as f32 * TAU, j as f32 / m as f32 * PI); vec3(t.cos() * f.sin(), f.cos(), t.sin() * f.sin()) };
@@ -181,6 +189,16 @@ impl Shape {
         }
     }
 }
+/// Which way the side after corner `i` of an outline faces.
+fn side(o: &[Vec2], i: usize) -> Vec3 { let d = o[(i + 1) % o.len()] - o[i]; vec3(d.y, -d.x, 0.0).normalize_or_zero() }
+/// Cuts an outline into triangles.
+fn ears(o: &[Vec2]) -> Vec<[usize; 3]> {
+    let mut v: Vec<usize> = (0..o.len()).collect(); let mut t = vec![];
+    let x = |a: usize, b: usize, c: usize| (o[b] - o[a]).perp_dot(o[c] - o[a]);
+    while v.len() > 2 { let n = v.len(); let Some(i) = (0..n).find(|i| { let (a, b, c) = (v[(i + n - 1) % n], v[*i], v[(i + 1) % n]); x(a, b, c) > 1e-9 && v.iter().all(|p| [a, b, c].contains(p) || x(a, b, *p) < 0.0 || x(b, c, *p) < 0.0 || x(c, a, *p) < 0.0) }) else { break }; t.push([v[(i + n - 1) % n], v[i], v[(i + 1) % n]]); v.remove(i); }
+    t
+}
+fn within(o: &[Vec2], p: Vec2) -> bool { let mut c = false; for i in 0..o.len() { let (a, b) = (o[i], o[(i + 1) % o.len()]); if (a.y > p.y) != (b.y > p.y) && p.x < a.x + (p.y - a.y) / (b.y - a.y) * (b.x - a.x) { c = !c; } } c }
 fn corner(h: Vec3, i: usize) -> Vec3 { vec3(if i & 1 == 0 { -h.x } else { h.x }, if i & 2 == 0 { -h.y } else { h.y }, if i & 4 == 0 { -h.z } else { h.z }) }
 const FACES: [([usize; 4], Vec3); 6] = [([4, 5, 7, 6], Vec3::Z), ([1, 0, 2, 3], Vec3::NEG_Z), ([5, 1, 3, 7], Vec3::X), ([0, 4, 6, 2], Vec3::NEG_X), ([6, 7, 3, 2], Vec3::Y), ([0, 1, 5, 4], Vec3::NEG_Y)];
 /// The two corners of each edge, the two faces that meet there, and which way it runs.
@@ -224,6 +242,17 @@ impl Solid {
                 let p = ring(c, x * k, y * k, 72);
                 vec![(Curve { out: Some(p.iter().map(|q| dir(*q)).collect()), p: p.into_iter().map(to).collect(), round: true, seg: false }, false, 0)]
             }
+            Shape::Prism(o, h) => {
+                let n = o.len(); let mut v = vec![];
+                let front = |i: usize| (e - o[i].extend(0.0)).dot(side(o, i)) > 0.0;
+                for i in 0..n {
+                    let j = (i + 1) % n; let k = (i + n - 1) % n; let d = (o[j] - o[i]).abs(); let f = if d.y < 1e-3 { 1 } else if d.x < 1e-3 { 2 } else { 0 };
+                    // A bend that is hardly one is drawn as part of a curve.
+                    if side(o, k).dot(side(o, i)) < 0.97 { v.push((seg(o[i].extend(-h), o[i].extend(*h), side(o, k) + side(o, i)), !front(i) && !front(k), 3)); }
+                    for z in [-1.0f32, 1.0] { v.push((seg(o[i].extend(z * h), o[j].extend(z * h), side(o, i) + Vec3::Z * z), !front(i) && (e.z * z) < *h, f)); }
+                }
+                v
+            }
             Shape::Mesh(_) => vec![],
         }
     }
@@ -241,6 +270,10 @@ impl Solid {
                 let (a, b, c) = (d.x * d.x + d.z * d.z - k * k * d.y * d.y, o.x * d.x + o.z * d.z - k * r0 * d.y, o.x * o.x + o.z * o.z - r0 * r0);
                 let q = b * b - a * c;
                 if q >= 0.0 && a.abs() > 1e-9 { for s in [-1.0, 1.0] { let t = (-b + s * q.sqrt()) / a; let y = o.y + d.y * t; if t > 0.0 && y.abs() <= h { best = best.min(t); } } }
+            }
+            Shape::Prism(v, h) => {
+                for z in [-h, *h] { let t = (z - o.z) / d.z; if t > 1e-4 && t < best && within(v, (o + d * t).truncate()) { best = t; } }
+                for i in 0..v.len() { let m = side(v, i); let k = d.dot(m); if k.abs() < 1e-9 { continue; } let t = (v[i].extend(0.0) - o).dot(m) / k; if t <= 1e-4 || t >= best { continue; } let p = o + d * t; let (a, l) = (v[i], v[(i + 1) % v.len()] - v[i]); let u = (p.truncate() - a).dot(l) / l.length_squared(); if p.z.abs() <= *h && (0.0..=1.0).contains(&u) { best = t; } }
             }
             Shape::Mesh(t) => for [a, b, c, ..] in t.iter() {
                 let (e1, e2) = (*b - *a, *c - *a); let p = d.cross(e2); let det = e1.dot(p); if det.abs() < 1e-12 { continue; }

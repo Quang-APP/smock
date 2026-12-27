@@ -22,17 +22,28 @@ pub struct Run {
     moves: Vec<Move>, clock: f32, last: f64, playing: bool, slow: bool,
     guess: Option<usize>, tapped: usize,
     pub rect: Rect, lie: Lie, lie_to: Option<Lie>, hold: Hold, from: Pos2, now: Option<Stroke>, begun: f64, pub space: bool, pub shift: bool,
-    passes: (u8, Option<Vec2>), rub: bool, mirror: bool, did: Vec<Act>, turn: Vec2,
+    passes: (u8, Option<Vec2>), rub: bool, mirror: bool, grid: bool, did: Vec<Act>, turn: Vec2,
     tex: Option<egui::TextureHandle>, drawn: Option<(Cam, u64)>, pub over: Option<Over>, went: usize, finished: bool, since: f64, tick: f64, asked: Vec<Option<bool>>, first_miss: Vec<f32>, pub practice: Option<String>, light: Light,
 }
 
 pub fn skill(kind: &str, w: &Bag) -> String { skill_of(kind, w) }
-fn skill_of(kind: &str, w: &Bag) -> String { match kind { "form" => format!("form-{}", w.text("shape", "box").split(',').next().unwrap()), "round" => if w.text("shape", "circle") == "circle" { "circle".into() } else { "oval".into() }, "loose" => "line".into(), k => k.into() } }
+fn skill_of(kind: &str, w: &Bag) -> String { match kind { "place" => format!("place-{}", w.text("shape", "front").split(',').next().unwrap()), "form" => format!("form-{}", w.text("shape", "box").split(',').next().unwrap()), "round" => if w.text("shape", "circle") == "circle" { "circle".into() } else { "oval".into() }, "loose" => "line".into(), k => k.into() } }
 /// A drill that trains a skill, for warming up and for coming back to it.
 pub fn drill_for(skill: &str) -> Option<Step> { plan().lessons.iter().flat_map(|l| &l.steps).filter(|s| matches!(s, Step::Drill { kind, with, .. } if skill_of(kind, with) == skill)).max_by_key(|s| if let Step::Drill { with, .. } = s { drills::help(with) as u32 * 2 + with.on("back") as u32 } else { 0 }).cloned() }
 pub fn name_of(skill: &str) -> &'static str {
-    match skill { "tap" => say2("Hitting a point", "Chấm trúng điểm"), "trail" => say2("Following a path", "Đi theo đường"), "line" => say2("Straight lines", "Nét thẳng"), "hatch" => say2("Even hatching", "Nét song song"), "curve" => say2("Curves", "Nét cong"), "circle" => say2("Circles", "Hình tròn"), "oval" => say2("Ellipses", "Elip"), "weight" => say2("Light and heavy", "Nét đậm nhạt"), "angle" => say2("Seeing angles", "Nhìn góc"), "flat" => say2("Copying shapes", "Chép hình phẳng"), "close" => say2("Closed shapes", "Khép hình"), "belts" => say2("Lines around a form", "Đường vòng quanh khối"),
+    match skill { "toward" => say2("Towards the vanishing point", "Kéo về điểm tụ"), "level" => say2("Finding the eye level", "Tìm tầm mắt"), "meet" => say2("Finding the vanishing point", "Tìm điểm tụ"), "wheel" => say2("Circles in space", "Hình tròn trong không gian"), "people" => say2("People at the right size", "Người đúng cỡ xa gần"),
+        "place-room" | "place-front" | "place-stand" => say2("Rooms and things in them", "Phòng và đồ trong phòng"), "place-corner" | "place-roof" | "place-wall" => say2("Houses over the corner", "Nhà và hộp nhìn từ góc"), "place-middle" | "place-posts" | "place-tiles" => say2("Even spacing into the distance", "Chia đều theo chiều sâu"), "place-street" => say2("A street", "Con phố"), "place-tower" => say2("Looking up and down", "Nhìn lên, nhìn xuống"),
+        "form-stairs" | "form-ramp" | "form-sofa" => say2("Stairs and cut forms", "Cầu thang và khối cắt"), "form-car" | "form-cart" => say2("Vehicles", "Xe cộ"), "tap" => say2("Hitting a point", "Chấm trúng điểm"), "trail" => say2("Following a path", "Đi theo đường"), "line" => say2("Straight lines", "Nét thẳng"), "hatch" => say2("Even hatching", "Nét song song"), "curve" => say2("Curves", "Nét cong"), "circle" => say2("Circles", "Hình tròn"), "oval" => say2("Ellipses", "Elip"), "weight" => say2("Light and heavy", "Nét đậm nhạt"), "angle" => say2("Seeing angles", "Nhìn góc"), "flat" => say2("Copying shapes", "Chép hình phẳng"), "close" => say2("Closed shapes", "Khép hình"), "belts" => say2("Lines around a form", "Đường vòng quanh khối"),
         s if s.contains("ball") || s.contains("slime") => say2("Balls", "Khối cầu"), s if s.contains("drum") || s.contains("coin") || s.contains("pipe") => say2("Cylinders", "Hình trụ"), s if s.contains("cone") || s.contains("bucket") || s.contains("cup") => say2("Cones and buckets", "Nón và khối vát"), s if s.contains("box") || s.contains("cube") || s.contains("long") || s.contains("tall") || s.contains("slab") => say2("Boxes", "Hình hộp"), _ => say2("Joined forms", "Khối ghép") }
+}
+
+fn a_points(a: Vec2, v: Vec2, l: f32) -> Vec<Vec2> { vec![a, a + (v - a).normalize() * l] }
+/// Draws faces and lines that are given, the far ones first.
+pub fn flats(p: &egui::Painter, f: &[super::place::Flat], to: &dyn Fn(Vec2) -> Pos2, k: f32) {
+    for f in f {
+        if f.p.len() > 2 && f.tone > 0.0 { p.add(egui::Shape::convex_polygon(f.p.iter().map(|q| to(*q)).collect(), PAPER.lerp_to_gamma(Color32::from_rgb(112, 106, 102), f.tone), egui::Stroke::NONE)); }
+        if f.edge > 0.0 { let mut v = f.p.clone(); if v.len() > 2 && v[0].distance(v[v.len() - 1]) > 0.01 { v.push(v[0]); } let c = PAPER.lerp_to_gamma(INK, 0.74 * f.edge); if v.len() > 8 { line(p, &v, to, 2.8 * k, c, 1.0); } else { for w in v.windows(2) { line(p, w, to, 2.8 * k, c, 1.0); } } }
+    }
 }
 
 impl Run {
@@ -52,14 +63,14 @@ impl Run {
         let mut r = Self::blank(i, steps); r.went = lead; r.step = at; r.start(s); r
     }
     pub fn practise(skill: &str, s: &Store) -> Option<Self> { let mut r = Self::blank(usize::MAX, vec![drill_for(skill)?]); r.practice = Some(skill.into()); r.start(s); Some(r) }
-    fn blank(id: usize, steps: Vec<Step>) -> Self { Self { id, steps, step: 0, phase: Phase::Draw, page: Page::default(), seed: std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(7, |d| d.as_nanos() as u64), round: 0, rounds: 1, strokes: vec![], owner: vec![], looks: vec![], verdict: None, before: None, redo: false, extra: false, moves: vec![], clock: 0.0, last: 0.0, playing: true, slow: false, guess: None, tapped: 0, rect: Rect::NOTHING, lie: FLAT, lie_to: None, hold: Hold::None, from: Pos2::ZERO, now: None, begun: 0.0, space: false, shift: false, passes: (0, None), rub: false, mirror: false, did: vec![], turn: Vec2::ZERO, tex: None, drawn: None, over: None, went: 0, finished: false, since: 0.0, tick: 0.0, asked: vec![], first_miss: vec![], practice: None, light: Light::default() } }
+    fn blank(id: usize, steps: Vec<Step>) -> Self { Self { id, steps, step: 0, phase: Phase::Draw, page: Page::default(), seed: std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(7, |d| d.as_nanos() as u64), round: 0, rounds: 1, strokes: vec![], owner: vec![], looks: vec![], verdict: None, before: None, redo: false, extra: false, moves: vec![], clock: 0.0, last: 0.0, playing: true, slow: false, guess: None, tapped: 0, rect: Rect::NOTHING, lie: FLAT, lie_to: None, hold: Hold::None, from: Pos2::ZERO, now: None, begun: 0.0, space: false, shift: false, passes: (0, None), rub: false, mirror: false, grid: true, did: vec![], turn: Vec2::ZERO, tex: None, drawn: None, over: None, went: 0, finished: false, since: 0.0, tick: 0.0, asked: vec![], first_miss: vec![], practice: None, light: Light::default() } }
     pub fn seeded(mut self, seed: u64, s: &Store) -> Self { self.seed = seed; self.start(s); self }
     pub fn go(&mut self, step: usize, s: &Store) { self.step = step.min(self.steps.len() - 1); self.start(s); }
     pub fn count(&self) -> usize { self.steps.len() }
     pub fn is(&self) -> &Step { &self.steps[self.step] }
     /// Begins the step at hand.
     fn start(&mut self, s: &Store) {
-        (self.round, self.verdict, self.before, self.redo, self.extra, self.clock, self.playing, self.turn, self.mirror, self.rub) = (0, None, None, false, false, 0.0, true, Vec2::ZERO, false, false);
+        (self.round, self.verdict, self.before, self.redo, self.extra, self.clock, self.playing, self.turn, self.mirror, self.rub, self.grid) = (0, None, None, false, false, 0.0, true, Vec2::ZERO, false, false, true);
         self.did.clear(); self.strokes.clear(); self.moves.clear(); self.asked.clear(); self.since = 0.0;
         if self.lie != FLAT { self.lie_to = Some(FLAT); }
         self.page = Page::default(); self.owner.clear(); self.looks.clear();
@@ -82,6 +93,7 @@ impl Run {
             let one_box = f.model.solids.len() == 1 && matches!(f.model.solids[0].shape, Shape::Box(_));
             for i in drills::order(f) {
                 let p = &f.parts[i];
+                if f.place { if let Some(t) = self.page.set.say.get(i) { let w = p.line.points(); if long(&w) > 14.0 { m.push((w, p.need != Need::Must, t.s())); } } continue; }
                 let say = match (&p.line, p.need) {
                     (_, Need::Extra) => say2("The middle line first, light", "Đường tâm trước, thật nhẹ"),
                     (Line::Seg(..), Need::Must) if one_box => { segs += 1; match segs { 1 => say2("The upright edge nearest to you", "Cạnh đứng gần bạn nhất"), 2..=3 => say2("The other upright edges, a little shorter", "Hai cạnh đứng còn lại, ngắn hơn một chút"), _ => say2("Edges that go away come closer together", "Các cạnh đi ra xa chụm dần lại") } }
@@ -95,7 +107,7 @@ impl Run {
             }
         } else {
             let n = if kind == "close" { 6 } else { w.num("shown", 3.0) as usize };
-            for a in self.page.aims.iter().take(n) { let (v, say) = match a { Aim::Round(e, _) => (e.arc(-1.9, -1.9 + 2.0 * std::f32::consts::TAU), say2("Hover around, then two rounds without lifting", "Lướt vòng quanh, rồi vẽ hai vòng không nhấc bút")), Aim::Curve(v) | Aim::Trail(v, _) => (v.clone(), say2("Hover the whole swing, then one go", "Lướt cả cú vung, rồi kéo một hơi")), Aim::Angle(a, b, _) => (vec![*a, *b], say2("Look at the slope, then draw", "Nhìn độ nghiêng rồi mới kéo")), Aim::Weight(_, _, k) => (a.points(), match k { 0 => say2("Light, then heavier", "Nhẹ rồi đậm dần"), 1 => say2("Heavy, then lighter", "Đậm rồi nhẹ dần"), 2 => say2("Light, heavy, light", "Nhẹ, đậm, rồi nhẹ"), _ => say2("Barely touching", "Chỉ chạm nhẹ") }), a => (a.points(), say2("Hover twice, then one stroke", "Lướt thử hai lần, rồi một nét")) }; m.push((v, false, say)); }
+            for a in self.page.aims.iter().take(n) { let (v, say) = match a { Aim::Toward(p, v, l) => (a_points(*p, *v, *l), say2("Hover to the vanishing point, then draw a piece of the way", "Lướt tới tận điểm tụ, rồi vẽ một đoạn của đường đó")), Aim::Level(..) => (a.points(), say2("Here you just stop seeing the tops", "Từ đây trở lên không còn thấy mặt trên nữa")), Aim::Tall(..) => (a.points(), say2("The horizon cuts everyone at the same place", "Đường chân trời cắt ai cũng ở cùng một chỗ")), Aim::Wheel(e) => (e.arc(-1.9, -1.9 + 2.0 * std::f32::consts::TAU), say2("Touch the middle of all four sides, two rounds", "Chạm giữa cả bốn cạnh, đi hai vòng")), Aim::Round(e, _) => (e.arc(-1.9, -1.9 + 2.0 * std::f32::consts::TAU), say2("Hover around, then two rounds without lifting", "Lướt vòng quanh, rồi vẽ hai vòng không nhấc bút")), Aim::Curve(v) | Aim::Trail(v, _) => (v.clone(), say2("Hover the whole swing, then one go", "Lướt cả cú vung, rồi kéo một hơi")), Aim::Angle(a, b, _) => (vec![*a, *b], say2("Look at the slope, then draw", "Nhìn độ nghiêng rồi mới kéo")), Aim::Weight(_, _, k) => (a.points(), match k { 0 => say2("Light, then heavier", "Nhẹ rồi đậm dần"), 1 => say2("Heavy, then lighter", "Đậm rồi nhẹ dần"), 2 => say2("Light, heavy, light", "Nhẹ, đậm, rồi nhẹ"), _ => say2("Barely touching", "Chỉ chạm nhẹ") }), a => (a.points(), say2("Hover twice, then one stroke", "Lướt thử hai lần, rồi một nét")) }; m.push((v, false, say)); }
         }
         let mut t = 0.4;
         self.moves = m.into_iter().map(|(way, soft, say)| { let l = long(&way); let draw = (l / 780.0).clamp(0.3, 1.7); let hover = if soft { 0.35 } else { (l / 620.0).clamp(0.5, 1.5) }; let o = Move { way, soft, say, begin: t, hover, draw }; t += hover + draw + 0.45; o }).collect();
@@ -139,7 +151,7 @@ impl Run {
         let Some(st) = self.now.take() else { return };
         self.passes = (0, None);
         // A slip of the pen that is no stroke.
-        if st.long() < 6.0 && !matches!(self.page.aims.first(), Some(Aim::Tap(_))) { return; }
+        if st.long() < 6.0 && !matches!(self.page.aims.first(), Some(Aim::Tap(_) | Aim::Find(..))) { return; }
         let twin = self.mirror.then(|| { let mut t = st.clone(); for d in &mut t.dots { d.p.x = PAGE.x - d.p.x; } t });
         self.strokes.push(st);
         if let Some(t) = twin { self.strokes.push(t); }
@@ -172,7 +184,7 @@ impl Run {
             Act::Undo => { if self.phase == Phase::Draw && self.strokes.pop().is_some() { if self.mirror && matches!(self.is(), Step::Free { .. }) { self.strokes.pop(); } let n = self.strokes.len(); for (o, l) in self.owner.iter_mut().zip(&mut self.looks) { if *o == Some(n) { *o = None; *l = None; self.tapped = self.tapped.saturating_sub(1); } } } }
             Act::Fit => self.lie_to = Some(FLAT),
             Act::Bigger => s.p.width = (s.p.width * 1.2).min(24.0), Act::Smaller => s.p.width = (s.p.width / 1.2).max(2.0),
-            Act::Brush => self.rub = false, Act::Eraser => self.rub = true, Act::Mirror => self.mirror = !self.mirror,
+            Act::Brush => self.rub = false, Act::Eraser => self.rub = true, Act::Mirror => self.mirror = !self.mirror, Act::Grid => self.grid = !self.grid,
             Act::Back => { self.over = Some(Over::Home); return; }
             Act::Next => { self.next(s); return; }
             _ => {}
@@ -195,6 +207,8 @@ impl Run {
             }
             (Step::Key { key, .. }, _) => { if self.pressed(key) { s.key(key, true); self.on(s); } else { self.on(s); s.key(key, false); } }
             (Step::Free { .. }, Phase::Draw) if self.strokes.len() > 1 => { self.phase = Phase::Done; let l = self.lesson_id(); s.keep(Work { lesson: l, step: self.own(), kind: "free".into(), day: super::store::today(), miss: 0.0, strokes: self.strokes.clone() }); s.p.free += 1; }
+            // Nothing to look at yet: the page stays, as the grey button says.
+            (Step::Free { .. }, Phase::Draw) => {}
             _ => self.on(s),
         }
     }
@@ -213,13 +227,13 @@ impl Run {
             let over = drills::help(&with) == 0;
             let refs: Vec<&Stroke> = self.strokes.iter().collect();
             let parts: Vec<Part> = f.parts.iter().map(|p| Part { need: if with.on("through") && p.need == Need::Behind && long(&p.line.points()) > 30.0 { Need::Must } else { p.need }, ..p.clone() }).collect();
-            figure(&parts, &refs, over, band)
+            if f.place { scene(&parts, &refs, band) } else { figure(&parts, &refs, over, band) }
         } else {
             for a in 0..self.looks.len() { if self.looks[a].is_none() { self.looks[a] = Some(Look { miss: 2.2, fault: None }); } }
             let mut v = sum(&self.looks);
             // Quick and far off, without having tried it in the air: that is worth a word.
-            v.right = self.page.aims.iter().enumerate().filter(|(i, _)| !self.looks[*i].as_ref().is_some_and(|l| l.good()) || drills::help(&with) > 0).filter_map(|(_, a)| match a { Aim::Tap(_) | Aim::Loose(..) | Aim::Trail(..) => None, Aim::Round(e, false) => Some(Line::Round(*e, 0.0, std::f32::consts::TAU)), Aim::Round(..) => None, a => Some(Line::Path(a.points())) }).collect();
-            v.wrong = self.looks.iter().zip(&self.owner).filter(|(l, o)| o.is_some() && l.as_ref().is_some_and(|l| l.miss > 1.0)).filter_map(|(_, o)| Some(Line::Path(self.strokes[(*o)?].way()))).collect();
+            v.right = self.page.aims.iter().enumerate().filter(|(i, _)| !self.looks[*i].as_ref().is_some_and(|l| l.good()) || drills::help(&with) > 0).filter_map(|(_, a)| match a { Aim::Tap(_) | Aim::Loose(..) | Aim::Trail(..) | Aim::Find(..) => None, Aim::Toward(p, v, _) => Some(Line::Path(vec![*p, *v])), Aim::Wheel(e) => Some(Line::Round(*e, 0.0, std::f32::consts::TAU)), Aim::Round(e, false) => Some(Line::Round(*e, 0.0, std::f32::consts::TAU)), Aim::Round(..) => None, a => Some(Line::Path(a.points())) }).collect();
+            v.wrong = self.looks.iter().zip(&self.owner).filter(|(l, o)| o.is_some() && l.as_ref().is_some_and(|l| l.miss > 1.0)).filter_map(|(_, o)| { let w = self.strokes[(*o)?].way(); (long(&w) > 6.0).then_some(Line::Path(w)) }).collect();
             v
         };
         if kind == "close" && v.level == Level::Good { let r: Vec<&Stroke> = self.strokes.iter().collect(); if self.page.pour.first().is_some_and(|p| pour(&r, *p, PAGE).1) { v.level = Level::Near; v.fault = Some(Fault::Gap); } }
@@ -262,6 +276,8 @@ impl Run {
         let p = ui.painter().with_clip_rect(rest);
         p.rect_filled(rest, 14.0, PAPER);
         if self.finished { self.end(ui, &p, s); } else { self.paper(ui, &p); }
+        // Pictures that reach the edge keep the round corners of the paper.
+        p.with_clip_rect(area).rect_stroke(rest, 14.0, egui::Stroke::new(8.0, t.table), egui::StrokeKind::Outside);
         self.coach(ui, left, s, wish);
         // All strokes are there: a breath to look at them, then the answer.
         if self.phase == Phase::Draw && self.judged() && self.hold == Hold::None && self.since != 0.0 && !self.page.aims.is_empty() && self.owner.iter().all(|o| o.is_some()) {
@@ -314,7 +330,12 @@ impl Run {
                 let h = drills::help(&with);
                 let show = self.phase == Phase::Show;
                 for g in &self.page.grey { if g.len() == 2 { dashed(p, g, &to, 1.3, GREY); } else { line(p, g, &to, if kind == "angle" { 5.0 * k } else { 2.6 * k }, if kind == "angle" { INK } else { Color32::from_rgb(150, 146, 138) }, 1.0); } }
-                if let Some(f) = self.page.form.clone() {
+                self.scenery(p, &to, k);
+                if let Some(f) = self.page.form.clone().filter(|f| f.place) {
+                    let draw = self.phase == Phase::Draw;
+                    for q in f.parts.iter().filter(|q| q.need == Need::Must) { let w = q.line.points(); if h == 0 && (draw || show) { line(p, &w, &to, 3.2 * k, see(BLUE, if show { 0.25 } else { 0.55 }), 1.0); } if h == 1 && draw { for z in [w[0], w[w.len() - 1]] { dot(p, to(z), 4.5 * k, BLUE); } } }
+                    if draw || show { for q in &self.page.set.marks { dot(p, to(*q), 6.0 * k, BLUE); } }
+                } else if let Some(f) = self.page.form.clone() {
                     let a = if h == 0 && !show { 0.85 } else { 1.0 };
                     if !f.model.solids.is_empty() { self.model(&ctx, p, &f.model, &f.view, &self.light.clone(), 1.0, a, self.seed); }
                     let own = h != 0;
@@ -335,6 +356,10 @@ impl Run {
                         Aim::Round(e, any) => { if h == 0 { line(p, &e.all(), &to, 4.0 * k, see(BLUE, 0.5 * fade), 1.0); } else if !*any { for z in 0..4 { dot(p, to(e.at(z as f32 * 1.5708)), 5.5 * k, see(BLUE, fade)); } } else { dot(p, to(e.c), 5.5 * k, see(BLUE, fade)); } }
                         Aim::Weight(a, b, kind) => { let n = 30; let q: Vec<Pos2> = (0..=n).map(|j| to(a.lerp(*b, j as f32 / n as f32) - vec2(0.0, if h == 0 { 0.0 } else { 34.0 }))).collect(); let w: Vec<f32> = (0..=n).map(|j| { let u = j as f32 / n as f32; (match kind { 0 => u, 1 => 1.0 - u, 2 => (u * std::f32::consts::PI).sin(), _ => 0.12 } * 9.0 + 1.2) * k }).collect(); p.add(egui::Shape::mesh(band(&q, &w, see(BLUE, 0.5 * fade)))); for z in [a, b] { dot(p, to(*z), 5.0 * k, see(BLUE, fade)); } }
                         Aim::Angle(a, _, _) => dot(p, to(*a), 6.0 * k, see(BLUE, fade)),
+                        Aim::Toward(a, v, l) => { if h == 0 { line(p, &a_points(*a, *v, *l), &to, 4.0 * k, see(BLUE, 0.5 * fade), 1.0); } else if h == 1 { let q = a_points(*a, *v, *l); dot(p, to(q[1]), 4.0 * k, see(BLUE, 0.7 * fade)); } if self.page.set.vps.len() > 1 { let q = a_points(*a, *v, 26.0); line(p, &q, &to, 3.4 * k, see(BLUE, 0.8 * fade), 1.0); } dot(p, to(*a), 6.0 * k, see(BLUE, fade)); }
+                        Aim::Wheel(e) => if h == 0 { line(p, &e.all(), &to, 4.0 * k, see(BLUE, 0.5 * fade), 1.0); },
+                        Aim::Tall(a, b) => { if h == 0 { line(p, &[*a, *b], &to, 4.0 * k, see(BLUE, 0.5 * fade), 1.0); } dot(p, to(*a), 6.0 * k, see(BLUE, fade)); }
+                        Aim::Level(..) | Aim::Find(..) => {}
                     }
                 } }
                 if show { self.play(p, &to, k); }
@@ -342,10 +367,12 @@ impl Run {
             Step::Key { key, text } => {
                 let done = self.pressed(key);
                 let g = |i: usize| -> Vec2 { vec2(300.0 + (i % 4) as f32 * 200.0, 250.0 + (i / 4) as f32 * 300.0) };
-                if key != "undo" { for i in 0..8 { let (v, _) = art::drawing(["leaf", "crystal", "fish", "coins", "flame", "circle", "slime", "oval"][i]); for l in v { let q: Vec<Vec2> = l.iter().map(|z| g(i) + (*z - vec2(50.0, 50.0)) * 1.3).collect(); line(p, &q, &to, 2.4 * k, see(INK, 0.35), 1.0); } } }
+                if key == "grid" { if self.grid { let (l, v, y) = super::place::grid("two"); for l in l.iter().chain(v.iter().map(|_| &l[0]).take(0)) { line(p, l, &to, 1.1 * k, see(BLUE, 0.4), 1.0); } line(p, &[vec2(0.0, y), vec2(PAGE.x, y)], &to, 1.8 * k, see(BLUE, 0.7), 1.0); } }
+                else if key != "undo" { for i in 0..8 { let (v, _) = art::drawing(["leaf", "crystal", "fish", "coins", "flame", "circle", "slime", "oval"][i]); for l in v { let q: Vec<Vec2> = l.iter().map(|z| g(i) + (*z - vec2(50.0, 50.0)) * 1.3).collect(); line(p, &q, &to, 2.4 * k, see(INK, 0.35), 1.0); } } }
                 let _ = (done, text);
             }
             Step::Free { with, .. } => {
+                if let Some(g) = with.get("grid") && self.grid { let (l, v, y) = super::place::grid(g); for l in l { line(p, &l, &to, 1.1 * k, see(BLUE, 0.3), 1.0); } if y > 0.0 { line(p, &[vec2(0.0, y), vec2(PAGE.x, y)], &to, 1.8 * k, see(BLUE, 0.6), 1.0); } for v in v { dot(p, to(v), 5.0 * k, BLUE); } }
                 if let Some(n) = with.get("base") { let (v, m) = art::drawing(n); for (i, l) in v.iter().enumerate() { let q: Vec<Vec2> = l.iter().map(|z| (*z - vec2(50.0, 50.0)) * 2.0 + vec2(150.0, 170.0)).collect(); line(p, &q, &to, 2.4 * k, if i < m { see(BLUE, 0.5) } else { see(INK, 0.6) }, 1.0); } }
                 if let Some(n) = with.get("form") { let m = drills::model(n, &mut Rng::new(5)); let c = Cam { yaw: 0.62 + self.turn.x * 0.0, pitch: 0.42, ..Cam::default() }; let v = drills::fit(&m, c, vec2(190.0, 210.0), 125.0); let l = self.light; self.small(&ctx, p, &m, &v, &l); for q in m.parts(&v) { if q.need == Need::Must { line(p, &q.line.points(), &to, 2.0 * k, see(INK, 0.6), 1.0); } } }
                 if self.mirror { dashed(p, &[vec2(600.0, 20.0), vec2(600.0, 780.0)], &to, 1.4, see(BLUE, 0.8)); }
@@ -362,6 +389,8 @@ impl Run {
         }
         for (i, st) in self.strokes.iter().enumerate() { let c = if self.phase == Phase::Guess { if self.guess == Some(i) { INK } else { see(INK, 0.55) } } else { see(INK, 1.0 - 0.35 * u) }; stroke(p, st, &to, k, c); }
         if let Some(st) = &self.now { stroke(p, st, &to, k, INK); if self.mirror { let mut t = st.clone(); for d in &mut t.dots { d.p.x = PAGE.x - d.p.x; } stroke(p, &t, &to, k, INK); } }
+        if done { for (i, a) in self.page.aims.iter().enumerate() { if let (Aim::Find(q, ..), Some(o)) = (a, self.owner[i]) { let d = self.strokes[o].dots[0].p; line(p, &[*q, d], &to, 1.8 * k, see(RED, 0.8), motion::soft(self.clock / 0.6)); p.circle_stroke(to(*q), 8.0 * k, egui::Stroke::new(2.2, BLUE)); } } }
+        for (i, a) in self.page.aims.iter().enumerate() { if let (Aim::Find(..), Some(o)) = (a, self.owner[i]) { dot(p, to(self.strokes[o].dots[0].p), 6.0 * k, INK); } }
         // Tapped points show where they landed.
         if matches!(self.page.aims.first(), Some(Aim::Tap(_))) { for (i, a) in self.page.aims.iter().enumerate() { if let (Aim::Tap(q), Some(o)) = (a, self.owner[i]) { let d = self.strokes[o].dots[0].p; line(p, &[*q, d], &to, 1.5 * k, see(RED, 0.7), 1.0); p.circle_stroke(to(*q), 6.0 * k, egui::Stroke::new(1.4, BLUE)); dot(p, to(d), 3.4 * k, INK); } } }
         if done && let Some(v) = &self.verdict {
@@ -372,6 +401,14 @@ impl Run {
     }
     /// A small model in the corner of a free page.
     fn small(&mut self, ctx: &egui::Context, p: &egui::Painter, m: &Model, v: &View, l: &Light) { self.model(ctx, p, m, v, l, 1.0, 1.0, 99); }
+    /// What a page shows of a room or a street, with the height of the eyes and the points where lines meet.
+    fn scenery(&self, p: &egui::Painter, to: &dyn Fn(Vec2) -> Pos2, k: f32) {
+        let s = &self.page.set;
+        flats(p, &s.flats, to, k);
+        if let Some((y, a, b)) = s.level { dashed(p, &[vec2(a, y), vec2(b, y)], to, 1.5, see(BLUE, 0.8)); let right = b > 1100.0; if b - a > 500.0 { p.text(to(vec2(if right { 1186.0 } else { b }, y - if s.vps.iter().any(|v| v.x > 1080.0) { 26.0 } else { 13.0 })), egui::Align2::RIGHT_CENTER, say2("eye level", "tầm mắt"), font((13.0 * k).clamp(10.0, 15.0)), see(BLUE, 0.95)); } }
+        for v in &s.vps { let c = to(*v); p.circle_filled(c, 5.0 * k, PAPER); p.circle_stroke(c, 5.5 * k, egui::Stroke::new(2.4 * k, BLUE)); dot(p, c, 1.8 * k, BLUE); }
+        if self.phase == Phase::Done { let u = motion::soft((self.clock - 0.9) / 0.9); for l in &s.after { if l.len() == 2 { let e = l[0].lerp(l[1], u); if u > 0.02 { dashed(p, &[l[0], e], to, 1.4, see(BLUE, 0.6)); } } else { line(p, l, to, 2.0 * k, see(BLUE, 0.55), u); } } }
+    }
     fn best(&self) -> Option<usize> { self.looks.iter().zip(&self.owner).filter_map(|(l, o)| Some((l.as_ref()?.miss, (*o)?))).min_by(|a, b| a.0.total_cmp(&b.0)).map(|b| b.1) }
     fn play(&mut self, p: &egui::Painter, to: &dyn Fn(Vec2) -> Pos2, k: f32) {
         let t = self.clock;
@@ -458,7 +495,7 @@ impl Run {
             if button_w(&mut d, Some(icons::PALETTE), say2("Colour it in Smock", "Tô màu trong Smock"), false, Some(w)).clicked() { take(Wish::Paint); go = true; }
             if button_w(&mut d, Some(icons::EXPORT), say2("Save as picture…", "Lưu thành ảnh…"), false, Some(w)).clicked() { take(Wish::Save); }
         }
-        if self.phase == Phase::Draw && !self.finished && !matches!(step, Step::Key { .. }) { d.add_space(4.0); d.allocate_ui_with_layout(ev(w, 32.0), egui::Layout::left_to_right(egui::Align::Center), |d| { d.spacing_mut().item_spacing.x = 4.0; if d.add_enabled_ui(!self.strokes.is_empty(), |d| tool(d, icons::UNDO, false, 32.0, &format!("{}\nCtrl+Z", say2("Undo", "Hoàn tác")))).inner.clicked() { self.key(Act::Undo, s); } if self.page.aims.is_empty() { if tool(d, icons::BRUSH, !self.rub, 32.0, &format!("{}\nB", say2("Pen", "Bút"))).clicked() { self.rub = false; } if tool(d, icons::ERASER, self.rub, 32.0, &format!("{}\nE", say2("Eraser", "Tẩy"))).clicked() { self.rub = true; } } if matches!(step, Step::Free { .. }) && tool(d, icons::MIRROR, self.mirror, 32.0, &format!("{}\nH", say2("Symmetry", "Đối xứng"))).clicked() { self.mirror = !self.mirror; } }); }
+        if self.phase == Phase::Draw && !self.finished && !matches!(step, Step::Key { .. }) { d.add_space(4.0); d.allocate_ui_with_layout(ev(w, 32.0), egui::Layout::left_to_right(egui::Align::Center), |d| { d.spacing_mut().item_spacing.x = 4.0; if d.add_enabled_ui(!self.strokes.is_empty(), |d| tool(d, icons::UNDO, false, 32.0, &format!("{}\nCtrl+Z", say2("Undo", "Hoàn tác")))).inner.clicked() { self.key(Act::Undo, s); } if self.page.aims.is_empty() { if tool(d, icons::BRUSH, !self.rub, 32.0, &format!("{}\nB", say2("Pen", "Bút"))).clicked() { self.rub = false; } if tool(d, icons::ERASER, self.rub, 32.0, &format!("{}\nE", say2("Eraser", "Tẩy"))).clicked() { self.rub = true; } } if matches!(&step, Step::Free { with, .. } if with.on("grid")) && tool(d, icons::PERSPECTIVE, self.grid, 32.0, &format!("{}\nP", say2("Perspective lines", "Lưới phối cảnh"))).clicked() { self.grid = !self.grid; } if matches!(step, Step::Free { .. }) && tool(d, icons::MIRROR, self.mirror, 32.0, &format!("{}\nH", say2("Symmetry", "Đối xứng"))).clicked() { self.mirror = !self.mirror; } }); }
         if go { self.next(s); }
     }
     fn end(&mut self, ui: &Ui, p: &egui::Painter, s: &Store) {
@@ -481,7 +518,21 @@ pub const KEYS: &[(&str, &str, &[Act], Two)] = &[
     ("fit", "0", &[Act::Fit], Two("See the whole page again", "Về nhìn cả trang")),
     ("size", "[/]", &[Act::Smaller, Act::Bigger], Two("Thinner and thicker pen", "Bút nhỏ hơn, to hơn")),
     ("eraser", "E/B", &[Act::Eraser, Act::Brush], Two("Eraser and back to the pen", "Tẩy rồi quay lại bút")),
+    ("grid", "P", &[Act::Grid], Two("Perspective lines on and off", "Bật tắt lưới phối cảnh")),
     ("mirror", "H", &[Act::Mirror], Two("Both sides at once", "Vẽ đối xứng hai bên")),
 ];
 #[cfg(test)]
-mod tests { use super::*; #[test] fn trails_are_told_apart() { for seed in 0..60 { let mut r = Rng::new(seed); let Some(Step::Drill { kind, with, .. }) = drill_for("trail") else { panic!() }; let p = drills::page(kind, &with, &mut r); for (i, a) in p.aims.iter().enumerate() { let s = super::super::sim::SURE.draw(&a.points(), &mut r); let d: Vec<f32> = p.aims.iter().map(|b| b.far(&s)).collect(); let best = (0..d.len()).min_by(|x, y| d[*x].total_cmp(&d[*y])).unwrap(); assert!(best == i && d[i] < 1.0, "{seed} {i} {d:?} {:?}", look(a, &s, 1.5)); assert!(look(a, &s, 1.5).good(), "{seed} {i} {:?}", look(a, &s, 1.5)); } } } }
+mod tests { use super::*;
+    /// Enter does what the button does: with too little on the page neither goes on.
+    #[test] fn an_unfinished_page_stays() {
+        let mut s = Store { p: Default::default(), dir: std::env::temp_dir().join("smock-course-none"), quiet: true };
+        for (i, l) in plan().lessons.iter().enumerate() {
+            let mut r = Run::lesson(i, &s); let lead = r.count() - l.steps.len();
+            for (j, st) in l.steps.iter().enumerate() {
+                if !matches!(st, Step::Free { .. } | Step::Drill { .. }) { continue; }
+                r.go(j + lead, &s); if r.phase == Phase::Show { r.next(&mut s); }
+                for n in 0..2 { if n == 1 && matches!(st, Step::Drill { .. }) { break; } if n == 1 { r.strokes.push(super::super::sim::SURE.draw(&[vec2(100., 100.), vec2(300., 300.)], &mut Rng::new(1))); } let (a, b) = (r.step, r.strokes.len()); r.next(&mut s); assert!(r.step == a && r.phase == Phase::Draw && r.strokes.len() == b, "{} {j} with {n}", l.id); }
+            }
+        }
+    }
+ #[test] fn trails_are_told_apart() { for seed in 0..60 { let mut r = Rng::new(seed); let Some(Step::Drill { kind, with, .. }) = drill_for("trail") else { panic!() }; let p = drills::page(kind, &with, &mut r); for (i, a) in p.aims.iter().enumerate() { let s = super::super::sim::SURE.draw(&a.points(), &mut r); let d: Vec<f32> = p.aims.iter().map(|b| b.far(&s)).collect(); let best = (0..d.len()).min_by(|x, y| d[*x].total_cmp(&d[*y])).unwrap(); assert!(best == i && d[i] < 1.0, "{seed} {i} {d:?} {:?}", look(a, &s, 1.5)); assert!(look(a, &s, 1.5).good(), "{seed} {i} {:?}", look(a, &s, 1.5)); } } } }

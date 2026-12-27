@@ -31,9 +31,9 @@ pub struct Stage { pub name: Two, pub goal: Two, pub end: Two, /// What later le
     pub soon: Vec<Two> }
 pub struct Plan { pub stages: Vec<Stage>, pub lessons: Vec<Lesson> }
 
-pub fn plan() -> &'static Plan { static P: OnceLock<Plan> = OnceLock::new(); P.get_or_init(|| read(&[include_str!("stage1.txt"), include_str!("stage2.txt"), include_str!("later.txt")])) }
+pub fn plan() -> &'static Plan { static P: OnceLock<Plan> = OnceLock::new(); P.get_or_init(|| read(&[include_str!("stage1.txt"), include_str!("stage2.txt"), include_str!("stage3.txt"), include_str!("later.txt")])) }
 fn two(s: &'static str) -> Two { match s.split_once(" | ") { Some((a, b)) => Two(a.trim(), b.trim()), None => Two(s.trim(), s.trim()) } }
-fn bag(w: std::str::SplitWhitespace<'static>) -> Bag { Bag(w.map(|p| p.split_once('=').unwrap_or((p, "1"))).collect()) }
+pub fn bag(w: std::str::SplitWhitespace<'static>) -> Bag { Bag(w.map(|p| p.split_once('=').unwrap_or((p, "1"))).collect()) }
 /// `word args | English | Vietnamese`, one step a line.
 fn read(files: &[&'static str]) -> Plan {
     let mut p = Plan { stages: vec![], lessons: vec![] };
@@ -41,7 +41,8 @@ fn read(files: &[&'static str]) -> Plan {
         let l = l.trim();
         if l.is_empty() || l.starts_with('#') { continue; }
         let (word, rest) = l.split_once(' ').unwrap_or((l, ""));
-        let (args, text) = rest.split_once(" | ").map_or((rest, Two("", "")), |(a, t)| (a, two(t)));
+        // A step without any settings begins with its words.
+        let (args, text) = if let Some(t) = rest.strip_prefix("| ") { ("", two(t)) } else { rest.split_once(" | ").map_or((rest, Two("", "")), |(a, t)| (a, two(t))) };
         let mut w = args.split_whitespace();
         match word {
             "stage" => p.stages.push(Stage { name: two(rest), goal: Two("", ""), end: Two("", ""), soon: vec![] }),
@@ -64,4 +65,18 @@ fn read(files: &[&'static str]) -> Plan {
         }
     }
     p
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test] fn every_word_is_there_twice() {
+        let p = plan(); let mut ids: Vec<&str> = vec![];
+        let ok = |t: &Two, id: &str| { assert!(!t.0.is_empty() && !t.1.is_empty() && t.0 != t.1, "{id}: {t:?}"); assert!(t.0.is_ascii(), "{id}: {}", t.0); assert!(!t.1.is_ascii() || t.1.len() < 14, "{id}: {}", t.1); assert!(![t.0, t.1].iter().any(|t| t.contains(" | ") || t.contains('—')), "{id}"); };
+        for l in &p.lessons {
+            assert!(!ids.contains(&l.id), "{} twice", l.id); ids.push(l.id); ok(&l.name, l.id); ok(&l.goal, l.id); assert!(l.steps.iter().any(|s| matches!(s, Step::Free { .. })), "{}", l.id);
+            assert!(super::super::art::known(l.art), "no sign {}", l.art);
+            for s in &l.steps { match s { Step::Learn { text, .. } | Step::Drill { text, .. } | Step::Key { text, .. } => ok(text, l.id), Step::Free { text, ask, .. } => { ok(text, l.id); assert!(!ask.is_empty()); for a in ask { ok(a, l.id); } } } if let Step::Key { key, .. } = s { assert!(super::super::room::KEYS.iter().any(|k| k.0 == *key), "{key}"); } }
+        }
+        for s in &p.stages { ok(&s.name, "stage"); ok(&s.goal, s.name.0); }
+    }
 }

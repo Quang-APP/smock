@@ -1,15 +1,3 @@
-stage Perspective | Phối cảnh
-aim Put things into a room, onto a street, into a world. | Đặt đồ vật vào phòng, ra phố, vào cả một thế giới.
-soon Eye level | Tầm mắt
-soon One vanishing point | Một điểm tụ
-soon A room | Căn phòng
-soon Two vanishing points | Hai điểm tụ
-soon Houses and streets | Nhà và phố
-soon Stairs and roofs | Cầu thang và mái
-soon Even spacing into the distance | Chia đều theo chiều sâu
-soon Wheels and vehicles | Bánh xe và xe cộ
-soon Looking up and down | Nhìn lên, nhìn xuống
-soon A place of your own | Một nơi của riêng bạn
 stage Light and shadow | Sáng tối
 aim Show where the light comes from and how solid things are. | Cho thấy ánh sáng từ đâu tới và vật chắc tới mức nào.
 soon Light, middle, dark | Sáng, vừa, tối
