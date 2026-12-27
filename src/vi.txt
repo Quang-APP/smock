@@ -1413,3 +1413,6 @@ Nét
 
 Saved
 Đã lưu
+
+The board opens with your next picture
+Bảng mẫu sẽ hiện khi bạn mở ảnh tiếp theo
