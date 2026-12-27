@@ -54,6 +54,15 @@ impl Cel {
 pub fn pack(px: &[u8]) -> Arc<[u8]> { lz4_flex::compress(px).into() }
 pub fn unpack(b: &[u8], len: usize) -> Option<Vec<u8>> { lz4_flex::decompress(b, len).ok().filter(|v| v.len() == len) }
 
+/// What a square of pixels comes to. Can be worked out on any core.
+pub enum Look { Empty, Solid([u8; 4]), Packed(Arc<[u8]>) }
+impl Look {
+    pub fn of(px: &[u8]) -> Self {
+        let first: [u8; 4] = px[..4].try_into().unwrap();
+        if px.chunks_exact(4).all(|p| p[3] == 0) { Self::Empty } else if px.chunks_exact(4).all(|p| p == first) { Self::Solid(first) } else { Self::Packed(pack(px)) }
+    }
+}
+
 struct Reading { tiles: Vec<TileRef>, buf: wgpu::Buffer, ready: Arc<AtomicBool>, done: usize }
 
 pub struct Pool {
@@ -85,12 +94,14 @@ impl Pool {
     pub fn size(&self) -> (u64, u32) { let p = self.pages.get(); (p as u64 * (PAGE * PAGE * 4) as u64, p * PER_PAGE - self.free.borrow().len() as u32) }
 
     fn take(&self) -> u32 {
-        if self.free.borrow().is_empty() { self.grow(); }
+        if self.free.borrow().is_empty() { self.grow(1); }
         self.free.borrow_mut().pop().expect("the graphics card has no room for more tiles")
     }
-    fn grow(&self) {
+    /// Room for many tiles at once, since every growth moves all that is there.
+    pub fn reserve(&self, n: usize) { let have = self.free.borrow().len(); if n > have { self.grow((n - have).div_ceil(PER_PAGE as usize) as u32); } }
+    fn grow(&self, least: u32) {
         let old = self.pages.get();
-        let now = (old + (old / 2).clamp(1, 8)).min(self.gpu.max_layers);
+        let now = (old + (old / 2).clamp(1, 8).max(least)).min(self.gpu.max_layers);
         if now == old { return; }
         let new = Self::make(&self.gpu, now);
         let mut e = self.gpu.encoder();
@@ -122,11 +133,17 @@ impl Pool {
     pub fn fresh(&self) -> TileRef { Rc::new(Tile { slot: Cell::new(self.take()), packed: RefCell::new(None), free: self.free.clone() }) }
     /// A tile from its packed form. It goes to the graphics card when it is first needed.
     pub fn from_packed(&self, b: Arc<[u8]>) -> TileRef { Rc::new(Tile { slot: Cell::new(NONE), packed: RefCell::new(Some(b)), free: self.free.clone() }) }
-    pub fn from_pixels(&self, px: &[u8]) -> Cel {
+    pub fn from_pixels(&self, px: &[u8]) -> Cel { self.from_look(Look::of(px)) }
+    pub fn from_look(&self, l: Look) -> Cel { match l { Look::Empty => Cel::Empty, Look::Solid(c) => Cel::Solid(c), Look::Packed(b) => Cel::Full(self.from_packed(b)) } }
+
+    /// The same for pixels that change again in a moment: straight to the card. The packed copy is made in quiet moments.
+    pub fn from_new(&self, px: &[u8]) -> Cel {
         let first: [u8; 4] = px[..4].try_into().unwrap();
-        if px.chunks_exact(4).all(|p| p[3] == 0) { return Cel::Empty; }
-        if px.chunks_exact(4).all(|p| p == first) { return Cel::Solid(first); }
-        Cel::Full(self.from_packed(pack(px)))
+        if px.chunks_exact(4).all(|p| p == first) { return if first[3] == 0 { Cel::Empty } else { Cel::Solid(first) }; }
+        let t = self.fresh();
+        let (x, y, page) = Self::place(t.slot.get());
+        self.gpu.write(&self.tex.borrow(), page, x, y, TILE, TILE, px);
+        Cel::Full(t)
     }
 
     /// The place of a tile on the graphics card; brings it there first if it was put away.

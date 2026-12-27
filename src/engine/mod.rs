@@ -5,7 +5,7 @@ pub mod doc;
 pub mod pipes;
 pub mod pool;
 
-use crate::{gpu::{Gpu, MASK, RGBA, pass, view}, mesh::Mesh};
+use crate::{crew, gpu::{Gpu, MASK, RGBA, pass, view}, mesh::Mesh};
 use brush::{Brush, Path, PixelLine, Tip, Touch};
 use comp::Comp;
 use doc::*;
@@ -91,6 +91,7 @@ pub struct Engine {
     stroke: Option<Stroke>,
     mask: Option<wgpu::Texture>,
     sheet: Option<wgpu::Texture>,
+    score: Option<wgpu::Texture>,
     sel_tex: Option<(Rc<Selection>, wgpu::Texture)>,
     blank: wgpu::Texture,
     pics: HashMap<u64, wgpu::Texture>,
@@ -114,7 +115,7 @@ impl Engine {
         gpu.write(&blank, 0, 0, 0, 1, 1, &[255; 4]);
         Self {
             pool: Pool::new(&gpu), pipes, comp: Comp::new(&gpu), state: State::new(w, h),
-            undo: VecDeque::new(), redo: vec![], stroke: None, mask: None, sheet: None, sel_tex: None, blank, pics: HashMap::new(), cold: vec![], edits: 0, mirror: Mirror::default(), lift: None, gpu,
+            undo: VecDeque::new(), redo: vec![], stroke: None, mask: None, sheet: None, score: None, sel_tex: None, blank, pics: HashMap::new(), cold: vec![], edits: 0, mirror: Mirror::default(), lift: None, gpu,
         }
     }
 
@@ -239,7 +240,8 @@ impl Engine {
     pub fn picture_texture(&self, w: u32, h: u32, px: &[u8]) -> wgpu::Texture {
         let n = 32 - w.max(h).leading_zeros();
         let t = self.gpu.texture(w, h, 1, n, 1, RGBA, U::TEXTURE_BINDING | U::COPY_DST | U::RENDER_ATTACHMENT);
-        let pre: Vec<u8> = px.chunks_exact(4).flat_map(|p| { let a = p[3] as u32; [((p[0] as u32 * a + 127) / 255) as u8, ((p[1] as u32 * a + 127) / 255) as u8, ((p[2] as u32 * a + 127) / 255) as u8, p[3]] }).collect();
+        let mut pre = px.to_vec();
+        crew::rows(&mut pre, w as usize * 4, |_, row| for p in row.chunks_exact_mut(4) { let a = p[3] as u32; if a < 255 { for c in &mut p[..3] { *c = ((*c as u32 * a + 127) / 255) as u8; } } });
         self.gpu.write(&t, 0, 0, 0, w, h, &pre);
         let mut e = self.gpu.encoder();
         self.gpu.mips(&mut e, self.pipes.mip(), &t, [0, 0, w, h]);
@@ -312,13 +314,25 @@ impl Engine {
 
     /// The whole of a layer, straight colour, row by row.
     pub fn layer_pixels(&self, l: &Layer) -> Vec<u8> {
-        let (w, h) = (self.state.w as usize, self.state.h as usize);
-        let mut out = vec![0; w * h * 4];
-        for (i, c) in l.cels.iter().enumerate().filter(|(_, c)| !c.is_empty()) {
-            let px = self.pool.pixels(c);
-            let [x0, y0, x1, y1] = self.state.tile_rect(i).map(|v| v as usize);
-            for y in y0..y1 { out[(y * w + x0) * 4..(y * w + x1) * 4].copy_from_slice(&px[(y - y0) * TILE as usize * 4..][..(x1 - x0) * 4]); }
-        }
+        let w = self.state.w as usize;
+        let mut out = vec![0; w * self.state.h as usize * 4];
+        // Those that are only on the card come all at once, not one by one.
+        let mut wait = false;
+        for c in l.cels.iter() { if let Cel::Full(t) = c && t.packed().is_none() { self.pool.keep(t); wait = true; } }
+        if wait { self.pool.step(true); }
+        enum From { None, One([u8; 4]), Many(Arc<[u8]>) }
+        let from: Vec<From> = l.cels.iter().map(|c| match c { Cel::Empty => From::None, Cel::Solid(v) => From::One(*v), Cel::Full(t) => t.packed().map_or(From::None, From::Many) }).collect();
+        let (cols, side) = (self.state.cols() as usize, TILE as usize);
+        crew::each(out.chunks_mut(w * 4 * side).enumerate().collect(), |(row, band): (usize, &mut [u8])| for x in 0..cols {
+            let x0 = x * side;
+            let wide = side.min(w - x0) * 4;
+            let lines = band.chunks_mut(w * 4).map(|l| &mut l[x0 * 4..x0 * 4 + wide]);
+            match from.get(row * cols + x) {
+                Some(From::One(v)) => for l in lines { for p in l.chunks_exact_mut(4) { p.copy_from_slice(v); } },
+                Some(From::Many(b)) => if let Some(px) = pool::unpack(b, pool::BYTES) { for (l, p) in lines.zip(px.chunks(side * 4)) { l.copy_from_slice(&p[..wide]); } },
+                _ => {}
+            }
+        });
         out
     }
     /// Tiles from a whole picture's pixels.
@@ -735,21 +749,40 @@ impl Engine {
         let px = self.layer_pixels(&l);
         let (w, h) = (self.state.w as usize, self.state.h as usize);
         let sel = self.state.sel.clone();
+        let pick = sel.as_ref().map(|s| &s.px[..]);
         // Only as large as there is paint.
+        let ends = crew::map(h, |y| {
+            let is = |x: usize| px[(y * w + x) * 4 + 3] > 0 && pick.is_none_or(|s| s[y * w + x] > 0);
+            let a = (0..w).find(|x| is(*x))?;
+            Some((a, (a..w).rev().find(|x| is(*x)).unwrap() + 1))
+        });
         let (mut x0, mut y0, mut x1, mut y1) = (w, h, 0, 0);
-        for y in 0..h { for x in 0..w { let i = y * w + x; if px[i * 4 + 3] > 0 && sel.as_ref().is_none_or(|s| s.px[i] > 0) { x0 = x0.min(x); x1 = x1.max(x + 1); y0 = y0.min(y); y1 = y + 1; } } }
+        for (y, (a, b)) in ends.iter().enumerate().filter_map(|(y, e)| Some((y, (*e)?))) { x0 = x0.min(a); x1 = x1.max(b); y0 = y0.min(y); y1 = y + 1; }
         if x1 <= x0 { return None; }
-        let mut part = Vec::with_capacity((x1 - x0) * (y1 - y0) * 4);
-        for y in y0..y1 { for x in x0..x1 {
-            let i = y * w + x;
-            let a = px[i * 4 + 3] as u32 * sel.as_ref().map_or(255, |s| s.px[i] as u32) / 255;
-            part.extend_from_slice(&[px[i * 4], px[i * 4 + 1], px[i * 4 + 2], a as u8]);
-        } }
+        let mut part = vec![0; (x1 - x0) * (y1 - y0) * 4];
+        crew::rows(&mut part, (x1 - x0) * 4, |y, row| {
+            let i = (y + y0) * w + x0;
+            row.copy_from_slice(&px[i * 4..i * 4 + row.len()]);
+            if let Some(s) = pick { for (p, s) in row.chunks_exact_mut(4).zip(&s[i..]) { p[3] = (p[3] as u32 * *s as u32 / 255) as u8; } }
+        });
         let pic = self.picture_texture((x1 - x0) as u32, (y1 - y0) as u32, &part);
         // What stays behind.
-        let mut rest = px;
-        for (i, p) in rest.chunks_exact_mut(4).enumerate() { let s = sel.as_ref().map_or(255, |s| s.px[i] as u32); p[3] = (p[3] as u32 * (255 - s) / 255) as u8; }
-        let base = Rc::new(self.cels_from(&rest));
+        let base = Rc::new(match pick {
+            None => vec![Cel::Empty; self.state.count()],
+            Some(s) => {
+                let places: Vec<_> = (0..self.state.count()).map(|i| (self.selected(i) && !l.cels[i].is_empty()).then(|| self.state.tile_rect(i).map(|v| v as usize))).collect();
+                let left = crew::map(places.len(), |i| {
+                    let [x0, y0, x1, y1] = places[i]?;
+                    let mut tile = vec![0u8; pool::BYTES];
+                    for y in y0..y1 {
+                        let from = y * w + x0;
+                        for ((t, p), s) in tile[(y - y0) * TILE as usize * 4..].chunks_exact_mut(4).zip(px[from * 4..(y * w + x1) * 4].chunks_exact(4)).zip(&s[from..]) { t.copy_from_slice(&[p[0], p[1], p[2], (p[3] as u32 * (255 - *s as u32) / 255) as u8]); }
+                    }
+                    Some(pool::Look::of(&tile))
+                });
+                left.into_iter().zip(l.cels.iter()).map(|(n, c)| n.map_or_else(|| c.clone(), |n| self.pool.from_look(n))).collect()
+            }
+        });
         let rect = [x0 as f32, y0 as f32, x1 as f32, y1 as f32];
         let mut shown = vec![];
         self.state.tiles_in(rect, &mut shown);
@@ -803,6 +836,7 @@ impl Engine {
     #[allow(clippy::too_many_arguments)]
     fn stamp(&mut self, pic: &wgpu::Texture, inv: Mat3, opacity: f32, crisp: bool, lod: f32, tiles: &[usize], base: &[Cel], cels: &mut Vec<Cel>) {
         if tiles.is_empty() { return; }
+        self.pool.reserve(tiles.len() * 2);
         for &i in tiles { self.pool.code(&base[i]); }
         let mut fresh = HashMap::new();
         for &i in tiles { let t = self.pool.fresh(); self.pool.slot(&t); fresh.insert(i, t); }
@@ -838,19 +872,24 @@ impl Engine {
             }
             Place::Model { at, normal, up, w, h, flip } => {
                 let Some(m) = self.state.mesh.clone() else { return };
-                self.decal(&m, &pic, Vec3::from(at), Vec3::from(normal), Vec3::from(up), Vec2::new(if flip { -w } else { w }, h), s.crisp, &mut cels);
+                let mut to = vec![(Vec3::from(at), Vec3::from(normal), Vec3::from(up), Vec2::new(if flip { -w } else { w }, h))];
                 if s.mirror {
                     let c = m.middle();
                     let f = |p: [f32; 3], k: f32| Vec3::new(k - p[0], p[1], p[2]);
-                    self.decal(&m, &pic, f(at, 2.0 * c), f(normal, 0.0), f(up, 0.0), Vec2::new(if flip { w } else { -w }, h), s.crisp, &mut cels);
+                    to.push((f(at, 2.0 * c), f(normal, 0.0), f(up, 0.0), Vec2::new(if flip { w } else { -w }, h)));
                 }
+                self.decal(&m, &pic, &to, s.crisp, &mut cels);
             }
         }
         Rc::make_mut(&mut self.state.layers[i]).cels = Rc::new(cels);
     }
     #[allow(clippy::too_many_arguments)]
-    fn decal(&mut self, m: &Mesh, pic: &wgpu::Texture, at: Vec3, n: Vec3, up: Vec3, half: Vec2, crisp: bool, cels: &mut [Cel]) {
+    fn decal(&mut self, m: &Mesh, pic: &wgpu::Texture, to: &[(Vec3, Vec3, Vec3, Vec2)], crisp: bool, cels: &mut [Cel]) {
         let size = Vec2::new(self.state.w as f32, self.state.h as f32);
+        let mut verts: Vec<[f32; 5]> = vec![];
+        let mut touched = vec![false; self.state.count()];
+        let mut lod = f32::MAX;
+        for &(at, n, up, half) in to {
         let y = (up - n * up.dot(n)).normalize_or(n.any_orthonormal_vector());
         let x = y.cross(n);
         // Deep enough to follow a round cheek, not so deep that it comes out at the back of the head.
@@ -862,8 +901,6 @@ impl Engine {
         let pieces = &m.pieces().0;
         let own = m.nearest(at).map(|(t, ..)| pieces[t]);
         near.retain(|i| own.is_none_or(|o| pieces[*i as usize] == o));
-        let mut verts: Vec<[f32; 5]> = vec![];
-        let mut touched = vec![false; self.state.count()];
         let mut texels = 0.0f32;
         for &i in &near {
             let i = i as usize;
@@ -876,11 +913,13 @@ impl Engine {
             texels = texels.max(m.density(i, size));
             for j in 0..3 { verts.push([m.uv[i][j].x * size.x, m.uv[i][j].y * size.y, l[j].x, l[j].y, l[j].z]); }
         }
+        lod = lod.min((pic.width() as f32 / (half.x.abs() * 2.0 * texels).max(1.0)).log2().max(0.0));
+        }
         let tiles: Vec<usize> = touched.iter().enumerate().filter(|(_, t)| **t).map(|(i, _)| i).collect();
         if verts.is_empty() || tiles.is_empty() { return; }
-        let lod = (pic.width() as f32 / (half.x.abs() * 2.0 * texels).max(1.0)).log2().max(0.0);
         let g = self.gpu.clone();
         let sheet = self.sheet();
+        let score = self.score.get_or_insert_with(|| self.gpu.texture(SHEET * TILE, SHEET * TILE, 1, 1, 1, wgpu::TextureFormat::Depth32Float, U::RENDER_ATTACHMENT)).clone();
         let pipe = self.pipes.decal().clone();
         let layout = pipe.get_bind_group_layout(0);
         let vb = g.vertices(&verts);
@@ -889,7 +928,7 @@ impl Engine {
             let mut e = g.encoder();
             {
                 let v = view(&sheet);
-                let mut p = pass(&mut e, &[(&v, Some([0.0; 4]))], None);
+                let mut p = pass(&mut e, &[(&v, Some([0.0; 4]))], Some(&view(&score)));
                 p.set_pipeline(&pipe);
                 p.set_vertex_buffer(0, vb.slice(..));
                 for (n, &i) in part.iter().enumerate() {
@@ -912,14 +951,7 @@ impl Engine {
                 );
             }
             g.submit(e);
-            for (&i, (t, _)) in part.iter().zip(to) {
-                // The mirrored copy can meet the first one in a tile: join the two.
-                cels[i] = if cels[i].is_empty() { Cel::Full(t) } else {
-                    let (mut a, b) = (self.pool.pixels(&cels[i]), self.pool.pixels(&Cel::Full(t)));
-                    for (a, b) in a.chunks_exact_mut(4).zip(b.chunks_exact(4)) { if b[3] >= a[3] { a.copy_from_slice(b); } }
-                    self.pool.from_pixels(&a)
-                };
-            }
+            for (&i, (t, _)) in part.iter().zip(to) { cels[i] = Cel::Full(t); }
         }
     }
 }
@@ -938,13 +970,13 @@ pub fn byte(c: [f32; 3]) -> [u8; 4] { let b = |v: f32| (v * 255.0 + 0.5) as u8; 
 
 pub fn cels_from(pool: &Pool, st: &State, px: &[u8]) -> Vec<Cel> {
     let w = st.w as usize;
-    let mut tile = vec![0u8; pool::BYTES];
-    (0..st.count()).map(|i| {
-        let [x0, y0, x1, y1] = st.tile_rect(i).map(|v| v as usize);
-        tile.fill(0);
+    let places: Vec<_> = (0..st.count()).map(|i| st.tile_rect(i).map(|v| v as usize)).collect();
+    crew::map(places.len(), |i| {
+        let [x0, y0, x1, y1] = places[i];
+        let mut tile = vec![0u8; pool::BYTES];
         for y in y0..y1 { tile[(y - y0) * TILE as usize * 4..][..(x1 - x0) * 4].copy_from_slice(&px[(y * w + x0) * 4..(y * w + x1) * 4]); }
-        pool.from_pixels(&tile)
-    }).collect()
+        pool::Look::of(&tile)
+    }).into_iter().map(|l| pool.from_look(l)).collect()
 }
 
 /// From a place on the picture back to 0..1 on what is laid there; the box around it; which smaller copy to use.

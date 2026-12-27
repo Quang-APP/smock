@@ -53,6 +53,8 @@ struct App {
     saved: Settings,
     saved_at: Instant,
     stats: Option<Stats>,
+    /// Where the hand dragged something to since the last picture. A mouse reports far more often than the screen can show.
+    dragged: Option<(Vec2, f32, f64)>,
 }
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Btn { Mouse(u8), Pen(u8) }
@@ -60,7 +62,14 @@ enum Btn { Mouse(u8), Pen(u8) }
 enum Paste { Text, Picture, Files }
 
 /// Measuring for the tests: SMOCK_STATS=file.
-struct Stats { file: PathBuf, first: Option<Duration>, frames: u32, touch: Option<Instant>, delays: Vec<f32>, work: Vec<f32> }
+struct Stats { file: PathBuf, first: Option<Duration>, frames: u32, touch: Option<Instant>, delays: Vec<f32>, work: Vec<f32>, kinds: std::collections::BTreeMap<&'static str, Vec<[f32; 2]>>, last: (Option<Instant>, f32, &'static str), slow: std::collections::BTreeMap<String, f32> }
+/// Milliseconds of processor time that this thread took so far.
+fn spent() -> f32 {
+    #[cfg(target_os = "linux")]
+    { let mut t = libc::timespec { tv_sec: 0, tv_nsec: 0 }; unsafe { libc::clock_gettime(libc::CLOCK_THREAD_CPUTIME_ID, &mut t); } (t.tv_sec as f64 * 1e3 + t.tv_nsec as f64 / 1e6) as f32 }
+    #[cfg(not(target_os = "linux"))]
+    { 0.0 }
+}
 
 impl ApplicationHandler for Boot {
     fn can_create_surfaces(&mut self, el: &dyn ActiveEventLoop) {
@@ -71,7 +80,17 @@ impl ApplicationHandler for Boot {
         }
     }
     fn proxy_wake_up(&mut self, _: &dyn ActiveEventLoop) { if let Some(a) = &mut self.app { a.st.tick(); if std::mem::take(&mut a.st.stir) || !a.st.jobs.is_empty() { a.touch(); } if std::mem::take(&mut a.st.link.raise) { a.win.set_minimized(false); a.win.focus_window(); if !a.win.has_focus() { a.win.request_user_attention(Some(winit::window::UserAttentionType::Informational)); } } } }
-    fn window_event(&mut self, el: &dyn ActiveEventLoop, _: WindowId, e: WindowEvent) { if let Some(a) = &mut self.app { a.event(el, e); } }
+    fn window_event(&mut self, el: &dyn ActiveEventLoop, _: WindowId, e: WindowEvent) {
+        let Some(a) = &mut self.app else { return };
+        let what = a.stats.is_some().then(|| match &e {
+            WindowEvent::RedrawRequested => "a picture".into(), WindowEvent::KeyboardInput { event, .. } => format!("key {:?}", event.logical_key),
+            WindowEvent::PointerButton { state, .. } => format!("button {state:?} with {:?}", a.st.tool), _ => "something else".into(),
+        });
+        let t = Instant::now();
+        a.event(el, e);
+        let ms = t.elapsed().as_secs_f32() * 1000.0;
+        if let (Some(w), Some(s)) = (what, &mut a.stats) && ms > 25.0 { eprintln!("{w} took {ms:.0} ms"); let k = s.slow.entry(w).or_default(); *k = k.max(ms); }
+    }
     fn about_to_wait(&mut self, el: &dyn ActiveEventLoop) {
         let Some(a) = &mut self.app else { return };
         let next = a.st.tick();
@@ -142,7 +161,7 @@ impl App {
         let mut a = Self {
             surface, conf, st, ctx, paint, jobs: vec![], screen: egui_wgpu::ScreenDescriptor { size_in_pixels: [1, 1], pixels_per_point: 1.0 }, input: egui::RawInput::default(), bar: Win::default(), shelf: Shelf::default(), start,
             mods: ModifiersState::empty(), at: Vec2::ZERO, fresh: true, again: None, painting: None, pressed: vec![], cursor: (Some(CursorIcon::Default), true), ime: false, drag: None, paste: None, shown: false, clock: Clock::default(), round, look, saved: set, saved_at: Instant::now(),
-            stats: std::env::var_os("SMOCK_STATS").map(|f| Stats { file: f.into(), first: None, frames: 0, touch: None, delays: vec![], work: vec![] }), win,
+            dragged: None, stats: std::env::var_os("SMOCK_STATS").map(|f| Stats { file: f.into(), first: None, frames: 0, touch: None, delays: vec![], work: vec![], kinds: Default::default(), last: (None, 0.0, ""), slow: Default::default() }), win,
         };
         a.frame(None);
         a.win.request_redraw();
@@ -171,7 +190,7 @@ impl App {
         self.st.home();
         if let Some(s) = &self.stats {
             let mid = |v: &[f32], q: f32| { let mut v = v.to_vec(); v.sort_by(f32::total_cmp); v.get(((v.len().max(1) - 1) as f32 * q) as usize).copied().unwrap_or(0.0) };
-            let _ = std::fs::write(&s.file, format!("first picture {:.0} ms\nframes {}\ntouch to picture: middle {:.2} ms, 95% {:.2} ms, {} strokes' touches\nwork per frame while painting: middle {:.2} ms, 95% {:.2} ms\n", s.first.unwrap_or_default().as_secs_f32() * 1000.0, s.frames, mid(&s.delays, 0.5), mid(&s.delays, 0.95), s.delays.len(), mid(&s.work, 0.5), mid(&s.work, 0.95)));
+            let _ = std::fs::write(&s.file, format!("first picture {:.0} ms\nframes {}\ntouch to picture: middle {:.2} ms, 95% {:.2} ms, {} strokes' touches\nwork per frame while painting: middle {:.2} ms, 95% {:.2} ms\n", s.first.unwrap_or_default().as_secs_f32() * 1000.0, s.frames, mid(&s.delays, 0.5), mid(&s.delays, 0.95), s.delays.len(), mid(&s.work, 0.5), mid(&s.work, 0.95)) + &s.kinds.iter().map(|(k, v)| { let c = |i: usize| v.iter().map(|x| x[i]).collect::<Vec<_>>(); format!("{k:>11}: processor per frame {:.2} ms, 95% {:.2}; frame every {:.1} ms, 95% {:.1}; {} frames\n", mid(&c(0), 0.5), mid(&c(0), 0.95), mid(&c(1), 0.5), mid(&c(1), 0.95), v.len()) }).collect::<String>() + &s.slow.iter().map(|(w, ms)| format!("{w}: {ms:.0} ms at most\n")).collect::<String>());
         }
     }
 
@@ -184,6 +203,7 @@ impl App {
         if s.width != self.conf.width || s.height != self.conf.height { (self.conf.width, self.conf.height) = (s.width, s.height); self.surface.configure(&self.st.gpu.device, &self.conf); self.fresh = true; }
         let ppp = self.ppp();
         self.st.scale = ppp;
+        self.catch_up();
         self.st.flush();
         let gliding = self.st.glide();
         let stroking = self.st.engine.stroking();
@@ -230,6 +250,9 @@ impl App {
         if !std::mem::replace(&mut self.shown, true) { self.st.engine.pipes.warm(); }
         if let Some(s) = &mut self.stats {
             s.frames += 1;
+            let (now, cpu, doing) = (Instant::now(), spent(), match self.st.hand.doing() { "" if self.ctx.egui_is_using_pointer() => "panel", d => d });
+            if !doing.is_empty() && doing == s.last.2 && let Some(l) = s.last.0 { s.kinds.entry(doing).or_default().push([cpu - s.last.1, (now - l).as_secs_f32() * 1000.0]); }
+            s.last = (Some(now), cpu, doing);
             if s.first.is_none() { s.first = Some(self.start.elapsed()); let _ = std::fs::write(&s.file, format!("first picture {:.0} ms\n", s.first.unwrap().as_secs_f32() * 1000.0)); }
             if let Some(t) = s.touch.take() { s.delays.push(t.elapsed().as_secs_f32() * 1000.0); s.work.push(t0.elapsed().as_secs_f32() * 1000.0); }
         }
@@ -316,7 +339,7 @@ impl App {
             WindowEvent::SurfaceResized(_) | WindowEvent::ScaleFactorChanged { .. } | WindowEvent::ThemeChanged(_) => self.touch(),
             WindowEvent::CloseRequested => { self.st.next(Next::Quit); self.touch(); }
             WindowEvent::Focused(on) => {
-                if !on { if self.painting.take().is_some() { self.st.release(self.at); } self.pressed.clear(); self.st.hand.space = false; self.mods = ModifiersState::empty(); self.st.hand.mods = Mods::default(); self.input.events.push(egui::Event::PointerGone); }
+                if !on { self.catch_up(); if self.painting.take().is_some() { self.st.release(self.at); } self.pressed.clear(); self.st.hand.space = false; self.mods = ModifiersState::empty(); self.st.hand.mods = Mods::default(); self.input.events.push(egui::Event::PointerGone); }
                 self.input.events.push(egui::Event::WindowFocused(on));
                 self.st.watch = Instant::now() - Duration::from_secs(5);
                 self.touch();
@@ -390,6 +413,7 @@ impl App {
         let k = p.unwrap_or(if self.painting.is_some() { 1.0 } else { 0.0 });
         let t = self.tick();
         if self.painting.is_some() || self.st.hand.sizing.is_some() {
+            if self.st.hand.one_step() && !self.st.engine.stroking() { self.dragged = Some((to, k, t)); self.touch(); return; }
             self.st.moved(to, k, t);
             if self.st.engine.stroking() { if let Some(s) = &mut self.stats { s.touch.get_or_insert_with(Instant::now); } self.win.request_redraw(); } else { self.touch(); }
             return;
@@ -407,6 +431,8 @@ impl App {
             self.win.request_redraw();
         } else { self.edge(); self.touch(); }
     }
+    /// Does what was dragged since the last picture.
+    fn catch_up(&mut self) { if let Some((at, p, t)) = self.dragged.take() { self.st.moved(at, p, t); } }
     /// Near the border the window can be made larger.
     fn edge(&mut self) -> Option<ResizeDirection> {
         if self.bar.maximized || self.bar.full { return None; }
@@ -417,6 +443,7 @@ impl App {
         Some(match (l, r, t, b) { (true, _, true, _) => D::NorthWest, (_, true, true, _) => D::NorthEast, (true, _, _, true) => D::SouthWest, (_, true, _, true) => D::SouthEast, (true, ..) => D::West, (_, true, ..) => D::East, (_, _, true, _) => D::North, (_, _, _, true) => D::South, _ => return None })
     }
     fn button(&mut self, b: Btn, kind: Button, down: bool, p: f32) {
+        self.catch_up();
         let t = self.clock.now.max(self.time() - 0.05);
         if down {
             if self.painting.is_some() { return; }
@@ -448,6 +475,7 @@ impl App {
     }
 
     fn key(&mut self, el: &dyn ActiveEventLoop, e: KeyEvent) {
+        self.catch_up();
         let down = e.state == ElementState::Pressed;
         let (ctrl, shift) = (self.mods.control_key(), self.mods.shift_key());
         if let Some(k) = egui_key(&e) { self.input.events.push(egui::Event::Key { key: k, physical_key: None, pressed: down, repeat: e.repeat, modifiers: self.egui_mods() }); }

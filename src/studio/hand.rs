@@ -59,6 +59,15 @@ pub struct Hand {
 impl Default for Hand { fn default() -> Self { Self { drag: Drag::None, at: None, last: Vec2::ZERO, mods: Mods::default(), space: false, sizing: None, touches: vec![], end: None, curve: None, pen: false, pressure: 0.0, rescued: Instant::now(), quiet_since: Instant::now(), clicked: None } } }
 impl Hand {
     pub fn quiet(&self) -> bool { matches!(self.drag, Drag::None) && self.quiet_since.elapsed().as_secs_f32() > 1.2 }
+    /// What is being dragged, for measuring.
+    pub fn doing(&self) -> &'static str {
+        match self.drag {
+            Drag::None => "", Drag::Stroke { .. } => "stroke", Drag::Pan => "pan", Drag::Turn => "turn", Drag::Orbit | Drag::Shift | Drag::Zoom => "model view", Drag::Size { .. } | Drag::Pick | Drag::Handle => "other",
+            Drag::Rect(..) | Drag::Lasso(..) => "select", Drag::Box { .. } => "box", Drag::New { .. } | Drag::Free(_) => "new shape", Drag::Node { .. } => "point", Drag::Sticker { .. } | Drag::StickerSize { .. } | Drag::StickerNew { .. } => "sticker",
+        }
+    }
+    /// Whether only the newest place of the pointer matters, so that one step a frame is enough.
+    pub fn one_step(&self) -> bool { !matches!(self.drag, Drag::Stroke { .. } | Drag::Lasso(..) | Drag::Free(_)) }
     pub fn busy(&self) -> bool { !matches!(self.drag, Drag::None) }
     pub fn back_curve(&mut self) { if let Some(c) = &mut self.curve { c.pop(); if c.is_empty() { self.curve = None; } } }
 }

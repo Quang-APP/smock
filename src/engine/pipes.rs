@@ -58,7 +58,7 @@ impl Pipes {
             "model_add" => dab("model_vs", ADD, &buf(44, S::Vertex, &a_model), tri),
             "commit" => g.pipeline(&g.shader("commit", &[COMMON, include_str!("../shaders/commit.wgsl")]), "vs", "fs", &cell, &[(RGBA, None)], quad),
             "stamp" => g.pipeline(&g.shader("stamp", &[COMMON, include_str!("../shaders/stamp.wgsl")]), "vs", "fs", &cell, &[(RGBA, None)], quad),
-            "decal" => g.pipeline(&g.shader("decal", &[include_str!("../shaders/decal.wgsl")]), "vs", "fs", &buf(20, S::Vertex, &a_decal), &[(RGBA, None)], tri),
+            "decal" => g.pipeline(&g.shader("decal", &[include_str!("../shaders/decal.wgsl")]), "vs", "fs", &buf(20, S::Vertex, &a_decal), &[(RGBA, None)], PipeOpts { depth: Some((true, wgpu::CompareFunction::LessEqual)), ..Default::default() }),
             "comp_color" => g.pipeline(&comp(), "vs", "fs_color", &at, &[(RGBA, None)], quad),
             "comp_all" => g.pipeline(&comp(), "vs", "fs_all", &at, &[(RGBA, None), (RGBA, None), (MASK, None)], quad),
             "mip" => g.pipeline(&blit(), "vs", "fs", &[], &[(RGBA, None)], tri),

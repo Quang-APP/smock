@@ -241,33 +241,125 @@ pub fn svg(w: u32, h: u32, layers: &[(&str, f32, &[Shape])]) -> String {
     o + "</svg>\n"
 }
 
-/// Draws shapes into tiles. `only` limits the work to the tiles that can have changed.
-pub fn raster(pool: &Pool, st: &State, shapes: &[Shape], cels: &mut [Cel], only: Option<&[bool]>) {
-    let boxes: Vec<[f32; 4]> = shapes.iter().map(Shape::bounds).collect();
-    let mut m = sk::Pixmap::new(TILE, TILE).unwrap();
-    for i in 0..st.count() {
-        if only.is_some_and(|o| !o.get(i).copied().unwrap_or(false)) { continue; }
-        let [x0, y0, ..] = st.tile_rect(i).map(|v| v as f32);
-        let t = TILE as f32;
-        let mut any = false;
-        let shifts: &[f32] = if st.tiling { &[-1.0, 0.0, 1.0] } else { &[0.0] };
-        for (s, b) in shapes.iter().zip(&boxes) { for dy in shifts { for dx in shifts {
-            let (dx, dy) = (dx * st.w as f32, dy * st.h as f32);
-            if b[0] + dx >= x0 + t || b[2] + dx <= x0 || b[1] + dy >= y0 + t || b[3] + dy <= y0 { continue; }
-            if !any { m.fill(sk::Color::TRANSPARENT); any = true; }
-            s.draw(&mut m.as_mut(), sk::Transform::from_translate(dx - x0, dy - y0));
-        } } }
-        cels[i] = if any {
-            let [_, _, x1, y1] = st.tile_rect(i);
-            let mut px = Vec::with_capacity(BYTES);
-            for (n, p) in m.pixels().iter().enumerate() {
-                let inside = (n as u32 % TILE) + (x0 as u32) < x1 && (n as u32 / TILE) + (y0 as u32) < y1;
-                let c = p.demultiply();
-                px.extend_from_slice(&if inside { [c.red(), c.green(), c.blue(), c.alpha()] } else { [0; 4] });
+/// What is needed to draw a shape many times: its outlines, once.
+struct Ready { fill: Option<(sk::Path, sk::Paint<'static>)>, line: Option<(sk::Path, sk::Paint<'static>, bool)>, stroke: sk::Stroke, bounds: [f32; 4], reach: f32, edges: Vec<[Vec2; 2]> }
+impl Ready {
+    fn new(s: &Shape) -> Option<Self> {
+        let path = s.outline()?;
+        let paint = |c: [f32; 3]| { let mut p = sk::Paint { anti_alias: true, ..Default::default() }; p.set_color(sk::Color::from_rgba(c[0].clamp(0.0, 1.0), c[1].clamp(0.0, 1.0), c[2].clamp(0.0, 1.0), s.alpha.clamp(0.0, 1.0)).unwrap()); p };
+        let v = |p: sk::Point| vec2(p.x, p.y);
+        let (mut edges, mut from, mut start) = (vec![], Vec2::ZERO, Vec2::ZERO);
+        for g in path.segments() { match g {
+            sk::PathSegment::MoveTo(p) => (from, start) = (v(p), v(p)),
+            sk::PathSegment::LineTo(p) => { edges.push([from, v(p)]); from = v(p); }
+            sk::PathSegment::QuadTo(a, p) => { let (a, p, f) = (v(a), v(p), from); for i in 1..=24 { let t = i as f32 / 24.0; let q = f.lerp(a, t).lerp(a.lerp(p, t), t); edges.push([from, q]); from = q; } }
+            sk::PathSegment::CubicTo(a, b, p) => {
+                let (a, b, p, f) = (v(a), v(b), v(p), from);
+                let n = ((f.distance(a) + a.distance(b) + b.distance(p)) / 24.0).clamp(4.0, 96.0) as usize;
+                for i in 1..=n { let t = i as f32 / n as f32; let (x, y, z) = (f.lerp(a, t), a.lerp(b, t), b.lerp(p, t)); let q = x.lerp(y, t).lerp(y.lerp(z, t), t); edges.push([from, q]); from = q; }
             }
-            pool.from_pixels(&px)
-        } else { Cel::Empty };
+            sk::PathSegment::Close => { edges.push([from, start]); from = start; }
+        } }
+        let open = s.is_open();
+        // An open curve that is filled nowhere has no inside.
+        let fill = s.fill.filter(|_| !open).map(|c| (path.clone(), paint(c)));
+        let stroke = s.stroke();
+        // The outline of a wide line is worked out once, and not again for every tile.
+        let line = s.line.map(|c| match (s.width >= 1.0).then(|| path.stroke(&stroke, 1.0)).flatten() { Some(p) => (p, paint(c), true), None => (path.clone(), paint(c), false) });
+        Some(Self { fill, line, stroke, bounds: s.bounds(), reach: if s.line.is_some() { s.width * 0.5 } else { 0.0 } + 2.5, edges })
     }
+    fn draw(&self, to: &mut sk::PixmapMut<'_>, t: sk::Transform) {
+        if let Some((p, c)) = &self.fill { to.fill_path(p, c, sk::FillRule::Winding, t, None); }
+        if let Some((p, c, wide)) = &self.line { if *wide { to.fill_path(p, c, sk::FillRule::Winding, t, None); } else { to.stroke_path(p, c, &self.stroke, t, None); } }
+    }
+}
+
+fn straight(m: &sk::Pixmap, out: &mut [u8]) {
+    for (p, o) in m.data().chunks_exact(4).zip(out.chunks_exact_mut(4)) {
+        match p[3] { 255 => o.copy_from_slice(p), 0 => o.fill(0), a => { let c = sk::PremultipliedColorU8::from_rgba(p[0], p[1], p[2], a).unwrap().demultiply(); o.copy_from_slice(&[c.red(), c.green(), c.blue(), a]); } }
+    }
+}
+
+/// Draws shapes into tiles; only those that are marked, if marks are given.
+/// Most of a large shape is one flat colour. Pixels are worked out only where an edge runs.
+pub fn raster(pool: &Pool, st: &State, shapes: &[Shape], cels: &mut [Cel], only: Option<&[bool]>) {
+    tiles(st, shapes, only, &mut |i, t| cels[i] = match t { Look::Empty => Cel::Empty, Look::Flat(c) => Cel::Solid(c), Look::Drawn(p) => pool.from_new(&p) });
+}
+#[derive(Clone)]
+enum Look { Empty, Flat([u8; 4]), Drawn(Vec<u8>) }
+fn tiles(st: &State, shapes: &[Shape], only: Option<&[bool]>, put: &mut dyn FnMut(usize, Look)) {
+    let ready: Vec<Ready> = shapes.iter().filter_map(Ready::new).collect();
+    let (cols, rows, n) = (st.cols() as usize, st.rows() as usize, st.count());
+    let t = TILE as f32;
+    let wanted = |i: usize| only.is_none_or(|o| o.get(i).copied().unwrap_or(false));
+    let shifts: &[f32] = if st.tiling { &[-1.0, 0.0, 1.0] } else { &[0.0] };
+    let mut placed: Vec<(usize, Vec2)> = vec![];
+    for (k, r) in ready.iter().enumerate() { for dy in shifts { for dx in shifts {
+        let d = vec2(dx * st.w as f32, dy * st.h as f32);
+        if r.bounds[2] + d.x > 0.0 && r.bounds[3] + d.y > 0.0 && r.bounds[0] + d.x < st.w as f32 && r.bounds[1] + d.y < st.h as f32 { placed.push((k, d)); }
+    } } }
+    // Where the edges run. A tile that sticks out over the border of the picture counts as well.
+    let mut edge: Vec<bool> = (0..n).map(|i| { let r = st.tile_rect(i); r[2] - r[0] < TILE || r[3] - r[1] < TILE }).collect();
+    let cell = |v: f32, n: usize| (v / t).floor().clamp(0.0, n as f32 - 1.0) as usize;
+    for (k, d) in &placed { let r = &ready[*k]; for [a, b] in &r.edges {
+        let (a, b) = (*a + *d, *b + *d);
+        let steps = (a.distance(b) / 48.0).ceil().max(1.0);
+        for i in 0..steps as usize {
+            let (p, q) = (a.lerp(b, i as f32 / steps), a.lerp(b, (i + 1) as f32 / steps));
+            let (lo, hi) = (p.min(q) - r.reach, p.max(q) + r.reach);
+            if hi.x < 0.0 || hi.y < 0.0 || lo.x >= st.w as f32 || lo.y >= st.h as f32 { continue; }
+            for y in cell(lo.y, rows)..=cell(hi.y, rows) { for x in cell(lo.x, cols)..=cell(hi.x, cols) { edge[y * cols + x] = true; } }
+        }
+    } }
+    // The others lie wholly inside or outside of each shape.
+    let mut flat: std::collections::HashMap<Vec<usize>, Look> = Default::default();
+    for y in 0..rows {
+        if !(0..cols).any(|x| wanted(y * cols + x) && !edge[y * cols + x]) { continue; }
+        let cy = (y as f32 + 0.5) * t;
+        let cross: Vec<(usize, Vec<(f32, i32)>)> = placed.iter().filter(|(k, _)| ready[*k].fill.is_some()).map(|(k, d)| (*k, ready[*k].edges.iter().filter_map(|[a, b]| {
+            let (a, b) = (*a + *d, *b + *d);
+            if (a.y <= cy) == (b.y <= cy) { return None; }
+            Some((a.x + (b.x - a.x) * (cy - a.y) / (b.y - a.y), if a.y < b.y { 1 } else { -1 }))
+        }).collect())).collect();
+        for x in 0..cols {
+            let i = y * cols + x;
+            if !wanted(i) || edge[i] { continue; }
+            let cx = (x as f32 + 0.5) * t;
+            let inside: Vec<usize> = cross.iter().filter(|(_, c)| c.iter().filter(|c| c.0 < cx).map(|c| c.1).sum::<i32>() != 0).map(|c| c.0).collect();
+            put(i, if inside.is_empty() { Look::Empty } else { flat.entry(inside).or_insert_with_key(|v| {
+                let mut m = sk::Pixmap::new(1, 1).unwrap();
+                for k in v { m.fill_rect(sk::Rect::from_xywh(0.0, 0.0, 1.0, 1.0).unwrap(), &ready[*k].fill.as_ref().unwrap().1, sk::Transform::identity(), None); }
+                let mut c = [0; 4]; straight(&m, &mut c); Look::Flat(c)
+            }).clone() });
+        }
+    }
+    let busy: Vec<(usize, [u32; 4])> = (0..n).filter(|i| wanted(*i) && edge[*i]).map(|i| (i, st.tile_rect(i))).collect();
+    let (ready, placed) = (&ready, &placed);
+    let draw = move |part: &[(usize, [u32; 4])]| -> Vec<(usize, Look)> {
+        let mut m = sk::Pixmap::new(TILE, TILE).unwrap();
+        part.iter().map(|&(i, [x0, y0, x1, y1])| {
+            let o = vec2(x0 as f32, y0 as f32);
+            let mut any = false;
+            for (k, d) in placed {
+                let (r, d) = (&ready[*k], *d - o);
+                if r.bounds[0] + d.x >= t || r.bounds[2] + d.x <= 0.0 || r.bounds[1] + d.y >= t || r.bounds[3] + d.y <= 0.0 { continue; }
+                if !any { m.fill(sk::Color::TRANSPARENT); any = true; }
+                r.draw(&mut m.as_mut(), sk::Transform::from_translate(d.x, d.y));
+            }
+            if !any { return (i, Look::Empty); }
+            let mut px = vec![0; BYTES];
+            straight(&m, &mut px);
+            if x1 - x0 < TILE || y1 - y0 < TILE { for (n, p) in px.chunks_exact_mut(4).enumerate() { if n as u32 % TILE >= x1 - x0 || n as u32 / TILE >= y1 - y0 { p.fill(0); } } }
+            (i, Look::Drawn(px))
+        }).collect()
+    };
+    let hands = std::thread::available_parallelism().map_or(1, |n| n.get()).min(8).min(busy.len().div_ceil(4)).max(1);
+    let mut all = |v: Vec<(usize, Look)>| for (i, l) in v { put(i, l); };
+    if hands == 1 { all(draw(&busy)); return; }
+    // Neighbours cost about the same, so every hand takes each n-th tile.
+    let parts: Vec<Vec<_>> = (0..hands).map(|h| busy.iter().copied().skip(h).step_by(hands).collect()).collect();
+    let done: Vec<_> = std::thread::scope(|s| { let l: Vec<_> = parts[1..].iter().map(|p| s.spawn(move || draw(p))).collect(); let first = draw(&parts[0]); std::iter::once(first).chain(l.into_iter().map(|h| h.join().unwrap())).collect() });
+    for v in done { all(v); }
 }
 
 /// Shapes as a picture that fits closely around them.
@@ -359,6 +451,47 @@ mod tests {
             let Geo::Path { nodes, .. } = &s.geo else { panic!() };
             assert_eq!(nodes.len(), n + 1);
             s.round_point(1); s.round_point(1);
+        }
+    }
+    /// The quick way must give the same picture as drawing each shape over the whole of it.
+    #[test] fn tiles_match() {
+        let mut list = vec![];
+        for (k, g) in [Geo::Rect { round: 0.0 }, Geo::Rect { round: 40.0 }, Geo::Ellipse, Geo::Poly { sides: 5, inner: 0.4 }, Geo::Poly { sides: 6, inner: 1.0 }].into_iter().enumerate() {
+            for (n, half) in [[20.0, 9.0], [310.0, 240.0], [900.0, 700.0]].into_iter().enumerate() {
+                for loose in [false, true] {
+                    let mut s = Shape::new(g.clone(), (n != 1 || k != 2).then_some([0.8, 0.3, 0.1 * k as f32]), (n != 2).then_some([0.1, 0.2, 0.9]), [0.6, 7.0, 90.0][(n + k) % 3]);
+                    (s.c, s.half, s.angle, s.alpha) = ([380.0 + 60.0 * k as f32, 330.0 - 40.0 * n as f32], half, 0.3 * k as f32, [1.0, 0.6][k % 2]);
+                    if loose { s.loosen(); s.round_point(1); if let Geo::Path { nodes, .. } = &mut s.geo && k == 3 { nodes[0].p = [nodes[5].p[0] + 150.0, nodes[5].p[1] + 80.0]; s.fit(); } }
+                    list.push(vec![s]);
+                }
+            }
+        }
+        list.push(list.iter().flatten().take(9).cloned().collect());
+        for (w, h, tiling) in [(1024, 1024, false), (900, 700, true)] {
+            let mut st = State::new(w, h); st.tiling = tiling;
+            for (n, v) in list.iter().enumerate() {
+                let mut m = sk::Pixmap::new(w, h).unwrap();
+                let shifts: &[f32] = if tiling { &[-1.0, 0.0, 1.0] } else { &[0.0] };
+                for s in v { for y in shifts { for x in shifts { s.draw(&mut m.as_mut(), sk::Transform::from_translate(x * w as f32, y * h as f32)); } } }
+                let (mut far, mut count) = (0, 0);
+                tiles(&st, v, None, &mut |i, l| {
+                    count += 1;
+                    let [x0, y0, x1, y1] = st.tile_rect(i);
+                    for y in y0..y1 { for x in x0..x1 {
+                        let p = m.pixel(x, y).unwrap().demultiply();
+                        let k = (((y - y0) * TILE + x - x0) * 4) as usize;
+                        let q: [u8; 4] = match &l { Look::Empty => [0; 4], Look::Flat(c) => *c, Look::Drawn(d) => d[k..k + 4].try_into().unwrap() };
+                        // Colours of nearly clear pixels are rounded coarsely, so compare what is seen.
+                        let see = |c: u8, a: u8| c as i32 * a as i32 / 255;
+                        // The softness of an edge depends a little on where a tile starts.
+                        let much = if matches!(l, Look::Drawn(_)) { 110 } else { 2 };
+                        if (p.alpha() as i32 - q[3] as i32).abs() > much || (see(p.red(), p.alpha()) - see(q[0], q[3])).abs() > much { far += 1; }
+                    } }
+                });
+                assert_eq!(count, st.count());
+                // Hairlines may sit half a pixel off.
+                assert!(far < if v.len() == 1 && v[0].width < 1.0 { 20 } else { 6 }, "{n} {tiling}: {far}");
+            }
         }
     }
 }

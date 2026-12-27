@@ -54,7 +54,7 @@ Không dùng nút Blender cũng được: xuất .glb từ Blender, mở trong S
 
 ## Mã nguồn và GitHub
 
-Giải nén `smock-0.1.0-source.zip` vào chỗ bạn muốn giữ lâu dài, rồi:
+Giải nén `smock-0.1.1-source.zip` vào chỗ bạn muốn giữ lâu dài, rồi:
 
 ```sh
 ./up.sh

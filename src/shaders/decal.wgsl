@@ -12,11 +12,13 @@ struct Out { @builtin(position) pos: vec4f, @location(0) l: vec3f }
     o.l = l;
     return o;
 }
-@fragment fn fs(i: Out) -> @location(0) vec4f {
+// Where a sticker and its mirrored twin meet, the more solid one stays: the depth keeps score.
+struct Px { @location(0) color: vec4f, @builtin(frag_depth) score: f32 }
+@fragment fn fs(i: Out) -> Px {
     if (any(i.l.xy < vec2f(0.0)) || any(i.l.xy >= vec2f(1.0)) || abs(i.l.z) > 1.0) { discard; }
     var s: vec4f;
     if (op.crisp != 0u) { s = textureLoad(pic, vec2u(i.l.xy * vec2f(textureDimensions(pic))), 0); }
     else { s = textureSampleLevel(pic, soft, i.l.xy, op.lod); }
     if (s.a <= 0.002) { discard; }
-    return vec4f(s.rgb / s.a, s.a);
+    return Px(vec4f(s.rgb / s.a, s.a), 1.0 - s.a);
 }
