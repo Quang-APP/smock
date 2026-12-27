@@ -355,7 +355,7 @@ fn compare(parts: &[Part], strokes: &[&Stroke], fixed: bool, place: bool, band: 
     let mut found: Vec<(f32, Fault, Option<usize>)> = vec![];
     let cover = |i: usize| -> f32 { let e = even(&now[i].points(), 24); (0..24).filter(|j| { let (q, d) = (e[*j], (e[(j + 1).min(23)] - e[(*j).max(1) - 1]).normalize_or_zero()); mine[i].iter().any(|p| nearest(&p.p, q).0.distance(q) < unit * 0.1) || pieces.iter().any(|p| { let (n, u) = nearest(&p.p, q); if n.distance(q) > unit * 0.06 { return false; } let k = ((u * (p.p.len() - 1) as f32) as usize).min(p.p.len().max(2) - 2); (p.p[(k + 1).min(p.p.len() - 1)] - p.p[k]).normalize_or_zero().perp_dot(d).abs() < 0.42 }) }).count() as f32 / 24.0 };
     let missing: Vec<usize> = must.iter().copied().filter(|i| long(&now[*i].points()) > unit * 0.09 && cover(*i) < 0.38).collect();
-    if missing.len() * 5 > must.len() * 2 { let mut v = none(if missing.len() * 10 > must.len() * 7 { Fault::Unread } else { Fault::Missing(missing.len() as u32) }, 2.5, right); if let Some(Fault::Missing(_)) = v.fault { v.wrong = missing.iter().map(|i| moved(&parts[*i].line, &level_sim)).collect(); } return v; }
+    if missing.len() * 5 > must.len() * 2 { let mut v = none(if !place && missing.len() * 10 > must.len() * 7 { Fault::Unread } else { Fault::Missing(missing.len() as u32) }, 2.5, right); if let Some(Fault::Missing(_)) = v.fault { v.wrong = missing.iter().map(|i| moved(&parts[*i].line, &level_sim)).collect(); } return v; }
     if !missing.is_empty() { found.push((1.3 + 0.35 * missing.len() as f32, Fault::Missing(missing.len() as u32), None)); }
     // Straight lines as they were drawn: from end to end.
     let segs: Vec<Option<(Vec2, Vec2)>> = (0..parts.len()).map(|i| {
