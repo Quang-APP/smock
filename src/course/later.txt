@@ -1,15 +1,3 @@
-stage Characters | Nhân vật
-aim Draw people and creatures that stand, move and feel. | Vẽ người và sinh vật biết đứng, biết cử động, có cảm xúc.
-soon Proportions | Tỉ lệ cơ thể
-soon The line of a pose | Đường của dáng
-soon Body from forms | Thân từ hình khối
-soon Balance and weight | Thăng bằng và sức nặng
-soon Head from every side | Cái đầu từ mọi phía
-soon Faces and feelings | Khuôn mặt và cảm xúc
-soon Hands and feet | Tay và chân
-soon Hair and clothes | Tóc và quần áo
-soon Small, big-headed characters | Nhân vật đầu to, thân nhỏ
-soon A character of your own | Nhân vật của riêng bạn
 stage Art for games | Vẽ cho game
 aim Take your drawing all the way into Godot. | Đưa bài vẽ của bạn tới tận trong Godot.
 soon A shape to recognise from afar | Hình dáng nhận ra từ xa

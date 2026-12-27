@@ -26,6 +26,8 @@ pub struct Page {
     pub lamp: Option<(Vec2, [u8; 3])>,
     /// Why a choice was the wrong one.
     pub why: Option<super::plan::Two>,
+    /// The lines to draw are not shown on the model.
+    pub hide: bool,
 }
 #[derive(Clone)]
 pub struct Form { pub model: Model, pub view: View, /// The lines, where the model stands.
@@ -44,7 +46,7 @@ fn grid(n: usize, r: &mut Rng) -> Vec<(Vec2, f32)> {
 fn dir(b: &Bag, i: usize, r: &mut Rng) -> f32 { (match b.text("dir", "all") { "flat" => 0.0, "up" => 90.0, "rise" => -35.0, "fall" => 35.0, _ => [0.0, 90.0, -40.0, 40.0, -20.0, 65.0, 20.0, -65.0][i % 8] } + r.to(-6.0, 6.0) as f32).to_radians() }
 
 pub fn page(kind: &str, b: &Bag, r: &mut Rng) -> Page {
-    if let Some(p) = super::place::page(kind, b, r).or_else(|| super::tone::page(kind, b, r)).or_else(|| super::color::page(kind, b, r)) { return p; }
+    if let Some(p) = super::place::page(kind, b, r).or_else(|| super::tone::page(kind, b, r)).or_else(|| super::color::page(kind, b, r)).or_else(|| super::body::page(kind, b, r)) { return p; }
     let n = b.num("n", 6.0) as usize;
     let mut p = Page::default();
     match kind {
@@ -95,6 +97,7 @@ pub fn cap(v: &[Vec3], r: &[f32], first: bool) -> Vec<Vec2> { let n = v.len(); l
 
 /// The models by name.
 pub fn model(name: &str, r: &mut Rng) -> Model {
+    if let Some(m) = super::body::model(name) { return m; }
     let up = |y: f32| Mat4::from_translation(vec3(0.0, y, 0.0));
     let at = |x: f32, y: f32, z: f32| Mat4::from_translation(vec3(x, y, z));
     let lay = Mat4::from_rotation_z(PI * 0.5);
@@ -146,6 +149,11 @@ pub fn pose(b: &Bag, r: &mut Rng) -> (Cam, Mat4) {
     (cam, m)
 }
 fn form(b: &Bag, r: &mut Rng) -> Form {
+    // Seen right along its middle a cone is only a circle: not worth a page.
+    for _ in 0..30 { let f = form_once(b, r); if f.parts.iter().filter(|p| p.need == Need::Must).count() > 1 || f.model.solids.iter().all(|s| matches!(s.shape, Shape::Ball(_))) { return f; } }
+    form_once(b, r)
+}
+fn form_once(b: &Bag, r: &mut Rng) -> Form {
     let name = pick(b, &["box"], r);
     let (cam, turn) = pose(b, r);
     let cam = if matches!(name, "slime" | "ball2") { Cam { yaw: r.to(0.18, 0.72) * r.sign(), pitch: if b.text("pose", "stand") == "high" { r.to(0.4, 0.62) } else { r.to(0.12, 0.42) * r.sign() }, ..cam } } else { cam };
@@ -170,7 +178,7 @@ pub fn parts(m: &Model, v: &View) -> Vec<Part> {
 }
 /// The order in which a teacher would draw the lines: the middle line, rims, then what joins them; for a box the nearest corner first.
 pub fn order(f: &Form) -> Vec<usize> {
-    if f.place { return (0..f.parts.len()).collect(); }
+    if f.place || f.parts.iter().all(|p| p.of == super::body::BONE) { return (0..f.parts.len()).collect(); }
     let mut o: Vec<usize> = (0..f.parts.len()).filter(|i| f.parts[*i].need != Need::Behind && long(&f.parts[*i].line.points()) > 4.0).collect();
     let near = |i: usize| -> f32 { let p = &f.parts[i]; let k = match (&p.line, p.need) { (_, Need::Extra) => 0.0, (Line::Round(..), _) => 1.0, (Line::Seg(..), _) if p.family == 2 => 0.5, _ => 2.0 }; let low = p.line.points().iter().map(|p| p.y).fold(f32::MIN, f32::max); (if p.of == u16::MAX { 99.0 } else { p.of as f32 }) * 10.0 + k - low * 1e-3 };
     o.sort_by(|a, b| near(*a).total_cmp(&near(*b)));

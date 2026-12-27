@@ -4,11 +4,14 @@ use egui::Color32;
 use glam::{Mat4, Vec2, Vec3, vec2, vec3};
 use std::f32::consts::{PI, TAU};
 
-type Look<'a> = &'a (dyn Fn(Option<&Spot>, Vec2) -> [f32; 4] + Sync);
+pub(super) type Look<'a> = &'a (dyn Fn(Option<&Spot>, Vec2) -> [f32; 4] + Sync);
 /// A picture of a model with a rule for every point. `key`: what changes it.
 pub(super) fn film(s: &mut Stage<'_>, at: [f32; 4], key: &[f32], m: &Model, v: &View, look: Look<'_>) {
     let stamp = key.iter().fold(at.iter().fold(7u64, |h, k| h.wrapping_mul(31).wrapping_add(*k as i64 as u64)), |h, k| h.wrapping_mul(1_000_003).wrapping_add((k * 400.0).round() as i64 as u64));
-    (s.film)(at, stamp, &|w, h| {
+    (s.film)(at, stamp, &|w, h| shot(m, v, at, w, h, look));
+}
+/// The picture itself, `w` by `h` points for the part `at` of the page.
+pub(super) fn shot(m: &Model, v: &View, at: [f32; 4], w: usize, h: usize, look: Look<'_>) -> Vec<u8> {
         let k = w as f32 * 2.0 / at[2]; let o = vec2(at[0], at[1]); let v = View { cam: v.cam, at: (v.at - o) * k, size: v.size * k }; let mut px = vec![0u8; w * h * 4];
         // Shared out among a few helpers, so that it moves smoothly.
         let n = std::thread::available_parallelism().map_or(2, |n| n.get()).clamp(1, 6); let rows = h.div_ceil(n).max(1);
@@ -17,7 +20,6 @@ pub(super) fn film(s: &mut Stage<'_>, at: [f32; 4], key: &[f32], m: &Model, v: &
             for y in 0..h { for x in 0..w { let mut c = [0f32; 4]; for (dx, dy) in [(0, 0), (1, 0), (0, 1), (1, 1)] { let (x, y) = (x * 2 + dx, y * 2 + dy); let q = look(spots[y * w * 2 + x].as_ref(), o + vec2(x as f32 + 0.5, (y + top * 2) as f32 + 0.5) / k); for i in 0..3 { c[i] += q[i] * q[3]; } c[3] += q[3]; } if c[3] > 0.0 { for i in 0..3 { px[(y * w + x) * 4 + i] = (c[i] / c[3]).clamp(0.0, 255.0) as u8; } px[(y * w + x) * 4 + 3] = (c[3] * 63.75) as u8; } } }
         }); });
         px
-    });
 }
 pub(super) const NONE: [f32; 4] = [0.0; 4];
 pub(super) fn full(c: Rgb) -> [f32; 4] { [c[0] as f32, c[1] as f32, c[2] as f32, 1.0] }

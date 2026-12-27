@@ -378,6 +378,7 @@ pub fn grid(kind: &str) -> (Vec<Vec<Vec2>>, Vec<Vec2>, f32) {
 }
 
 /// Signs for the lessons, on a board of 100 by 100, made with the same eye.
+fn head_oval() -> Vec<Vec2> { super::body::head_line(&Ell { c: vec2(50., 50.), a: 28., b: 40., ang: 0. }) }
 pub fn sign(n: &str) -> Option<Vec<Vec<Vec2>>> {
     // The list of lessons asks for them again with every picture.
     thread_local! { static MADE: std::cell::RefCell<std::collections::HashMap<String, Option<Vec<Vec<Vec2>>>>> = Default::default(); }
@@ -400,6 +401,26 @@ fn make_sign(n: &str) -> Option<Vec<Vec<Vec2>>> {
         "people" => { o.push(vec![vec2(6., 34.), vec2(94., 34.)]); for (x, k) in [(24., 62.0f32), (56., 40.), (78., 25.)] { o.extend(pawn(vec2(x, 34. + k * 0.88), k)); } }
         "house" => { let b = Block::new(vec3(0., -1.0, 3.5), vec3(0.75, 0.55, 0.9), 0.72); solid(&e, &[b], &mut o); let t = |z: f32| e.on(b.corner(0., 1., z) + Vec3::Y * 0.75); let c = |x: f32, z: f32| e.on(b.corner(x, 1., z)); let s = if c(1., -1.).distance(c(1., 1.)) > 0. && (b.corner(1., 0., 0.) - b.at).dot(-b.at) > 0. { 1. } else { -1. }; o.extend([vec![c(-1., -1.), t(-1.)], vec![t(-1.), c(1., -1.)], vec![t(-1.), t(1.)], vec![t(1.), c(s, 1.)]]); }
         "street" => { let v = vec2(52., 60.); for (x, y, u) in [(8., 14., 90.), (30., 22., 77.), (94., 26., 86.), (74., 20., 75.)] { let k = if x < 50. { x + 20. } else { x - 18. }; let f = |y: f32| y + (v.y - y) * ((k - x) / (v.x - x)); o.extend([vec![vec2(x, y), vec2(x, u)], vec![vec2(x, y), vec2(k, f(y))], vec![vec2(x, u), vec2(k, f(u))], vec![vec2(k, f(y)), vec2(k, f(u))]]); } }
+        "stack" => { for i in 0..5 { let y = 14. + i as f32 * 18.; o.push(vec![vec2(52., y), vec2(82., y)]); } o.push(Ell { c: vec2(30., 23.), a: 7., b: 9., ang: 0. }.all()); o.push(vec![vec2(30., 32.), vec2(30., 56.)]); o.push(vec![vec2(20., 86.), vec2(30., 56.), vec2(40., 86.)]); }
+        "bow" => { o.push(through(&[vec2(62., 10.), vec2(40., 34.), vec2(36., 60.), vec2(52., 90.)], false, 10)); o.push(Ell::circle(vec2(70., 18.), 9.).all()); }
+        "stick" => { o.push(Ell { c: vec2(54., 18.), a: 8., b: 10., ang: 0.2 }.all()); o.push(vec![vec2(52., 28.), vec2(47., 56.)]); o.push(vec![vec2(24., 48.), vec2(38., 36.), vec2(62., 32.), vec2(80., 44.)]); o.push(vec![vec2(34., 90.), vec2(40., 58.), vec2(55., 55.), vec2(66., 72.), vec2(64., 92.)]); }
+        "tilts" => { o.push(vec![vec2(20., 38.), vec2(80., 24.)]); o.push(vec![vec2(28., 64.), vec2(72., 78.)]); o.push(through(&[vec2(50., 31.), vec2(44., 50.), vec2(50., 71.)], false, 10)); }
+        "plumb" => { o.push(vec![vec2(50., 12.), vec2(50., 62.)]); o.push(vec![vec2(50., 62.), vec2(42., 72.), vec2(50., 84.), vec2(58., 72.), vec2(50., 62.)]); o.push(vec![vec2(20., 90.), vec2(80., 90.)]); }
+        "runner" => { o.push(Ell::circle(vec2(62., 18.), 8.).all()); o.push(vec![vec2(58., 27.), vec2(46., 54.)]); o.push(vec![vec2(80., 44.), vec2(66., 46.), vec2(56., 32.), vec2(38., 36.), vec2(30., 50.)]); o.push(vec![vec2(20., 78.), vec2(38., 74.), vec2(46., 54.), vec2(66., 60.), vec2(62., 82.), vec2(72., 86.)]); }
+        "boxes2" => { o.push(vec![vec2(26., 18.), vec2(74., 12.), vec2(78., 46.), vec2(30., 52.), vec2(26., 18.)]); o.push(vec![vec2(32., 64.), vec2(70., 70.), vec2(66., 90.), vec2(28., 84.), vec2(32., 64.)]); }
+        "limb" => { o.push(vec![vec2(20., 22.), vec2(44., 60.)]); o.push(vec![vec2(38., 12.), vec2(58., 46.)]); o.push(Ell { c: vec2(29., 17.), a: 10., b: 5., ang: -0.5 }.all()); o.push(vec![vec2(46., 62.), vec2(82., 62.)]); o.push(vec![vec2(60., 46.), vec2(84., 48.)]); o.push(Ell { c: vec2(83., 55.), a: 3.5, b: 7., ang: 0. }.all()); }
+        "doll" => { for (c, a, b) in [((50., 16.), 9., 11.), ((50., 42.), 17., 14.), ((50., 64.), 13., 9.)] { o.push(Ell { c: vec2(c.0, c.1), a, b, ang: 0. }.all()); } for x in [-1.0f32, 1.] { o.push(vec![vec2(50. + x * 19., 36.), vec2(50. + x * 26., 62.)]); o.push(vec![vec2(50. + x * 8., 73.), vec2(50. + x * 12., 94.)]); } }
+        "headball" => { o.push(Ell::circle(vec2(46., 38.), 26.).all()); o.push(Ell { c: vec2(36., 40.), a: 11., b: 19., ang: 0. }.all()); o.push(vec![vec2(72., 42.), vec2(76., 66.), vec2(66., 86.), vec2(44., 70.), vec2(40., 60.)]); }
+        "headaim" => { o.push(head_oval()); o.push(through(&[vec2(24., 44.), vec2(50., 52.), vec2(76., 42.)], false, 10)); o.push(through(&[vec2(50., 10.), vec2(62., 46.), vec2(52., 90.)], false, 10)); }
+        "facelines" => { o.push(head_oval()); for (y, w) in [(50., 24.), (66., 9.), (76., 14.)] { o.push(vec![vec2(50. - w, y), vec2(50. + w, y)]); } }
+        "smile" => { o.push(Ell::circle(vec2(50., 50.), 38.).all()); o.push(through(&[vec2(30., 60.), vec2(50., 74.), vec2(70., 60.)], false, 10)); for x in [36., 64.] { o.push(vec![vec2(x, 36.), vec2(x, 46.)]); } }
+        "handsign" => o.extend(super::art::drawing("handopen").0),
+        "bootsign" => o.extend(super::art::drawing("boot").0.into_iter().take(3)),
+        "hairsign" => o.extend(super::art::drawing("bob").0.into_iter().take(5)),
+        "tunicsign" => o.extend(super::art::drawing("tunic").0.into_iter().take(8)),
+        "chibi" => { o.push(Ell { c: vec2(50., 34.), a: 26., b: 24., ang: 0. }.all()); o.push(through(&[vec2(38., 56.), vec2(34., 80.), vec2(50., 84.), vec2(66., 80.), vec2(62., 56.)], false, 10)); for x in [40., 60.] { o.push(vec![vec2(x, 34.), vec2(x, 42.)]); o.push(vec![vec2(x, 83.), vec2(x, 93.)]); } }
+        "others" => { for (x, h, r) in [(20., 34., 11.), (46., 56., 10.), (76., 80., 8.)] { let y = 92. - h; o.push(Ell::circle(vec2(x, y + r), r).all()); o.push(vec![vec2(x, y + 2. * r), vec2(x, 78.)]); o.push(vec![vec2(x - 7., 92.), vec2(x, 78.), vec2(x + 7., 92.)]); } }
+        "herosign" => { o.push(Ell { c: vec2(50., 20.), a: 9., b: 11., ang: 0. }.all()); o.push(through(&[vec2(36., 34.), vec2(24., 62.), vec2(14., 90.)], false, 8)); o.push(through(&[vec2(64., 34.), vec2(78., 60.), vec2(88., 88.)], false, 8)); o.push(vec![vec2(36., 34.), vec2(64., 34.)]); o.push(vec![vec2(14., 90.), vec2(88., 88.)]); o.push(vec![vec2(40., 62.), vec2(60., 62.)]); o.push(vec![vec2(50., 34.), vec2(50., 62.)]); }
         "sun" => { o.push(Ell::circle(vec2(50., 50.), 17.).all()); for i in 0..8 { let d = Vec2::from_angle(i as f32 * TAU / 8.); o.push(vec![vec2(50., 50.) + d * 26., vec2(50., 50.) + d * 38.]); } }
         "greys" => for i in 0..3 { let x = 6. + i as f32 * 30.; o.push(vec![vec2(x, 26.), vec2(x + 28., 26.), vec2(x + 28., 74.), vec2(x, 74.), vec2(x, 26.)]); for j in 0..i * 4 { let u = (j as f32 + 0.7) / (i * 4) as f32; o.push(vec![vec2(x, 26. + 48. * u), vec2(x + 28., 26. + 48. * u)]); } },
         // A lit ball: the edge of the light, and strokes on the far side of it.

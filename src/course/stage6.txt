@@ -1,0 +1,189 @@
+stage Characters | Nhân vật
+aim Draw people and creatures that stand, move and feel. | Vẽ người và sinh vật biết đứng, biết cử động, có cảm xúc.
+end a character of your own with poses, feelings and colours | nhân vật của riêng bạn, có dáng, có cảm xúc, có màu
+
+lesson inheads stack | Measured in heads | Đo bằng cái đầu
+goal Give any figure believable lengths. | Cho nhân vật nào cũng có tỉ lệ hợp lý.
+learn ruler | The head is the ruler. A grown-up is about seven and a half heads tall, and the legs are half of that. Fewer heads make a figure younger and cuter. | Cái đầu là cây thước. Người lớn cao khoảng bảy đầu rưỡi, riêng chân đã chiếm một nửa. Càng ít đầu thì nhân vật càng trẻ con, càng dễ thương.
+drill heads tall=7.5,7.5 demo=1 help=over | A grown-up. Mark three heights: the shoulders, the hips where the legs begin, the knees. | Người lớn. Đánh dấu ba độ cao: vai, hông (chỗ chân bắt đầu), đầu gối.
+drill heads tall=7.5,7.5,7.5 | On your own. The hips lie halfway, the knees halfway between hips and ground. | Tự làm. Hông nằm chính giữa, đầu gối nằm giữa hông và mặt đất.
+drill heads tall=2.5,3.5,5,7.5 rounds=2 back=1 | Now a small game figure, a child, a teenager and a grown-up. The smaller, the shorter the legs. | Giờ là nhân vật game tí hon, em bé, thiếu niên và người lớn. Càng nhỏ thì chân càng ngắn.
+free form=doll7.5 | Three simple figures side by side: two heads tall, four heads tall, seven and a half. Only a head and a few lines each. | Ba hình người đơn giản đứng cạnh nhau: cao hai đầu, bốn đầu, bảy đầu rưỡi. Mỗi người chỉ một cái đầu và vài nét.
+ask Do the legs of the tall one take up half of it? | Chân của người cao có chiếm một nửa không?
+ask Does the small one look like a child and not like a shrunken adult? | Người nhỏ nhìn có ra trẻ con, hay chỉ như người lớn bị thu nhỏ?
+
+lesson poseline bow | The line through a pose | Đường xuyên qua dáng
+goal Catch what a body does with one single stroke. | Bắt được cơ thể đang làm gì chỉ bằng một nét.
+learn action | Before any detail there is one swing, from the head through the back into the leg that carries. It holds the whole feeling of the pose. | Trước mọi chi tiết luôn có một nét vung, từ đầu qua lưng xuống cái chân chịu lực. Cả cảm giác của dáng nằm trong nét đó.
+drill action demo=1 help=over | One quick swing beside each figure. From the shoulder, as in the first stage. | Bên cạnh mỗi người, một nét vung nhanh. Vẽ từ vai, như ở chặng một.
+drill action help=dots | Look at the back first: which way does it bend? | Nhìn cái lưng trước: nó cong về phía nào?
+drill action rounds=3 back=1 | Now without help. Rather one clear bend than three small ones. | Giờ không có gợi ý. Thà một đường cong rõ còn hơn ba khúc cong vụn.
+free poses=20 n=8 | Eight poses, twenty seconds each. Only this one line and a small round for the head. | Tám dáng, mỗi dáng hai mươi giây. Chỉ một nét này và một vòng nhỏ làm đầu.
+ask Can you still tell which line was which pose? | Nhìn lại từng nét, bạn còn nhận ra nó là dáng nào không?
+
+lesson twelvelines stick | A pose in twelve lines | Bắt dáng bằng mười hai nét
+goal Set down any pose so that a body can be built on it. | Đặt được dáng bất kỳ để dựng cơ thể lên trên.
+learn bones | Around the first swing come the head, the shoulders, the hips and the limbs. No body yet, only where everything is. | Quanh nét vung đầu tiên là cái đầu, đường vai, đường hông, rồi tay chân. Chưa có thân hình, chỉ mới biết cái gì nằm ở đâu.
+drill bones pose=stand,walk,contra demo=1 | Watch the order: head, spine, shoulders, hips, legs, arms. Then draw it on the right half. | Xem thứ tự: đầu, sống lưng, vai, hông, chân, tay. Rồi vẽ ở nửa bên phải.
+drill bones pose=contra,hero,point,think | Compare: how far does the elbow stand out? What lies right under the shoulder? | So sánh: khuỷu tay chìa ra bao xa? Ngay dưới vai là cái gì?
+drill bones pose=walk,throw,kick,reach,cheer rounds=2 back=1 | More movement now. Shapes between arm and body help: is that gap a triangle? | Giờ dáng động hơn. Hãy nhìn khoảng trống giữa tay và thân: nó có phải hình tam giác không?
+free poses=60 n=6 | Six poses, one minute each. The swing first, then the other lines. | Sáu dáng, mỗi dáng một phút. Nét vung trước, rồi tới các nét khác.
+ask Did you draw the swing first every time? | Lần nào bạn cũng vẽ nét vung trước chứ?
+
+lesson tiltlines tilts | Shoulders against hips | Vai nghiêng ngược hông
+goal Make a standing figure look alive. | Làm cho người đang đứng trông có sức sống.
+learn contra | Whoever stands at ease puts the weight on one leg. On that side the hip goes up, and the shoulder comes down to meet it. Sculptors have used this for more than two thousand years. | Ai đứng thoải mái cũng dồn sức lên một chân. Bên đó hông nhô lên, còn vai hạ xuống. Dân điêu khắc đã dùng điều này hơn hai nghìn năm.
+drill tilt on=1 pose=contra,think,hero help=over demo=1 | On each figure two lines: through both shoulders, and through both hips. | Trên mỗi người kẻ hai đường: qua hai vai, và qua hai bên hông.
+drill tilt on=1 pose=contra,think,throw,reach,cheer rounds=2 back=1 | On your own. Hold the pen against the joints first, then draw. | Tự làm. Áp cây bút ngang hai khớp trước, rồi mới kẻ.
+drill bones pose=contra,think,throw,cheer rounds=2 | Now the whole pose. Exaggerate the two tilts a little, that never hurts. | Giờ cả dáng. Cứ cho hai đường nghiêng quá lên một chút, không hại gì.
+free poses=60 n=6 pose=contra,think,throw,reach,cheer,point | Six poses. Draw the two tilts first this time, then the rest. | Sáu dáng. Lần này vẽ hai đường nghiêng trước, rồi tới phần còn lại.
+ask Do shoulders and hips lean against each other? | Vai và hông có nghiêng ngược nhau không?
+
+lesson standfirm plumb | Standing without falling | Đứng mà không ngã
+goal See why a figure falls over, and set it right. | Thấy vì sao nhân vật bị ngã, và sửa lại được.
+learn balance | Every body has a middle where its weight sits, about behind the navel. Drop a line from there. If it lands between the feet, the figure stands. | Cơ thể nào cũng có một điểm giữa chứa sức nặng, khoảng sau rốn. Thả một đường thẳng từ đó xuống. Rơi vào giữa hai chân thì đứng vững.
+drill choose q=stands | One of the two is about to fall. Tap the one that stands. | Một trong hai người sắp ngã. Chạm vào người đứng vững.
+drill plumb pose=contra,think,walk,kick,push,sneak | Tap the ground right where the weight comes down. | Chạm vào đúng chỗ trên mặt đất mà sức nặng rơi xuống.
+drill choose q=stands rounds=3 back=1 | Quickly now. Trust your first look. | Nhanh hơn nào. Tin vào cái nhìn đầu tiên.
+drill plumb rounds=2 | Arms count too. An arm stretched out pulls the middle after it. | Tay cũng có trọng lượng. Tay duỗi ra đâu thì điểm giữa bị kéo theo đó.
+free | Someone carrying a heavy bag, someone pulling a rope, someone on one leg. Lines only, but nobody may fall. | Một người xách túi nặng, một người kéo dây, một người đứng một chân. Chỉ nét thôi, nhưng không ai được ngã.
+ask Does the one with the bag lean to the other side? | Người xách túi có nghiêng người sang phía bên kia không?
+
+lesson moving runner | Bodies on the move | Cơ thể đang chuyển động
+goal Show speed and force in a still picture. | Cho thấy tốc độ và sức mạnh trong một hình đứng yên.
+learn running | In a run the body falls forward and catches itself with every step. Arms swing against the legs. In the air all of it is stretched, on the ground it is folded. | Khi chạy, cơ thể luôn đổ về trước và tự đỡ mình ở mỗi bước. Tay vung ngược với chân. Trên không thì duỗi ra, chạm đất thì gập lại.
+drill action pose=run,jump,throw,kick,push,cheer n=4 | The line of force. In a jump or a throw the whole body is one bow. | Đường của lực. Khi nhảy hay ném, cả người là một cánh cung.
+drill bones pose=run,jump yaw=1.2 demo=1 | From the side now. What points at you becomes short. | Giờ nhìn từ bên. Phần nào chĩa về phía bạn thì trông ngắn đi.
+drill bones pose=run,jump,push,sneak,kick yaw=1.2 rounds=2 back=1 | Which arm is in front, which leg? They are never on the same side. | Tay nào ở trước, chân nào ở trước? Không bao giờ cùng một bên.
+free poses=30 n=8 pose=run,jump,throw,kick,push,sneak,reach,cheer | Eight poses in motion, thirty seconds each. Push them further than what you see. | Tám dáng đang động, mỗi dáng ba mươi giây. Hãy đẩy dáng mạnh hơn cả cái bạn thấy.
+ask Is there one that could make you hear a sound? | Có dáng nào nhìn vào mà như nghe thấy tiếng động không?
+
+lesson trunk boxes2 | The trunk: two boxes | Thân mình: hai cái hộp
+goal Make a body that can bend and twist. | Vẽ được thân mình biết cúi, biết xoay.
+learn torso | Ribs and hips are hard, the waist between them is soft. So the trunk is two boxes on a bent stick. Where they come close, skin folds. On the other side it stretches. | Lồng ngực và hông thì cứng, phần eo ở giữa thì mềm. Vậy thân mình là hai cái hộp trên một cây que cong. Bên nào hai hộp sát nhau thì da gấp lại, bên kia căng ra.
+drill form shape=torso demo=1 | The upper box first, then the lower one, leaning the other way. | Hộp trên trước, rồi hộp dưới, nghiêng ngược lại.
+drill form shape=torso | Every edge follows one of three directions, as in the second stage. | Mỗi cạnh đi theo một trong ba hướng, như ở chặng hai.
+drill form shape=torso turn=1 rounds=2 back=1 | Turn it, then draw. Which box shows its top? | Xoay nó rồi vẽ. Hộp nào lộ mặt trên?
+free poses=90 n=4 | Four poses. Only the two boxes and the line between them. | Bốn dáng. Chỉ hai cái hộp và đường nối giữa chúng.
+ask Can you see in each one which way the chest looks? | Ở từng dáng, bạn có thấy ngực đang hướng về đâu không?
+
+lesson limbs limb | Arms and legs with thickness | Tay chân có độ dày
+goal Turn lines into limbs. | Biến nét thành tay chân.
+learn turn shape=arm | An arm is two drums with a ball between them. Each drum gets thinner towards the end. The ring at the end tells whether it comes towards you or goes away. | Cánh tay là hai khối trụ với một quả cầu ở giữa. Mỗi khối thon dần về cuối. Vòng tròn ở đầu cho biết nó đang chĩa về phía bạn hay ra xa.
+drill form shape=arm demo=1 | The middle line, the rings, then the sides. | Đường giữa, các vòng tròn, rồi hai cạnh bên.
+drill form shape=arm | Where one drum lies in front, it covers the other. | Khối nào nằm trước thì che khối kia.
+drill form shape=arm turn=1 rounds=2 back=1 | Turn it until the forearm points at you. That is the hard case, and it is worth it. | Xoay cho tới khi cẳng tay chĩa thẳng về phía bạn. Đây là ca khó, nhưng đáng công.
+free poses=90 n=4 | Lines first, then drums around arms and legs. | Nét trước, rồi bọc khối trụ quanh tay và chân.
+ask Do the rings show which way each limb points? | Các vòng tròn có cho thấy tay chân đang chỉ về đâu không?
+
+lesson wholebody doll | From lines to a body | Từ nét tới thân hình
+goal Build a whole figure in any pose. | Dựng trọn một hình người ở dáng bất kỳ.
+learn dress | Three layers, always in this order: the swing, the lines, the forms. Press lightly for the first two. | Ba lớp, luôn theo thứ tự này: nét vung, các nét khung, rồi hình khối. Hai lớp đầu vẽ thật nhẹ tay.
+drill bones rounds=2 | Warm up: catch the pose. | Khởi động: bắt dáng.
+free poses=240 n=2 pose=contra,think,hero,reach,point | Two poses, four minutes each. Eggs for head, chest and hips, drums for the limbs, wedges for the feet. | Hai dáng, mỗi dáng bốn phút. Hình trứng cho đầu, ngực, hông, khối trụ cho tay chân, hình nêm cho bàn chân.
+ask Does it stand, or does it float? | Nhân vật đang đứng hay đang lơ lửng?
+ask Are both arms equally long? | Hai tay có dài bằng nhau không?
+free poses=180 n=4 pose=walk,run,throw,kick,carry,push,sneak | Four in motion, three minutes each. What lies in front covers what is behind. | Bốn dáng đang động, mỗi dáng ba phút. Phần nằm trước che phần nằm sau.
+ask Could somebody else name the pose at once? | Người khác nhìn vào có gọi tên được dáng đó ngay không?
+
+lesson headball headball | The head is a ball | Cái đầu là quả cầu
+goal Build a head that has a front, sides and a jaw. | Dựng được cái đầu có mặt trước, hai bên và hàm.
+learn headbuild | A ball, cut flat at both sides. The jaw hangs from the front half. The brow line runs around the middle of the ball, and a second line runs down the middle of the face. | Một quả cầu, hai bên cắt dẹt. Hàm treo ở nửa phía trước. Đường lông mày chạy ngang giữa quả cầu, đường thứ hai chạy dọc giữa khuôn mặt.
+drill form shape=head demo=1 | The round first, then the flat side, the jaw, and at last the two lines. | Vòng tròn trước, rồi mặt dẹt bên hông, hàm, cuối cùng là hai đường.
+drill form shape=head | The flat side is an oval. The narrower it is, the more the head looks at you. | Mặt dẹt là một hình bầu dục. Nó càng hẹp thì cái đầu càng nhìn về phía bạn.
+drill form shape=head rounds=2 back=1 | The jaw begins under the middle of the flat side, not at its front edge. | Hàm bắt đầu từ dưới giữa mặt dẹt, không phải từ mép trước.
+free form=head | The same head four times. Give each one another jaw: round, pointed, square, tiny. | Cùng một cái đầu bốn lần. Mỗi cái một kiểu hàm: tròn, nhọn, vuông, bé xíu.
+ask Are they four different people? | Bốn cái đầu có ra bốn người khác nhau không?
+
+lesson headaim headaim | Where the head looks | Cái đầu đang nhìn đi đâu
+goal Draw a head looking up, down and to the side. | Vẽ cái đầu nhìn lên, nhìn xuống, nhìn sang bên.
+learn turn shape=head | Turn it yourself. When the head looks up, the brow line bends upwards and the jaw grows. When it looks down, the line bends down and the skull grows. | Tự xoay thử. Đầu ngẩng lên thì đường lông mày cong lên, hàm trông to ra. Đầu cúi xuống thì đường đó cong xuống, hộp sọ trông to ra.
+drill form shape=head turn=1 demo=1 | From slightly above. | Nhìn hơi từ trên xuống.
+drill form shape=head turn=1 rounds=3 back=1 | Turn it to a view that you have not drawn yet. | Xoay tới một góc bạn chưa từng vẽ.
+free form=head | Six heads around the middle of the page, all looking at one point. | Sáu cái đầu quanh giữa trang, tất cả cùng nhìn vào một điểm.
+ask Do they really look at the same point? | Chúng có thật sự nhìn vào cùng một điểm không?
+
+lesson faceplaces facelines | Where eyes, nose and mouth sit | Mắt, mũi, miệng nằm ở đâu
+goal Put a face where it belongs. | Đặt khuôn mặt vào đúng chỗ.
+learn features | The eyes lie halfway between crown and chin. Between them there is room for one more eye. A child has the eyes lower and a bigger forehead, that is why it looks cute. | Mắt nằm chính giữa đỉnh đầu và cằm. Giữa hai mắt còn đủ chỗ cho một con mắt nữa. Trẻ con mắt thấp hơn, trán to hơn, nên nhìn dễ thương.
+drill features demo=1 help=over | Three lines on each head: eyes, bottom of the nose, mouth. | Mỗi cái đầu ba đường: mắt, đáy mũi, miệng.
+drill features | Halve the head first, by eye. | Ước lượng chia đôi cái đầu trước.
+drill features kid=1 rounds=2 back=1 | The one in the middle is a child. | Người ở giữa là trẻ con.
+key mirror | A face from the front is nearly the same on both sides. This key draws the other half along with you. | Khuôn mặt nhìn thẳng thì hai bên gần giống nhau. Phím này vẽ luôn nửa bên kia cho bạn.
+free | Your own face from the front, with a mirror. Measure: is there room for one eye between your eyes? | Khuôn mặt của chính bạn nhìn thẳng, soi gương mà vẽ. Đo thử: giữa hai mắt bạn có chỗ cho một con mắt nữa không?
+ask Did you leave enough forehead? | Bạn có chừa đủ trán không?
+
+lesson feelings smile | Feelings | Cảm xúc
+goal Make a face say something. | Làm cho khuôn mặt biết nói.
+learn feelings | Brows and mouth do most of the work, and the lids do the rest. Turn off one of them and the feeling changes. | Lông mày và miệng làm gần hết việc, mí mắt lo phần còn lại. Đổi một thứ thôi là cảm xúc đổi theo.
+drill face mood=happy,sad,angry demo=1 | Copy this face on the right. Look above all at the slant of the brows. | Chép khuôn mặt này sang bên phải. Nhìn kỹ nhất là độ nghiêng của lông mày.
+drill face mood=afraid,surprised,sad,angry | How far are the eyes open? Does the lid touch the iris? | Mắt mở tới đâu? Mí mắt có chạm tròng đen không?
+drill face mood=smug,tired,disgusted,happy,angry rounds=2 back=1 | The quiet feelings are harder. Often only one side moves. | Cảm xúc nhẹ thì khó hơn. Nhiều khi chỉ một bên mặt cử động.
+free | One round head, six feelings, with as few strokes as possible. Pull the faces yourself while you draw. | Một cái đầu tròn, sáu cảm xúc, càng ít nét càng tốt. Vừa vẽ vừa tự làm mặt theo.
+ask Cover the mouths. Do the brows alone still tell it? | Che miệng lại. Chỉ còn lông mày thì có hiểu được không?
+
+lesson hands handsign | Hands without fear | Vẽ tay không sợ nữa
+goal Build a hand from four forms. | Dựng bàn tay từ bốn khối.
+learn handbuild | Never begin with the fingers. The palm is a flat box, the four fingers together are a mitten with two bends, and the thumb is a small drum on the side. | Đừng bao giờ bắt đầu từ ngón tay. Lòng bàn tay là cái hộp dẹt, bốn ngón chung lại như găng tay có hai chỗ gập, ngón cái là khối trụ nhỏ ở bên cạnh.
+drill form shape=hand demo=1 | Palm, fingers, tips, thumb. | Lòng bàn tay, các ngón, đầu ngón, ngón cái.
+drill form shape=hand turn=1 rounds=2 back=1 | Turn it. The three boxes always bend the same way. | Xoay nó đi. Ba cái hộp luôn gập về cùng một phía.
+drill copy art=handopen,handpoint demo=1 | Now with contours. The middle finger is the longest, and the tips lie on an arc. | Giờ vẽ đường viền. Ngón giữa dài nhất, các đầu ngón nằm trên một đường cung.
+drill copy art=fist,thumbup,handpoint,handopen rounds=2 | In a fist the thumb lies across the fingers, never inside them. | Khi nắm tay, ngón cái nằm vắt ngang các ngón kia, không nằm bên trong.
+free form=hand | Your free hand, three times: flat, holding a pen, making a fist. The mitten first, then the fingers. | Bàn tay đang rảnh của bạn, ba lần: xòe ra, cầm bút, nắm lại. Vẽ dạng găng tay trước, rồi mới tách ngón.
+ask Did you draw the palm before the fingers? | Bạn có vẽ lòng bàn tay trước ngón tay không?
+
+lesson feet bootsign | Feet and shoes | Bàn chân và giày
+goal Put a figure firmly on the ground. | Cho nhân vật đứng chắc trên mặt đất.
+learn turn shape=foot | A foot is a wedge: high at the ankle, flat at the toes. The leg does not stand on its end but a little in front of the heel. | Bàn chân là cái nêm: cao ở cổ chân, thấp dần tới ngón. Cẳng chân không đứng ở tận cuối mà hơi trước gót một chút.
+drill form shape=foot demo=1 | The wedge first, then the drum on top. | Cái nêm trước, rồi khối trụ ở trên.
+drill form shape=foot turn=1 rounds=2 back=1 | From the front the wedge becomes short. Turn it that way once. | Nhìn từ phía trước, cái nêm ngắn lại. Thử xoay như vậy một lần.
+drill copy art=boot rounds=2 | A boot. The folds sit where the ankle bends. | Chiếc bốt. Nếp gấp nằm ở chỗ cổ chân gập.
+free form=foot | Your own shoes: from the side, from the front, and one lying down. | Đôi giày của bạn: nhìn bên, nhìn trước, và một chiếc nằm nghiêng.
+ask Do they stand flat on the same ground? | Chúng có đứng phẳng trên cùng một mặt đất không?
+
+lesson hair hairsign | Hair in large pieces | Tóc theo mảng lớn
+goal Draw hair as a form, not as a thousand lines. | Vẽ tóc như một khối, không phải nghìn sợi.
+learn hairs | First the whole mass, a little higher than the skull. Then three to six large strands. Single hairs only at the very end, and only a few. | Đầu tiên là cả khối, cao hơn sọ một chút. Rồi ba tới sáu lọn lớn. Sợi lẻ để sau cùng, và chỉ vài sợi.
+drill copy art=bob demo=1 | Face, mass, parting, strands. | Khuôn mặt, khối tóc, đường ngôi, các lọn.
+drill copy art=spiky,tail,bob rounds=2 back=1 | The outline says everything here. No spike like its neighbour. | Ở đây đường viền nói lên tất cả. Không có chóp nào giống chóp bên cạnh.
+free | One head, five hairstyles. Change only the mass. | Một cái đầu, năm kiểu tóc. Chỉ đổi khối tóc.
+ask Would you know each one by its shadow alone? | Chỉ nhìn cái bóng, bạn có nhận ra từng kiểu không?
+
+lesson clothes tunicsign | Clothes and folds | Quần áo và nếp gấp
+goal Dress a body so that one still feels it underneath. | Mặc đồ cho cơ thể mà vẫn cảm được thân hình bên dưới.
+learn folds | Cloth hangs from where it is held and folds where it is squeezed. So folds start somewhere: at the shoulder, inside the elbow, at the belt. Draw few, and let them all come from there. | Vải rủ xuống từ chỗ nó được giữ, và gấp lại ở chỗ bị ép. Vậy nếp nào cũng bắt đầu từ đâu đó: vai, phía trong khuỷu, thắt lưng. Vẽ ít thôi, và để chúng xuất phát từ những chỗ ấy.
+drill copy art=tunic demo=1 | Sleeves, sides, hem, then the belt. The folds run down from the belt. | Tay áo, hai bên, gấu áo, rồi thắt lưng. Nếp vải chạy xuống từ thắt lưng.
+drill copy art=hood,tunic,boot rounds=2 back=1 | Cloth has thickness. An edge goes around the body and is never a straight line. | Vải có độ dày. Mép vải ôm quanh người nên không bao giờ là đường thẳng.
+free poses=240 n=2 pose=contra,hero,point,walk | Two poses. Lines, forms, and then dress them: one with a cape, one in work clothes. | Hai dáng. Nét, khối, rồi mặc đồ: một người khoác áo choàng, một người mặc đồ đi làm.
+ask Do the edges of the cloth go around the body? | Mép vải có ôm vòng quanh người không?
+
+lesson smallheroes chibi | Small heroes with big heads | Anh hùng đầu to, thân nhỏ
+goal Draw the kind of figure many games live from. | Vẽ kiểu nhân vật mà rất nhiều game sống nhờ nó.
+learn crowd | Two or three heads tall. The body gets simpler, not only smaller: thick hands, short legs, hardly a neck. Poses must be stronger, because there is less body to show them. | Cao chừng hai, ba đầu. Thân hình đơn giản đi chứ không chỉ nhỏ lại: tay to, chân ngắn, gần như không có cổ. Dáng phải mạnh hơn, vì có ít thân hình để thể hiện.
+drill heads tall=2,2.5,3 | How low are the shoulders of somebody so small? | Người bé thế này thì vai nằm thấp tới đâu?
+drill bones heads=2.5 pose=stand,hero,cheer,walk,kick,jump demo=1 | The head fills half the figure. Draw it first. | Cái đầu chiếm gần nửa người. Vẽ nó trước.
+drill bones heads=2.5 pose=run,throw,cheer,walk,kick,jump rounds=2 back=1 | Exaggerate the lean. | Cho nghiêng quá tay lên.
+free poses=120 n=4 heads=2.5 | Four small heroes. Give each one eyes, hair and one thing to hold. | Bốn anh hùng tí hon. Cho mỗi người đôi mắt, mái tóc và một món cầm trên tay.
+ask Are they easy to tell apart? | Có dễ phân biệt họ với nhau không?
+
+lesson otherbodies others | Other bodies | Những thân hình khác
+goal Invent bodies by changing lengths. | Nghĩ ra thân hình mới bằng cách đổi độ dài.
+learn crowd | The joints stay, only the lengths change. Long arms and short legs make an ape. A tiny head on a huge chest makes a giant. Start from one big shape: round is friendly, square is strong, pointed is dangerous. | Khớp vẫn vậy, chỉ đổi độ dài. Tay dài chân ngắn thành con khỉ. Đầu bé trên ngực khổng lồ thành người khổng lồ. Bắt đầu từ một hình lớn: tròn thì hiền, vuông thì khỏe, nhọn thì nguy hiểm.
+drill tilt on=1 pose=contra,throw,reach,cheer rounds=2 | Warm up: whatever the body, shoulders and hips still lean. | Khởi động: thân hình nào thì vai và hông cũng vẫn nghiêng.
+drill bones heads=4 rounds=2 back=1 | A child of four heads. | Một đứa trẻ cao bốn đầu.
+free | One round creature, one square, one pointed. First only the big shape, then joints, then a face. | Một sinh vật tròn, một vuông, một nhọn. Trước tiên chỉ hình lớn, rồi tới khớp, rồi khuôn mặt.
+ask Can you tell who is kind and who is dangerous, without the faces? | Bỏ mặt đi, bạn có biết con nào hiền, con nào nguy hiểm không?
+
+lesson myhero herosign | A character of your own | Nhân vật của riêng bạn
+goal Take one figure from the first idea to colour. | Đưa một nhân vật từ ý tưởng đầu tiên tới lúc có màu.
+learn dress pose=hero | Now everything comes together. Many small tries first, then one good one. This lesson may take you several days. | Giờ gom mọi thứ lại. Đầu tiên thử nhiều hình nhỏ, rồi làm một hình cho tử tế. Bài này bạn làm vài ngày cũng được.
+free | Eight tiny figures, filled in black. No faces, no details. Who are they, only by their outline? | Tám hình người tí hon, tô đen hết. Không mặt mũi, không chi tiết. Chỉ nhìn đường viền thì họ là ai?
+ask Did you choose the one you would know from afar? | Bạn đã chọn hình mà nhìn từ xa vẫn nhận ra chưa?
+free | The chosen one, large: the swing, the lines, the forms, then face, hair and clothes. | Hình đã chọn, vẽ lớn: nét vung, các nét khung, hình khối, rồi mặt, tóc và quần áo.
+ask Does it stand firmly? | Nhân vật có đứng vững không?
+ask Is there one thing that only this character has? | Có món gì chỉ riêng nhân vật này có không?
+free | The same character in three poses and with three feelings, small. | Vẫn nhân vật đó, ba dáng và ba cảm xúc, vẽ nhỏ thôi.
+ask Is it the same person every time? | Lần nào cũng vẫn là người đó chứ?
+key fill | Close the outlines, then one tap fills each part. | Khép kín đường viền, rồi mỗi chỗ chỉ cần một chạm là đầy màu.
+free colours=1 | Now in colour. Three or four colours, one of them strong. Check it once without colour. | Giờ lên màu. Ba hoặc bốn màu, trong đó một màu rực. Kiểm lại một lần bằng nút xem không màu.
+ask Does the face stand out most? | Khuôn mặt có nổi bật nhất không?

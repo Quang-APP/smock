@@ -100,7 +100,7 @@ fn walk(l: &mut Lab, only: Option<usize>) {
     let mut slow = 0.0f64;
     for (i, le) in plan().lessons.iter().enumerate() { if only.is_some_and(|o| o != i) { continue; } for (hn, h) in [("sure", sim::SURE), ("learner", sim::LEARNER), ("poor", sim::Hand { miss: 34.0, ..sim::POOR })] {
         l.c.run = Some(Run::lesson(i, &l.c.store)); let mut tally = [0; 3]; let mut n = 0; let mut unread = 0;
-        while l.c.run.is_some() { n += 1; assert!(n < 400, "stuck in {} at {}", le.id, l.run().step);
+        while l.c.run.is_some() { n += 1; if n >= 400 { let m = l.run(); panic!("stuck in {} at {} {:?} strokes {} ready {} parts {:?}", le.id, m.step, m.phase, m.strokes.len(), m.ready(), m.page.form.as_ref().map(|f| f.parts.iter().map(|p| (p.need, p.line.points().len(), p.line.points()[0])).collect::<Vec<_>>())); }
             let t = std::time::Instant::now(); l.frame(0.05, None); if t.elapsed().as_secs_f64() > slow { slow = t.elapsed().as_secs_f64(); if slow > 0.05 { println!("   {} ms in {} {:?}", (slow * 1000.0) as u32, le.id, l.c.run.as_ref().map(|r| (r.step, r.phase))); } }
             if l.c.run.is_none() { break; }
             let me = l.run(); let (phase, step) = (me.phase, me.is().clone());

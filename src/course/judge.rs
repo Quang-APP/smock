@@ -37,6 +37,10 @@ pub enum Aim {
     Angle(Vec2, Vec2, Vec2),
     /// From here towards that point, about this long.
     Toward(Vec2, Vec2, f32),
+    /// How something leans: a line through these two points, a little longer or shorter.
+    Tilt(Vec2, Vec2),
+    /// A height to be found between these corners, and how far off it may be.
+    Mark(f32, Vec2, Vec2, f32),
     /// The height of the eyes in a small picture.
     Level(f32, Vec2, Vec2),
     /// A point to find in a small picture.
@@ -53,7 +57,7 @@ pub enum Aim {
     Edge(Vec<Vec2>, Vec2, Vec2),
 }
 impl Aim {
-    pub fn points(&self) -> Vec<Vec2> { match self { Aim::Tap(p) => vec![*p], Aim::Trail(v, _) | Aim::Curve(v) => v.clone(), Aim::Line(a, b) | Aim::Loose(a, b) | Aim::Weight(a, b, _) | Aim::Angle(a, b, _) => vec![*a, *b], Aim::Round(e, _) | Aim::Wheel(e) => e.all(), Aim::Toward(a, v, l) => vec![*a, *a + (*v - *a).normalize() * *l], Aim::Level(y, lo, hi) => vec![vec2(lo.x + 14.0, *y), vec2(hi.x - 14.0, *y)], Aim::Find(p, ..) => vec![*p], Aim::Pick(a, z, ..) => vec![(*a + *z) * 0.5], Aim::Tall(a, b) => vec![*a, *b], Aim::Ray(d, lo, hi) => { let c = (*lo + *hi) * 0.5; vec![c + *d * 150.0, c + *d * 45.0] } Aim::Edge(v, ..) => v.clone() } }
+    pub fn points(&self) -> Vec<Vec2> { match self { Aim::Tap(p) => vec![*p], Aim::Trail(v, _) | Aim::Curve(v) => v.clone(), Aim::Line(a, b) | Aim::Loose(a, b) | Aim::Weight(a, b, _) | Aim::Angle(a, b, _) => vec![*a, *b], Aim::Round(e, _) | Aim::Wheel(e) => e.all(), Aim::Toward(a, v, l) => vec![*a, *a + (*v - *a).normalize() * *l], Aim::Level(y, lo, hi) => vec![vec2(lo.x + 14.0, *y), vec2(hi.x - 14.0, *y)], Aim::Tilt(a, b) => vec![*a, *b], Aim::Mark(y, lo, hi, _) => vec![vec2(lo.x + 14.0, *y), vec2(hi.x - 14.0, *y)], Aim::Find(p, ..) => vec![*p], Aim::Pick(a, z, ..) => vec![(*a + *z) * 0.5], Aim::Tall(a, b) => vec![*a, *b], Aim::Ray(d, lo, hi) => { let c = (*lo + *hi) * 0.5; vec![c + *d * 150.0, c + *d * 45.0] } Aim::Edge(v, ..) => v.clone() } }
     /// How badly a stroke fits it; less than about 1 can be meant for it.
     pub fn far(&self, s: &Stroke) -> f32 {
         let (Some(a), Some(b)) = (s.dots.first(), s.dots.last()) else { return 9.0 };
@@ -61,10 +65,11 @@ impl Aim {
         match self {
             Aim::Tap(p) => a.p.distance(*p) / 90.0,
             Aim::Trail(v, _) | Aim::Curve(v) => ends(v[0], *v.last().unwrap(), 0.3),
+            Aim::Tilt(p, q) => { let m = (a.p + b.p) * 0.5; m.distance((*p + *q) * 0.5) / 60.0 + slant(*q - *p, b.p - a.p).abs() / 90.0 }
             Aim::Line(p, q) | Aim::Loose(p, q) | Aim::Weight(p, q, _) => ends(*p, *q, 0.3),
             Aim::Angle(p, q, _) => a.p.distance(*p).min(b.p.distance(*p)) / 60.0 + if s.long() < p.distance(*q) * 0.3 { 1.0 } else { 0.0 },
             Aim::Toward(p, v, l) => { let (a, b) = if a.p.distance(*p) < b.p.distance(*p) { (a.p, b.p) } else { (b.p, a.p) }; a.distance(*p) / 60.0 + turn(*v - *p, b - a).abs() / 50.0 + if a.distance(b) < l * 0.3 { 1.0 } else { 0.0 } }
-            Aim::Level(_, lo, hi) | Aim::Find(_, lo, hi) | Aim::Pick(_, _, lo, hi) | Aim::Ray(_, lo, hi) | Aim::Edge(_, lo, hi) => { let q = if matches!(self, Aim::Find(..) | Aim::Pick(..)) { a.p } else { (a.p + b.p) * 0.5 }; if q.cmpgt(*lo).all() && q.cmplt(*hi).all() { 0.2 } else { 5.0 } }
+            Aim::Level(_, lo, hi) | Aim::Mark(_, lo, hi, _) | Aim::Find(_, lo, hi) | Aim::Pick(_, _, lo, hi) | Aim::Ray(_, lo, hi) | Aim::Edge(_, lo, hi) => { let q = if matches!(self, Aim::Find(..) | Aim::Pick(..)) { a.p } else { (a.p + b.p) * 0.5 }; if q.cmpgt(*lo).all() && q.cmplt(*hi).all() { 0.2 } else { 5.0 } }
             Aim::Tall(p, q) => a.p.distance(*p).min(b.p.distance(*p)) / 55.0 + if s.long() < p.distance(*q) * 0.2 { 1.0 } else { 0.0 },
             Aim::Round(e, _) | Aim::Wheel(e) => { let (lo, hi) = bounds(s.way()); ((lo + hi) * 0.5).distance(e.c) / (e.a * 0.7).max(24.0) + if s.long() < e.a * 2.0 { 1.0 } else { 0.0 } }
         }
@@ -77,7 +82,7 @@ pub enum Fault {
     Open, Point, Tilt(f32), Wide, Narrow, Lane, Once, Flat, Turned, Jump, Heavy,
     Angle(f32), Gap, Missing(u32), Lean(f32), Edge(f32), Fan, Long, Brief, Rim(f32), Rounder, FarEnd, Unread,
     Vanish(f32), Beside, High, Low, Away, Tall, Small, Stands(f32),
-    Sun(f32), Grazing, Bare, Patch, Choice, MixLight, MixDark, MixLoud, MixGrey, MixHue, Against, Weak, TooDark, TooLight, Border, HardEdge, SoftEdge, NoShadow, ShadowOff,
+    Sun(f32), Grazing, Bare, Patch, Choice, Slope(f32), Aside, MarkHigh, MarkLow, MixLight, MixDark, MixLoud, MixGrey, MixHue, Against, Weak, TooDark, TooLight, Border, HardEdge, SoftEdge, NoShadow, ShadowOff,
 }
 /// What to say about it: what happened, and what to do next time.
 pub fn words(f: Fault) -> (String, String) {
@@ -131,6 +136,10 @@ pub fn words(f: Fault) -> (String, String) {
         Fault::Bare => w("There is hardly any tone yet", "Gần như chưa có độ xám nào", "Fill the dark sides first. They carry the picture.", "Tô các mặt tối trước. Chúng gánh cả bức tranh."),
         Fault::Against => w("Light and shadow are on the wrong sides", "Sáng tối bị ngược phía", "Look at the small form beside it: where is its light side? The same side is light on yours.", "Nhìn khối nhỏ bên cạnh: phía nào của nó sáng? Khối của bạn cũng sáng ở phía đó."),
         Fault::Choice => w("Not this one", "Không phải cái này", "Look again at the blue frame.", "Nhìn lại khung màu xanh."),
+        Fault::Slope(v) => (say2("The lean is not right", "Độ nghiêng chưa đúng").into(), format!("{} {v:.0}°. {}", say2("On average it is off by", "Trung bình lệch"), say2("Hold the pen against the two points first, then draw.", "Áp thân bút vào hai điểm đó trước, rồi mới kéo."))),
+        Fault::Aside => w("Right lean, wrong place", "Đúng độ nghiêng, sai chỗ", "The line has to go through both joints.", "Đường này phải đi qua cả hai khớp."),
+        Fault::MarkHigh => w("Your marks sit too high", "Các mốc của bạn cao quá", "Measure: take one length and lay it down again and again.", "Hãy đo: lấy một độ dài rồi đặt xuống nhiều lần."),
+        Fault::MarkLow => w("Your marks sit too low", "Các mốc của bạn thấp quá", "Measure: take one length and lay it down again and again.", "Hãy đo: lấy một độ dài rồi đặt xuống nhiều lần."),
         Fault::MixLight => w("Your colour is too light", "Màu của bạn sáng quá", "Lightness comes first. In the square, go straight down.", "Độ sáng quan trọng nhất. Trong ô vuông, kéo thẳng xuống."),
         Fault::MixDark => w("Your colour is too dark", "Màu của bạn tối quá", "Lightness comes first. In the square, go straight up.", "Độ sáng quan trọng nhất. Trong ô vuông, kéo thẳng lên."),
         Fault::MixLoud => w("Your colour is too strong", "Màu của bạn rực quá", "It holds more grey than it seems. In the square, go to the left.", "Nó xám hơn bạn tưởng. Trong ô vuông, kéo sang trái."),
@@ -223,6 +232,8 @@ pub fn look(aim: &Aim, s: &Stroke, band: f32) -> Look {
             worst(o)
         }
         Aim::Level(y, lo, hi) => { let v = even(&w, 24); let m = v.iter().map(|p| p.y).sum::<f32>() / 24.0; let room = (hi.y - lo.y) * 0.042 * band; let t = slant(Vec2::X, feel(s).dir); worst(vec![((m - y).abs() / room, if m < *y { Fault::High } else { Fault::Low }), (t.abs() / (4.0 * band), Fault::Veer(t)), (if w[0].distance(w[w.len() - 1]) < (hi.x - lo.x) * 0.3 { 1.4 } else { 0.0 }, Fault::Short)]) }
+        Aim::Tilt(a, b) => { let f = feel(s); let t = slant(*b - *a, f.dir); let d = (*b - *a).normalize_or_zero(); let m = (w[0] + w[w.len() - 1]) * 0.5; let off = (m - (*a + *b) * 0.5).dot(d.perp()).abs(); worst(vec![(t.abs() / (5.0 * band), Fault::Slope(t.abs())), (off / (18.0 * band), Fault::Aside), (if f.long < a.distance(*b) * 0.45 { 1.4 } else { 0.0 }, Fault::Short)]) }
+        Aim::Mark(y, lo, hi, room) => { let v = even(&w, 24); let m = v.iter().map(|p| p.y).sum::<f32>() / 24.0; let t = slant(Vec2::X, feel(s).dir); worst(vec![((m - y).abs() / (room * band), if m < *y { Fault::MarkHigh } else { Fault::MarkLow }), (t.abs() / (6.0 * band), Fault::Veer(t)), (if w[0].distance(w[w.len() - 1]) < (hi.x - lo.x) * 0.2 { 1.4 } else { 0.0 }, Fault::Short)]) }
         Aim::Pick(a, z, ..) => if w[0].cmpge(*a).all() && w[0].cmple(*z).all() { Look { miss: 0.1, fault: None } } else { Look { miss: 2.2, fault: Some(Fault::Choice) } },
         Aim::Find(p, lo, hi) => worst(vec![(w[0].distance(*p) / ((hi.y - lo.y) * 0.055 * band), Fault::Away)]),
         Aim::Tall(p, q) => {
@@ -295,10 +306,10 @@ pub fn sum(l: &[Option<Look>]) -> Verdict {
     let good = have.iter().filter(|l| l.1.good()).count();
     let near = have.iter().filter(|l| l.1.near()).count();
     let mut count: Vec<(Fault, f32, Vec<f32>)> = vec![];
-    let val = |f: Fault| match f { Fault::Bow(v) | Fault::Veer(v) | Fault::Tilt(v) | Fault::Angle(v) | Fault::Vanish(v) | Fault::Stands(v) | Fault::Sun(v) => v, _ => 0.0 };
+    let val = |f: Fault| match f { Fault::Bow(v) | Fault::Veer(v) | Fault::Tilt(v) | Fault::Angle(v) | Fault::Vanish(v) | Fault::Stands(v) | Fault::Sun(v) | Fault::Slope(v) => v, _ => 0.0 };
     for (_, l) in &have { if let Some(f) = l.fault { let w = l.miss.clamp(0.4, 3.0); match count.iter_mut().find(|c| std::mem::discriminant(&c.0) == std::mem::discriminant(&f)) { Some(c) => { c.1 += w; c.2.push(val(f)); } None => count.push((f, w, vec![val(f)])) } } }
-    let fault = count.into_iter().max_by(|a, b| a.1.total_cmp(&b.1)).map(|(f, _, v)| { let m = v.iter().map(|v| v.abs()).sum::<f32>() / v.len() as f32; let s = v.iter().sum::<f32>(); match f { Fault::Veer(_) => Fault::Veer(m), Fault::Tilt(_) => Fault::Tilt(m), Fault::Vanish(_) => Fault::Vanish(m), Fault::Stands(_) => Fault::Stands(m), Fault::Sun(_) => Fault::Sun(m), Fault::Angle(_) => Fault::Angle(if s >= 0.0 { m } else { -m }), f => f } });
-    let level = if good * 10 >= all * 6 && near * 10 >= all * 8 { Level::Good } else if near * 2 >= all { Level::Near } else { Level::Off };
+    let fault = count.into_iter().max_by(|a, b| a.1.total_cmp(&b.1)).map(|(f, _, v)| { let m = v.iter().map(|v| v.abs()).sum::<f32>() / v.len() as f32; let s = v.iter().sum::<f32>(); match f { Fault::Veer(_) => Fault::Veer(m), Fault::Tilt(_) => Fault::Tilt(m), Fault::Vanish(_) => Fault::Vanish(m), Fault::Stands(_) => Fault::Stands(m), Fault::Sun(_) => Fault::Sun(m), Fault::Slope(_) => Fault::Slope(m), Fault::Angle(_) => Fault::Angle(if s >= 0.0 { m } else { -m }), f => f } });
+    let level = if good * 10 >= all * 7 && near * 10 >= all * 8 { Level::Good } else if near * 2 >= all { Level::Near } else { Level::Off };
     let mut bad: Vec<_> = have.iter().filter(|l| !l.1.good()).collect();
     bad.sort_by(|a, b| b.1.miss.total_cmp(&a.1.miss));
     let mut m: Vec<f32> = have.iter().map(|l| l.1.miss).collect(); m.sort_by(f32::total_cmp);
@@ -413,7 +424,7 @@ fn compare(parts: &[Part], strokes: &[&Stroke], fixed: bool, place: bool, band: 
             found.push((rough / (2.0 + (f.a + f.b) * 0.015) / band, Fault::Point, Some(i)));
         } else { let d = v.iter().map(|p| dist(&now[i], *p).0).sum::<f32>() / v.len() as f32; found.push((d / (4.0 + unit * 0.026) / band, Fault::Shape, Some(i))); }
     } }
-    for i in 0..parts.len() { if matches!(parts[i].line, Line::Path(_)) && !mine[i].is_empty() { let v: Vec<Vec2> = mine[i].iter().flat_map(|p| even(&p.p, 40)).collect(); let d = v.iter().map(|p| dist(&now[i], *p).0).sum::<f32>() / v.len() as f32; found.push((d / (4.0 + unit * 0.028) / band, Fault::Shape, Some(i))); } }
+    for i in 0..parts.len() { if matches!(parts[i].line, Line::Path(_)) && !mine[i].is_empty() { let v: Vec<Vec2> = mine[i].iter().flat_map(|p| even(&p.p, 40)).collect(); let d = v.iter().map(|p| dist(&now[i], *p).0).sum::<f32>() / v.len() as f32; let want = even(&now[i].points(), 40); let miss = want.iter().map(|p| v.iter().map(|q| q.distance(*p)).fold(f32::MAX, f32::min)).sum::<f32>() / 40.0; let room = (4.0 + unit * 0.028).min(6.0 + long(&want) * 0.05); found.push((d.max(miss - 2.0) / room / band, Fault::Shape, Some(i))); } }
     // The whole drawing may lean; single lines are judged after taking that away.
     let mut tilt = 0.0;
     if off.len() > 3 && !fixed { lean.sort_by(|a, b| a.0.total_cmp(&b.0)); let half = lean.iter().map(|l| l.1).sum::<f32>() * 0.5; let mut run = 0.0; for (t, l) in &lean { run += l; if run >= half { tilt = *t; break; } } if tilt.abs() > 3.0 { found.push((tilt.abs() / (5.0 * band), Fault::Lean(tilt), None)); } }
@@ -437,7 +448,7 @@ fn compare(parts: &[Part], strokes: &[&Stroke], fixed: bool, place: bool, band: 
             let (t, m) = (turn(*b - *a, *d - *c), { let (p, q) = (segs[i].unwrap(), segs[j].unwrap()); turn(p.1 - p.0, q.1 - q.0) });
             let short = off.iter().filter(|o| o.0 == i || o.0 == j).map(|o| o.2).fold(f32::MAX, f32::min);
             // Said only when the lines go clearly the other way.
-            if t.abs() > 1.2 && t.abs() < 60.0 && m * t < 0.0 && m.abs() > (1.4 + 210.0 / short) * band { found.push((0.75 + m.abs() / (5.0 * band), Fault::Fan, Some(i))); }
+            if t.abs() > 1.2 && t.abs() < 60.0 && m * t < 0.0 && m.abs() > (1.9 + 300.0 / short) * band { found.push((0.75 + m.abs() / (5.0 * band), Fault::Fan, Some(i))); }
         } }
     } }
     // Corners: where lines meet in the model, their ends have to meet in the drawing.
@@ -463,7 +474,8 @@ fn compare(parts: &[Part], strokes: &[&Stroke], fixed: bool, place: bool, band: 
     // The mean of the three worst says more about a drawing than one slip.
     let mut m: Vec<f32> = found.iter().map(|f| f.0).collect(); m.sort_by(|a, b| b.total_cmp(a));
     let miss = m.iter().take(3).sum::<f32>() / m.len().clamp(1, 3) as f32;
-    let level = if top <= 1.35 && miss <= 1.1 { Level::Good } else if miss <= 2.0 { Level::Near } else { Level::Off };
+    let few = { let mut v: Vec<usize> = bad.iter().filter_map(|b| b.2).collect(); v.sort(); v.dedup(); v.len() * 4 <= parts.iter().filter(|p| p.need == Need::Must).count() };
+    let level = if top <= 1.35 && miss <= 1.1 && few { Level::Good } else if miss <= 2.0 { Level::Near } else { Level::Off };
     let first = bad.iter().max_by(|a, b| { let w = |f: &(f32, Fault, Option<usize>)| f.0 * match f.1 { Fault::Fan => 1.35, Fault::Missing(_) => 1.5, Fault::Lean(_) | Fault::Rim(_) => 1.2, _ => 1.0 }; w(a).total_cmp(&w(b)) });
     let wrong = match first { Some((_, Fault::Missing(_), _)) => missing.iter().map(|i| moved(&parts[*i].line, &level_sim)).collect(), Some((_, _, Some(i))) => segs[*i].map(|(a, b)| vec![Line::Seg(a, b)]).unwrap_or_else(|| mine[*i].iter().map(|p| Line::Path(p.p.clone())).collect()), _ => vec![] };
     let lines = parts.iter().filter(|p| p.need == Need::Must).count();

@@ -146,7 +146,7 @@ pub fn ring(c: Vec3, x: Vec3, y: Vec3, n: usize) -> Vec<Vec3> { (0..=n).map(|i| 
 pub fn belt(r: f32, n: Vec3, h: f32) -> Vec<Vec3> { let n = n.normalize(); let x = n.any_orthonormal_vector(); let y = n.cross(x); let k = (1.0 - h * h).max(0.0).sqrt() * r; ring(n * h * r, x * k, y * k, 72) }
 
 impl Shape {
-    fn outer(&self) -> Vec<Vec3> {
+    pub fn outer(&self) -> Vec<Vec3> {
         match self {
             Shape::Box(h) => (0..8).map(|i| corner(*h, i)).collect(),
             Shape::Drum(a, b, h) => (0..12).flat_map(|i| { let t = i as f32 / 12.0 * TAU; [vec3(a * t.cos(), -h, a * t.sin()), vec3(b * t.cos(), *h, b * t.sin())] }).collect(),
