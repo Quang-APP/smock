@@ -295,6 +295,8 @@ impl Studio {
                 if same { self.take_board(b); } else { self.set_board(b); }
                 (self.refs.open, self.refs.choosing) = (true, false);
                 if self.doc.is_none() { self.refs.waiting = true; }
+                // A lesson covers the page that would show it.
+                if self.class.is_some() { self.say(tr("The board opens with your next picture")); }
                 if let Some(d) = path.parent() { self.set.boards = Some(d.into()); }
             }
             Err(e) => self.fail(format!("{} {}: {}", tr("Could not open"), path.file_name().unwrap_or_default().to_string_lossy(), files::tr_err(e))),
