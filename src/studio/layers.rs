@@ -219,7 +219,8 @@ impl Studio {
     }
     pub fn add_sticker(&mut self, pic: Picture, place: Place, crisp: bool) {
         let name = tr_name(&pic.name);
-        self.engine.change("Sticker", |s| { s.add(name).kind = Kind::Sticker(Rc::new(Sticker { picture: pic, place, mirror: false, crisp })); });
+        let mirror = self.engine.mirror.x;
+        self.engine.change("Sticker", |s| { s.add(name).kind = Kind::Sticker(Rc::new(Sticker { picture: pic, place, mirror, crisp })); });
         let id = self.engine.state.active;
         self.engine.draw_sticker(id);
     }

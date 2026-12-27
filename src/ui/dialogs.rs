@@ -161,7 +161,7 @@ fn export(ui: &mut Ui, st: &mut Studio, e: &mut Export, width: f32) -> Then {
     if !mats.is_empty() { row(ui, &mut e.orm, tr("Shine and metal map"), format!("{n}_orm.png"), ""); }
     if mats.iter().any(|m| m.bump > 0.0 || m.raise != 0.0) { row(ui, &mut e.normal, tr("Bump depth"), format!("{n}_normal.png"), ""); }
     if mats.iter().any(|m| m.glow > 0.0) { row(ui, &mut e.glow, tr("Glow"), format!("{n}_glow.png"), ""); }
-    if vectors && !model { row(ui, &mut e.svg, tr("Shapes that stay sharp at any size"), format!("{n}.svg"), ""); }
+    if vectors && !model { row(ui, &mut e.svg, tr("Vector shapes"), format!("{n}.svg"), tr("Shapes that stay sharp at any size")); }
     if st.crisp() && !model { ui.add_space(2.0); let mut k = e.scale; if pick(ui, &mut k, &[(1, "1×"), (2, "2×"), (4, "4×"), (8, "8×"), (16, "16×")], width) { e.scale = k; } note(ui, &format!("{} × {} {}", s.w * e.scale, s.h * e.scale, tr("pixels"))); }
     ui.add_space(4.0);
     let mut then = Keep;

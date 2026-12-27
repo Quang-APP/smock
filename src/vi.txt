@@ -1179,3 +1179,9 @@ Vẽ tới đâu, Blender hiện tới đó. Bạn sửa hình bên đó thì b�
 
 Saved. Drag it into Blender
 Đã lưu. Kéo file này vào Blender
+
+Depth
+Độ nhọn
+
+Vector shapes
+Hình vector

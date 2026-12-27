@@ -517,6 +517,7 @@ impl App {
                 "l" => s.next_look(),
                 "w" => s.wire = !s.wire,
                 "0" => s.fit(true),
+                "=" | "+" | "-" => { let (at, by) = (self.at, if c == "-" { -2.0 } else { 2.0 }); s.wheel(at, Vec2::new(0.0, by), false); }
                 d if d.len() == 1 && ("1"..="8").contains(&d) => { s.set.kind = d.parse::<usize>().unwrap() - 1; s.go(Tool::Brush); }
                 _ => {}
             },

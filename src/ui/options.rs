@@ -43,7 +43,10 @@ pub fn show(ctx: &egui::Context, st: &mut Studio, area: Rect, k: f32, shelf: &mu
     let id = Id::unique("options");
     let key = key(st);
     let u = motion::enter(ctx, id.with(key), 0.0, 0.2);
-    egui::Area::new(id).order(Order::Middle).pivot(Align2::CENTER_TOP).fixed_pos(pos2(area.center().x, area.top() + 12.0 - 60.0 * (1.0 - k))).constrain(false).show(ctx, |ui| {
+    // The left end stays put whatever is shown, so nothing slips away from under the pointer.
+    let wide = ctx.memory(|m| m.area_rect(id)).map_or(510.0, |r| r.width());
+    let left = (area.center().x - 255.0).min(area.right() - 12.0 - wide).max(area.left() + 12.0);
+    egui::Area::new(id).order(Order::Middle).fixed_pos(pos2(left.round(), area.top() + 12.0 - 60.0 * (1.0 - k))).constrain(false).show(ctx, |ui| {
         ui.set_opacity(k);
         card().inner_margin(5).show(ui, |ui| {
             ui.set_height(32.0);
@@ -258,9 +261,10 @@ fn shape(ui: &mut Ui, st: &mut Studio) {
     let set = |st: &mut Studio, label: &'static str, f: &dyn Fn(&mut Geo)| if let Some(i) = st.shape { let a = st.again == Some(label); st.shapes(label, a, |v| f(&mut v[i].geo)); st.again = Some(label); };
     if matches!(kind, Some(Geo::Rect { .. })) || kind.is_none() && st.set.shape == ShapeKind::Rect { let mut v = if let Some(Geo::Rect { round }) = kind { round } else { st.set.shape_round }; if slide(ui, &mut v, Slide { name: tr("Roundness"), min: 0.0, max: 400.0, curve: true, show: &px }, 104.0).changed() { st.set.shape_round = v; set(st, "Roundness", &|g| if let Geo::Rect { round } = g { *round = v; }); } }
     if matches!(kind, Some(Geo::Poly { .. })) || kind.is_none() && matches!(st.set.shape, ShapeKind::Poly | ShapeKind::Star) {
+        let star = match &kind { Some(Geo::Poly { inner, .. }) => *inner < 0.999, _ => st.set.shape == ShapeKind::Star };
         let mut v = if let Some(Geo::Poly { sides, .. }) = kind { sides } else { st.set.shape_sides } as f32;
-        if slide(ui, &mut v, Slide { name: tr("Sides"), min: 3.0, max: 24.0, curve: false, show: &|v| format!("{v:.0}") }, 104.0).changed() { let n = v.round() as u32; st.set.shape_sides = n; set(st, "Sides", &|g| if let Geo::Poly { sides, .. } = g { *sides = n; }); }
-        if let Some(Geo::Poly { inner, .. }) = kind && inner < 0.999 { let mut v = inner; if slide(ui, &mut v, Slide { name: tr("Points"), min: 0.1, max: 0.99, curve: false, show: &|v| percent(1.0 - v) }, 96.0).changed() { set(st, "Points", &|g| if let Geo::Poly { inner, .. } = g { *inner = v; }); } }
+        if slide(ui, &mut v, Slide { name: if star { tr("Points") } else { tr("Sides") }, min: 3.0, max: 24.0, curve: false, show: &|v| format!("{v:.0}") }, 104.0).changed() { let n = v.round() as u32; st.set.shape_sides = n; set(st, "Sides", &|g| if let Geo::Poly { sides, .. } = g { *sides = n; }); }
+        if let Some(Geo::Poly { inner, .. }) = kind && inner < 0.999 { let mut v = inner; if slide(ui, &mut v, Slide { name: tr("Depth"), min: 0.1, max: 0.99, curve: false, show: &|v| percent(1.0 - v) }, 96.0).changed() { set(st, "Depth", &|g| if let Geo::Poly { inner, .. } = g { *inner = v; }); } }
     }
     if let Some(s) = &now {
         if matches!(s.geo, Geo::Path { .. }) && tool(ui, NODES, st.nodes, 32.0, tr("Edit points")).clicked() { st.nodes = !st.nodes; }
