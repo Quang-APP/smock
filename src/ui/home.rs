@@ -27,6 +27,17 @@ pub fn show(ui: &mut Ui, st: &mut Studio, shelf: &mut Shelf) {
                 if button(&mut u, None, tr("Restore"), true).clicked() { do_ = Some(Box::new(move |s| s.restore(i))); }
                 if button(&mut u, None, tr("Discard"), false).clicked() { do_ = Some(Box::new(move |s| s.forget(i))); }
             }
+            // A board came before there was a picture: it goes with the next one.
+            if st.refs.waiting && let Some(b) = &st.refs.board {
+                let (r, _) = ui.allocate_exact_size(vec2(w, 56.0), Sense::hover());
+                let k = motion::enter(ui.ctx(), Id::unique("board-waits"), 0.0, 0.25);
+                ui.painter().rect_filled(r, 13.0, t.raised.gamma_multiply(k));
+                IMAGES.paint(ui.painter(), pos2(r.left() + 26.0, r.center().y), 20.0, false, t.text.gamma_multiply(k));
+                ui.painter().text(pos2(r.left() + 50.0, r.center().y - 8.0), Align2::LEFT_CENTER, format!("“{}”", b.name), bold(13.5), t.text.gamma_multiply(k));
+                ui.painter().text(pos2(r.left() + 50.0, r.center().y + 10.0), Align2::LEFT_CENTER, tr("opens beside whatever you paint next"), font(12.0), t.dim.gamma_multiply(k));
+                let mut u = ui.new_child(egui::UiBuilder::new().id_salt("board-waits").max_rect(r.shrink(16.0)).layout(egui::Layout::right_to_left(egui::Align::Center)));
+                if small(&mut u, X, false, tr("Cancel")).clicked() { do_ = Some(Box::new(|s| s.drop_board())); }
+            }
             // Two large ways in for characters, three small ones for everything else.
             let half = (w - 12.0) * 0.5;
             ui.horizontal(|ui| {

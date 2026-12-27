@@ -1120,8 +1120,8 @@ the image is too large for this graphics card
 there is no model in this file
 file này không có model nào
 
-this image can't be read. PNG and JPEG work
-không đọc được ảnh này. App đọc được PNG và JPEG
+this image can't be read. PNG, JPEG, WebP and GIF work
+không đọc được ảnh này. App đọc được PNG, JPEG, WebP và GIF
 
 triangles
 tam giác
@@ -1197,3 +1197,207 @@ Trên layer mới
 
 On this layer
 Trên layer này
+
+Reference pictures
+Ảnh tham khảo
+
+Reference
+Tham khảo
+
+Show everything
+Xem tất cả
+
+Another board…
+Bảng khác…
+
+Remove from this file
+Gỡ khỏi file này
+
+Grid
+Lưới
+
+Same grid on my picture
+Kẻ lưới cả trên tranh của mình
+
+Black and white
+Đen trắng
+
+was moved or deleted.
+đã bị dời hoặc xóa.
+
+Boards you make in the reference app show up here.
+Bảng bạn tạo trong app tham khảo sẽ hiện ở đây.
+
+picture
+ảnh
+
+pictures
+ảnh
+
+Open a board…
+Mở bảng…
+
+Open a board
+Mở bảng
+
+Boards
+Bảng ảnh
+
+This board is empty
+Bảng này chưa có ảnh
+
+Trace it
+Đặt làm lớp mờ
+
+Lays it faintly under your picture. It is never exported
+Đặt ảnh mờ dưới tranh để đồ theo. Không bao giờ dính vào file xuất
+
+Zoom to this picture
+Phóng to ảnh này
+
+Click a picture to take its color. Drag to move around, scroll to zoom.
+Bấm vào ảnh để lấy màu. Kéo để di chuyển, lăn chuột để phóng to.
+
+Faint picture
+Lớp mờ
+
+Remove faint picture
+Bỏ lớp mờ
+
+Move faint picture
+Dời lớp mờ
+
+Faint picture opacity
+Độ mờ của lớp mờ
+
+Could not read the picture
+Không đọc được ảnh
+
+Under
+Dưới
+
+Over
+Trên
+
+Colors
+Bảng màu
+
+Colors at the pointer
+Bảng màu ngay chỗ con trỏ
+
+Perspective
+Phối cảnh
+
+Add perspective
+Thêm phối cảnh
+
+Remove perspective
+Bỏ phối cảnh
+
+Perspective strength
+Độ đậm phối cảnh
+
+Strokes follow the perspective
+Nét vẽ chạy theo phối cảnh
+
+Hold Ctrl to draw freely
+Giữ Ctrl để vẽ tự do
+
+Box
+Hộp
+
+Cylinder
+Trụ
+
+Cone
+Nón
+
+Ball
+Cầu
+
+Ramp
+Dốc
+
+Change solid
+Đổi khối
+
+Add solid
+Thêm khối
+
+Move solid
+Dời khối
+
+Turn solid
+Xoay khối
+
+Resize solid
+Đổi cỡ khối
+
+Duplicate solid
+Nhân đôi khối
+
+Remove solid
+Xóa khối
+
+Move vanishing point
+Dời điểm tụ
+
+Move horizon
+Dời đường chân trời
+
+Turn and tilt
+Xoay và nghiêng
+
+Turn
+Xoay
+
+Tilt
+Ngửa
+
+Lean
+Nghiêng
+
+Lift
+Nâng
+
+Stand upright
+Dựng thẳng lại
+
+1 point
+1 điểm
+
+2 points
+2 điểm
+
+3 points
+3 điểm
+
+Adds it to draw over
+Thêm vào để vẽ đè lên
+
+See through the solids
+Nhìn xuyên khối
+
+In front of the paint
+Nằm trên nét vẽ
+
+Show the vanishing points
+Xem các điểm tụ
+
+Solids to a layer
+Khối thành layer
+
+Lines to a layer
+Đường thành layer
+
+Perspective lines
+Đường phối cảnh
+
+Solids
+Khối
+
+Added as a new layer
+Đã thêm thành layer mới
+
+opens beside whatever you paint next
+sẽ mở cạnh bức vẽ tiếp theo

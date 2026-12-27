@@ -202,7 +202,7 @@ fn settings(ui: &mut Ui, st: &mut Studio, width: f32) {
     ui.add_space(2.0);
     note(ui, tr("Lower pen button"));
     let mut p = st.set.pen;
-    if pick(ui, &mut p, &[(PenButton::View, tr("Move view")), (PenButton::Pick, tr("Pick color")), (PenButton::Erase, tr("Erase"))], width) { st.set.pen = p; }
+    if pick(ui, &mut p, &[(PenButton::View, tr("Move view")), (PenButton::Pick, tr("Pick color")), (PenButton::Erase, tr("Erase")), (PenButton::Colors, tr("Colors"))], width) { st.set.pen = p; }
     rule(ui);
     let i = st.gpu.adapter.get_info();
     let (bytes, used) = st.engine.pool.size();
@@ -230,9 +230,9 @@ fn keys(ui: &mut Ui, width: f32) {
     let t = theme();
     head(ui, tr("Keyboard shortcuts"));
     let list: [(&'static str, &[(&str, &'static str)]); 4] = [
-        ("Tools", &[("B", "Brush"), ("E", "Eraser"), ("S", "Smudge"), ("G", "Fill"), ("I", "Pick color"), ("M", "Select"), ("V", "Move"), ("U", "Shapes"), ("K", "Stickers"), ("1 – 8", "Brushes")]),
-        ("Painting", &[("[  ]", "Brush size"), ("F", "Drag to resize the brush"), ("Alt", "Pick a color while painting"), ("Shift", "Straight line from the last stroke"), ("X", "Swap colors"), ("H", "Symmetry"), ("Ctrl+Z", "Undo"), ("Ctrl+Shift+Z", "Redo")]),
-        ("View", &[("Space", "Pan the texture, orbit the model"), ("Middle mouse", "Same, with a mouse"), ("Scroll", "Zoom"), ("0", "Fit to view"), ("Numpad 1 3 7", "Front, right, top"), ("L", "Switch lighting"), ("Tab", "Hide the interface"), ("F11", "Full screen")]),
+        ("Tools", &[("B", "Brush"), ("E", "Eraser"), ("S", "Smudge"), ("G", "Fill"), ("I", "Pick color"), ("M", "Select"), ("V", "Move"), ("U", "Shapes"), ("K", "Stickers"), ("P", "Perspective"), ("1 – 8", "Brushes")]),
+        ("Painting", &[("[  ]", "Brush size"), ("F", "Drag to resize the brush"), ("Alt", "Pick a color while painting"), ("Shift", "Straight line from the last stroke"), ("C", "Colors at the pointer"), ("X", "Swap colors"), ("H", "Symmetry"), ("Ctrl+Z", "Undo"), ("Ctrl+Shift+Z", "Redo")]),
+        ("View", &[("Space", "Pan the texture, orbit the model"), ("Middle mouse", "Same, with a mouse"), ("Scroll", "Zoom"), ("0", "Fit to view"), ("Numpad 1 3 7", "Front, right, top"), ("L", "Switch lighting"), ("R", "Reference pictures"), ("Tab", "Hide the interface"), ("F11", "Full screen")]),
         ("File and selection", &[("Ctrl+S", "Save"), ("Ctrl+E", "Export again"), ("Ctrl+C  Ctrl+V", "Copy and paste"), ("Ctrl+A", "Select all"), ("Ctrl+D", "Deselect"), ("Ctrl+I", "Invert selection"), ("Del", "Clear selection contents"), ("Ctrl+J", "Duplicate layer")]),
     ];
     let half = (width - 28.0) * 0.5;

@@ -6,6 +6,8 @@ pub mod home;
 pub mod icons;
 pub mod motion;
 pub mod options;
+pub mod quick;
+pub mod refs;
 pub mod side;
 pub mod theme;
 pub mod widgets;
@@ -59,10 +61,12 @@ pub fn show(ui: &mut Ui, st: &mut Studio, win: &mut Win, shelf: &mut Shelf) {
             let mut u = ui.new_child(egui::UiBuilder::new().id_salt("side").max_rect(r));
             side::show(&mut u, st, shelf);
         }
+        area = refs::show(ui, st, area);
         canvas::show(ui, st, area);
         if k > 0.02 { options::rail(&ctx, st, area, k); options::show(&ctx, st, area, k, shelf); }
         if !show { zen_hint(&ctx, area); }
     }
+    if st.doc.is_some() { quick::show(&ctx, st, full); }
     toasts(&ctx, st, full, k);
     dialogs::show(&ctx, st, win, full);
     if win.dropping { drop_here(&ctx, st, full); }

@@ -29,7 +29,7 @@ For quicker builds while changing things: `cargo run --profile fast`.
 | --- | --- |
 | `src/engine` | Tiles, brushes, layers, blending on the GPU, undo |
 | `src/mesh` | Reading and writing .glb, unwrapping, keeping paint when a model changes, crease shading |
-| `src/studio` | What the tools do; files, export, settings |
+| `src/studio` | What the tools do; files, export, settings; `refs.rs` reference boards, `scene.rs` perspective and solids |
 | `src/ui` | The interface: panels, icons and their motion, dialogs |
 | `src/vector.rs` | Shapes and SVG |
 | `src/link.rs`, `blender/` | The live connection to Blender, and the add-on |

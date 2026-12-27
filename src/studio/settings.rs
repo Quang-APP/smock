@@ -9,7 +9,7 @@ pub struct Recent { pub path: PathBuf, pub name: String, /// The model in Blende
     #[serde(default)] pub link: Option<String> }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
-pub enum PenButton { View, Pick, Erase }
+pub enum PenButton { View, Pick, Erase, Colors }
 
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 #[serde(default)]
@@ -49,6 +49,11 @@ pub struct Settings {
     pub material_open: bool,
     pub window: Option<[u32; 2]>,
     pub large: bool,
+    /// How wide the reference pictures are, and the folder the last board came from.
+    pub refs_width: f32,
+    pub boards: Option<PathBuf>,
+    /// How to use them is said until it was used once.
+    pub refs_hint: bool,
 }
 impl Default for Settings {
     fn default() -> Self {
@@ -58,7 +63,7 @@ impl Default for Settings {
             eraser: Brush { size: 40.0, thin: 0.3, hard: 0.9, ..Brush::new(Tip::Round, 40.0) }, smear: Brush { hard: 0.4, thin: 0.6, faint: 0.3, steady: 0.2, ..Brush::new(Tip::Round, 60.0) }, smear_by: 0.7,
             color: f([232, 78, 62]), other: f([40, 38, 46]), last: vec![], palette: stock::PALETTE.map(f).to_vec(), recent: vec![],
             fill: FillKind::Area, tolerance: 0.12, sel: SelKind::Rect, shape: ShapeKind::Rect, shape_fill: true, shape_line: false, shape_width: 8.0, material_new: true, shape_round: 0.0, shape_sides: 5,
-            pane: Pane::Both, split: 0.56, look: Look::Lit, press: 1.0, pen: PenButton::View, material_open: false, window: None, large: false, blender: false,
+            pane: Pane::Both, split: 0.56, look: Look::Lit, press: 1.0, pen: PenButton::View, material_open: false, window: None, large: false, blender: false, refs_width: 320.0, boards: None, refs_hint: true,
         }
     }
 }

@@ -9,14 +9,15 @@ use std::{io::{Read, Write}, net::{Shutdown, TcpListener, TcpStream}, path::Path
 
 /// A model as it came from Blender, ready to be painted on.
 pub struct Incoming { pub id: String, pub mesh: Mesh, pub ready: Option<Mesh>, pub fresh: bool, pub picture: Option<(u32, u32, Vec<u8>)> }
-pub enum FromBlender { Linked(bool), Model(Box<Incoming>), Shown(f64) }
+pub enum FromBlender { Board(PathBuf), Linked(bool), Model(Box<Incoming>), Shown(f64) }
 
 #[derive(Deserialize)]
 struct Item { name: String, verts: usize, loops: usize, tris: usize, uv: bool, matrix: Vec<f32> }
 #[derive(Deserialize)]
 #[serde(tag = "op", rename_all = "lowercase")]
 enum Head {
-    Hello { token: String },
+    Hello { token: String, /// Not Blender but a second start of this app, with a board to show; and the leave to come to the front.
+        #[serde(default)] board: Option<PathBuf>, #[serde(default)] activate: Option<String> },
     Model { id: String, name: String, #[serde(default)] new: bool, objects: Vec<Item>, #[serde(default)] picture: Option<[u32; 2]> },
     Shown { t: f64 },
     #[serde(other)]
@@ -73,6 +74,24 @@ fn token() -> String {
     (0..4).map(|i| { let mut h = std::collections::hash_map::RandomState::new().build_hasher(); h.write_u32(i); format!("{:016x}", h.finish()) }).collect()
 }
 
+/// Hands a board to the app that runs already. Answers whether there is one that took it.
+pub fn knock(board: &std::path::Path) -> bool {
+    let go = |w: Word| -> std::io::Result<bool> {
+        let mut s = TcpStream::connect_timeout(&([127, 0, 0, 1], w.port).into(), Duration::from_millis(400))?;
+        s.set_read_timeout(Some(Duration::from_secs(2)))?;
+        // The one in front may let another come to the front.
+        #[cfg(windows)]
+        unsafe { windows_sys::Win32::UI::WindowsAndMessaging::AllowSetForegroundWindow(w.pid); }
+        let h = serde_json::json!({ "op": "hello", "token": w.token, "board": board, "activate": std::env::var("XDG_ACTIVATION_TOKEN").ok() }).to_string();
+        let mut v = vec![];
+        v.extend((h.len() as u32).to_le_bytes()); v.extend([0; 4]); v.extend(h.as_bytes());
+        s.write_all(&v)?;
+        let (h, _) = message(&mut s)?;
+        Ok(serde_json::from_slice::<serde_json::Value>(&h).is_ok_and(|v| v["op"] == "board"))
+    };
+    folders().iter().find_map(|d| serde_json::from_slice::<Word>(&std::fs::read(d.join("link.json")).ok()?).ok()).filter(|w| w.port != 0).is_some_and(|w| go(w).unwrap_or(false))
+}
+
 impl Link {
     pub fn new(tell: mpsc::Sender<News>, wake: Wake) -> Self {
         let shared = Arc::new(Shared::default());
@@ -126,7 +145,19 @@ fn talk(mut s: TcpStream, sh: &Arc<Shared>, word: &str, tell: &mpsc::Sender<News
     s.set_nodelay(true)?;
     s.set_read_timeout(Some(Duration::from_secs(3)))?;
     let (h, _) = message(&mut s)?;
-    if !matches!(serde_json::from_slice(&h), Ok(Head::Hello { token }) if token == word) { return Ok(()); }
+    let Ok(Head::Hello { token, board, activate }) = serde_json::from_slice(&h) else { return Ok(()) };
+    if token != word { return Ok(()); }
+    if let Some(p) = board {
+        #[cfg(target_os = "linux")]
+        { *winit_wayland::ACTIVATE.lock().unwrap() = activate; }
+        #[cfg(not(target_os = "linux"))]
+        { let _ = activate; }
+        let _ = tell.send(News::Link(FromBlender::Board(p)));
+        wake();
+        let h = br#"{"op":"board"}"#;
+        s.write_all(&(h.len() as u32).to_le_bytes())?; s.write_all(&[0; 4])?;
+        return s.write_all(h);
+    }
     s.set_read_timeout(None)?;
     // One Blender at a time: the newest.
     if let Some(old) = sh.sock.lock().unwrap().replace(s.try_clone()?) { let _ = old.shutdown(Shutdown::Both); }
@@ -240,6 +271,7 @@ fn build(id: String, name: String, new: bool, objects: Vec<Item>, picture: Optio
 impl Studio {
     pub fn from_blender(&mut self, m: FromBlender) {
         match m {
+            FromBlender::Board(p) => { self.link.raise = true; self.open_board(&p); }
             FromBlender::Linked(on) => { if on { self.say(tr("Blender is connected")); } else { self.link.maps.clear(); } }
             FromBlender::Shown(t) => { let l = self.link.start.elapsed().as_secs_f64() * 1000.0 - t; self.link.lags.push(l); if std::env::var_os("SMOCK_STATS").is_some() { eprintln!("shown in Blender after {l:.0} ms"); } }
             FromBlender::Model(m) => {

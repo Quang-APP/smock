@@ -13,7 +13,7 @@ impl Studio {
         self.settle_down();
         self.engine.change("Duplicate layer", |s| { let Some(i) = s.index(id) else { return }; let mut l = (*s.layers[i]).clone(); l.id = s.new_id(); l.name = format!("{} {}", l.name, tr("copy")); s.active = l.id; s.layers.insert(i + 1, Rc::new(l)); });
     }
-    pub fn pick_layer(&mut self, id: u32) { if self.engine.state.active == id { return; } self.settle_down(); self.shape = None; self.engine.state.active = id; if self.tool == Tool::Move { self.take_up(); } }
+    pub fn pick_layer(&mut self, id: u32) { if self.tracing { self.go(Tool::Brush); } if self.engine.state.active == id { return; } self.settle_down(); self.shape = None; self.engine.state.active = id; if self.tool == Tool::Move { self.take_up(); } }
     /// `to`: its new place counted from the bottom.
     pub fn move_layer(&mut self, id: u32, to: usize) {
         let Some(i) = self.engine.state.index(id) else { return };
@@ -81,6 +81,9 @@ impl Studio {
         let crisp = self.crisp();
         let mut next = self.engine.state.clone();
         (next.w, next.h, next.sel) = (w, h, None);
+        let (kx, ky) = (w as f32 / ow as f32, h as f32 / oh as f32);
+        if let Some(s) = &mut next.scene { let s = Rc::make_mut(s); let off = if scale { [0.0; 2] } else { [((w as f32 - ow as f32) * 0.5).floor(), ((h as f32 - oh as f32) * 0.5).floor()] }; let (kx, ky) = if scale { (kx, ky) } else { (1.0, 1.0) }; for v in &mut s.v { *v = [v[0] * kx + off[0], v[1] * ky + off[1]]; } s.depth *= kx; }
+        if let Some(t) = &mut next.trace { let l = &mut Rc::make_mut(t).lay; if scale { l.c = [l.c[0] * kx, l.c[1] * ky]; l.half = [l.half[0] * kx, l.half[1] * ky]; } else { l.c = [l.c[0] + ((w as f32 - ow as f32) * 0.5).floor(), l.c[1] + ((h as f32 - oh as f32) * 0.5).floor()]; } }
         let k = vec2(w as f32 / ow as f32, h as f32 / oh as f32);
         let off = (vec2(w as f32, h as f32) - vec2(ow as f32, oh as f32)) * 0.5;
         let off = off.floor();
@@ -249,6 +252,7 @@ impl Studio {
     // ---- moving a part ----
 
     pub fn take_up(&mut self) {
+        if self.tracing { return; }
         self.engine.finish();
         self.frame = None;
         match self.engine.state.layer().map(|l| l.kind.clone()) {
@@ -265,6 +269,7 @@ impl Studio {
     }
     /// The lifted part, a sticker or a shape: goes to a new box.
     pub fn place(&mut self, f: Frame, again: bool) {
+        if self.tracing { self.set_trace("Move faint picture", again, |l| (l.c, l.half, l.angle) = (f.c.into(), f.half.into(), f.angle)); return; }
         if self.engine.lifted() {
             let old = self.frame.replace(f);
             if old != Some(f) { let straight = f.angle == 0.0; let same = self.crisp() || straight && (f.half * 2.0 - (f.half * 2.0).round()).abs().max_element() < 0.01 && old.is_some_and(|o| o.half == f.half); self.engine.place_lift(f.c, f.half, f.angle, same); }
@@ -274,6 +279,7 @@ impl Studio {
     }
     /// What the box is around right now.
     pub fn box_now(&self) -> Option<Frame> {
+        if self.tracing { return self.trace().filter(|t| t.lay.visible).map(|t| Frame { c: t.lay.c.into(), half: t.lay.half.into(), angle: t.lay.angle }); }
         if self.engine.lifted() { return self.frame; }
         if matches!(self.tool, Tool::Move | Tool::Sticker) && let Some(s) = self.sticker_now() && let Place::Flat { x, y, w, h, angle } = s.place { return Some(Frame { c: vec2(x, y), half: vec2(w, h), angle }); }
         if self.tool == Tool::Shape || self.tool == Tool::Move { let s = self.shape_now()?; return Some(Frame { c: s.c.into(), half: s.half.into(), angle: s.angle }); }
@@ -292,6 +298,8 @@ impl Studio {
     pub fn select_all(&mut self) { let (w, h) = (self.engine.state.w, self.engine.state.h); self.select(Selection::new(w, h, vec![255; (w * h) as usize])); }
     pub fn select_not(&mut self) { let px = self.engine.picked().iter().map(|v| 255 - v).collect::<Vec<_>>(); let none = self.engine.state.sel.is_none(); let (w, h) = (self.engine.state.w, self.engine.state.h); self.select(if none { Selection::new(w, h, vec![255; px.len()]) } else { Selection::new(w, h, px) }); }
     pub fn delete_part(&mut self) {
+        if self.tool == Tool::Guide { self.drop_block(); return; }
+        if self.tracing { self.drop_trace(); return; }
         if self.engine.lifted() { self.engine.drop_lift(true); self.frame = None; }
         if self.tool == Tool::Shape && self.shape.is_some() { if self.nodes { self.delete_point(); return; } self.drop_shape(); return; }
         if self.sticker_now().is_some() { let id = self.engine.state.active; if self.engine.state.layers.len() > 1 { self.engine.change("Delete sticker", |s| s.remove(id)); } return; }

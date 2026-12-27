@@ -44,6 +44,8 @@ pub fn show(ui: &mut Ui, st: &mut Studio, win: &mut Win) {
         if button(&mut right, Some(EXPORT), tr("Export"), true).on_hover_text("Ctrl+Shift+E").clicked() { st.ask_export(); }
         right.add_space(6.0);
         blender(&mut right, st);
+        right.add_space(4.0);
+        if tool(&mut right, IMAGES, st.refs.open, 32.0, &format!("{}\nR", tr("Reference pictures"))).clicked() { st.toggle_refs(); }
     } else {
         if tool(&mut right, SETTINGS, false, 32.0, tr("Settings")).clicked() { st.dialog = Some(Dialog::Settings); }
         blender(&mut right, st);

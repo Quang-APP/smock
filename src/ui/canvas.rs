@@ -21,7 +21,11 @@ pub fn show(ui: &mut Ui, st: &mut Studio, area: Rect) {
     if old.0.is_none() && old.1.is_none() { st.fit(false); }
     else if let (Some(a), Some(b)) = (old.0, st.sheet_area) {
         // Stay where it was when panels come and go; fit anew when the view itself was resized a lot.
-        if a != b { let shift = glam::vec2(a[0] + a[2] * 0.5 - b[0] - b[2] * 0.5, a[1] + a[3] * 0.5 - b[1] - b[3] * 0.5); if (a[2] - b[2]).abs() > 1.0 && st.has_model() { let z = (b[2] / a[2]).min(1.6); st.sheet.pan *= z; st.sheet.zoom *= z; } else if !st.has_model() { st.sheet.pan += shift; } }
+        // The reference pictures come in from the side: the picture goes along, and gets smaller only if it has to.
+        if a != b && !st.has_model() && (a[0] != b[0] || ui.ctx().is_being_dragged(Id::unique("refs-edge"))) && a[1] == b[1] {
+            let need = st.size().x * st.sheet.zoom + 40.0 * k;
+            if b[2] < a[2] && need > b[2] && st.sheet.angle == 0.0 { let z = b[2] / a[2]; st.sheet.zoom *= z; st.sheet.pan *= z; }
+        } else if a != b { let shift = glam::vec2(a[0] + a[2] * 0.5 - b[0] - b[2] * 0.5, a[1] + a[3] * 0.5 - b[1] - b[3] * 0.5); if (a[2] - b[2]).abs() > 1.0 && st.has_model() { let z = (b[2] / a[2]).min(1.6); st.sheet.pan *= z; st.sheet.zoom *= z; } else if !st.has_model() { st.sheet.pan += shift; } }
     } else if old.0.is_none() && st.sheet_area.is_some() { let mut s = crate::view::Sheet::fit(st.sheet_area.unwrap(), st.size(), 58.0 * k); s.flip = st.sheet.flip; st.sheet = s; }
     if pane == Pane::Both && split > 0.02 && split < 0.98 {
         let r = Rect::from_min_max(pos2(x - 4.0, area.top()), pos2(x + 4.0, area.bottom()));
@@ -45,6 +49,7 @@ fn over(ui: &mut Ui, st: &mut Studio, area: Rect, k: f32) {
     let mouse = st.hand.at.map(at);
     let hot = |c: Pos2| mouse.is_some_and(|m| m.distance(c) < 10.0);
 
+    helpers(&sheet, st, &at, k, mouse);
     match &st.hand.drag {
         Drag::Rect(a, b, _) => line(&p, vec![at(*a), at(glam::vec2(b.x, a.y)), at(*b), at(glam::vec2(a.x, b.y))], true),
         Drag::Lasso(v, _) => line(&p, v.iter().map(|v| at(*v)).collect(), true),
@@ -94,6 +99,63 @@ fn over(ui: &mut Ui, st: &mut Studio, area: Rect, k: f32) {
     // The new width is shown in numbers while it changes.
     if (st.hand.sizing.is_some()) && let Some((c, r, _)) = st.ring() { let c = at(c); tag(&p, c + vec2(0.0, -(r / k) - 18.0), &format!("{:.0}", st.brush().size)); }
 }
+/// The grid of the reference pictures, and the perspective.
+fn helpers(p: &egui::Painter, st: &Studio, at: &dyn Fn(Vec2) -> Pos2, k: f32, mouse: Option<Pos2>) {
+    let ctx = p.ctx().clone();
+    let size = st.size();
+    let q = |v: Vec2| at(st.from_sheet(v));
+    let g = motion::ease(&ctx, Id::unique("grid-mine"), st.refs.open && st.refs.mine && st.refs.grid > 0, 0.18);
+    if g > 0.0 {
+        let n = st.refs.shown_grid.max(1) as f32;
+        let c = size / size.min_element() * n;
+        for (m, d) in [(c.x, 0), (c.y, 1)] { let m = m.round().max(1.0); for i in 1..m as i32 { let t = i as f32 / m; let (a, b) = if d == 0 { (glam::vec2(t * size.x, 0.0), glam::vec2(t * size.x, size.y)) } else { (glam::vec2(0.0, t * size.y), glam::vec2(size.x, t * size.y)) }; let s = [q(a), q(b)]; p.line_segment(s, Stroke::new(2.0, Color32::from_black_alpha((60.0 * g) as u8))); p.line_segment(s, Stroke::new(1.0, Color32::from_white_alpha((170.0 * g) as u8))); } }
+    }
+    let on = st.tool == Tool::Guide;
+    let has = st.scene().is_some();
+    let f = motion::ease(&ctx, Id::unique("scene"), has && st.guide.show, 0.22);
+    let near = motion::ease(&ctx, Id::unique("scene-tool"), on && has, 0.18);
+    let Some(s) = st.scene() else { return };
+    if f <= 0.0 && near <= 0.0 { return; }
+    use crate::studio::scene::{HUES, Part};
+    let hue = |i: usize, a: f32| { let [r, g, b] = HUES[i]; Color32::from_rgb(r, g, b).gamma_multiply(a) };
+    for i in 0..s.points as usize { for (a, b, w) in s.fan(i, size, 14.0) { p.line_segment([q(a), q(b)], Stroke::new(1.0, hue(i, (0.30 + 0.35 * s.strength) * w * f * (0.6 + 0.4 * near)))); } }
+    let (d, _) = s.level();
+    let far = d * (size.length() * 20.0);
+    let h = [q(s.p(0) - far), q(s.p(0) + far)];
+    p.line_segment(h, Stroke::new(3.0, Color32::from_black_alpha((70.0 * near) as u8)));
+    p.line_segment(h, Stroke::new(1.25, Color32::from_white_alpha((90.0 * f + 140.0 * near) as u8)));
+    if near <= 0.0 { return; }
+    let over = st.hand.at.and_then(|a| if st.over_sheet(a) && !st.hand.busy() { st.part_at(a) } else { None });
+    let held = if let Drag::Scene { part, .. } = &st.hand.drag { Some(*part) } else { over };
+    for i in 0..s.points as usize {
+        let c = q(s.p(i));
+        let u = motion::ease(&ctx, Id::unique(("vanish", i)), held == Some(Part::Point(i)), 0.12);
+        p.circle(c, 8.0 + 2.5 * u, hue(i, near), Stroke::new(2.5, Color32::WHITE.gamma_multiply(near)));
+        p.circle_stroke(c, 10.0 + 2.5 * u, Stroke::new(1.0, Color32::from_black_alpha((110.0 * near) as u8)));
+    }
+    // Signs at the edge for points out of view.
+    for (i, c, d) in st.signs() {
+        let c = at(c);
+        let u = motion::ease(&ctx, Id::unique(("sign", i)), mouse.is_some_and(|m| m.distance(c) < 18.0), 0.12);
+        let d = egui::vec2(d.x, d.y);
+        p.circle(c, 14.0 + u, theme().panel.gamma_multiply(near), Stroke::new(1.0, theme().line.gamma_multiply(near)));
+        let n = egui::vec2(-d.y, d.x);
+        p.add(egui::Shape::convex_polygon(vec![c + d * 7.0, c - d * 4.0 + n * 5.5, c - d * 4.0 - n * 5.5], hue(i, near), Stroke::NONE));
+    }
+    // The solid in hand: the ring it turns on, and its knobs.
+    if let Some(b) = st.block_now() {
+        let eye = s.eye(size);
+        let ring: Vec<Option<Pos2>> = (0..=64).map(|i| eye.see(st.on_ring(&b, i as f32 / 64.0 * std::f32::consts::TAU)).map(q)).collect();
+        for w in ring.windows(2) { if let [Some(a), Some(b)] = w { p.line_segment([*a, *b], Stroke::new(2.5, Color32::from_black_alpha(80))); p.line_segment([*a, *b], Stroke::new(1.0, Color32::from_white_alpha(200))); } }
+        for (part, c) in st.knobs() {
+            let c = at(c);
+            let hot = match (part, held) { (Part::Turn(_), Some(Part::Turn(_))) => true, (Part::Side(i, _), Some(Part::Side(j, _))) => i == j, _ => false };
+            let u = motion::ease(&ctx, Id::unique(("knob", match part { Part::Side(i, _) => i, _ => 9 })), hot, 0.1);
+            if matches!(part, Part::Turn(_)) { p.circle(c, 6.0 + 1.5 * u, theme().on, Stroke::new(1.5, Color32::from_gray(30))); } else { p.rect(Rect::from_center_size(c, vec2(9.0, 9.0) + vec2(3.0, 3.0) * u), 2.5, Color32::WHITE, Stroke::new(1.25, Color32::from_gray(30)), StrokeKind::Outside); }
+        }
+    }
+    let _ = k;
+}
 fn tag(p: &egui::Painter, c: Pos2, text: &str) { let t = theme(); let g = p.layout_no_wrap(text.into(), bold(12.5), t.text); let r = Rect::from_center_size(c, g.size() + vec2(16.0, 8.0)); p.rect_filled(r, 8.0, t.panel); p.galley(r.center() - g.size() * 0.5, g, t.text); }
 /// A shape that is not in the picture yet, drawn with the interface's own lines.
 fn outline(p: &egui::Painter, st: &Studio, s: &crate::vector::Shape, at: impl Fn(Vec2) -> Pos2, filled: bool) {
@@ -121,6 +183,7 @@ pub fn cursor(st: &Studio) -> Option<winit::cursor::CursorIcon> {
         Drag::Zoom => return Some(C::ZoomIn),
         Drag::Stroke { .. } => return None,
         Drag::Pick => return Some(C::Crosshair),
+        Drag::Scene { .. } => return Some(C::Grabbing),
         Drag::Box { grip, .. } => return Some(grip_cursor(st, *grip)),
         Drag::Sticker { .. } => return Some(C::Grabbing),
         _ => {}
@@ -132,6 +195,7 @@ pub fn cursor(st: &Studio) -> Option<winit::cursor::CursorIcon> {
         Tool::Brush | Tool::Eraser | Tool::Blend => return if off { Some(C::Grab) } else { None },
         Tool::Fill => if off { C::Grab } else { C::Crosshair },
         Tool::Pick => C::Crosshair,
+        Tool::Guide => { use crate::studio::scene::Part as P; if space { C::Grab } else if st.signs().iter().any(|s| s.1.distance(at) < 18.0 * st.scale) { C::Pointer } else { match st.part_at(at) { Some(P::Point(_) | P::Body(_)) => C::Move, Some(P::Horizon) => C::NsResize, Some(P::Side(1, _)) => C::NsResize, Some(P::Side(..)) => C::EwResize, Some(P::Turn(_)) => C::Alias, None => C::Grab } } }
         Tool::Select => if off && st.set.sel == SelKind::Wand { C::Grab } else { C::Crosshair },
         Tool::Shape if space => C::Grab,
         Tool::Shape if st.set.shape != ShapeKind::Edit => C::Crosshair,

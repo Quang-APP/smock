@@ -23,6 +23,9 @@ pub enum Drag {
     /// The brush's width, by moving sideways.
     Size { from: f32, x: f32 },
     Pick,
+    /// The other button is down: held and moved it picks, let go at once it brings the colours.
+    Ask(Vec2),
+    Scene { part: super::scene::Part, from: Rc<super::scene::Scene>, at: Vec2, again: bool },
     Rect(Vec2, Vec2, How),
     Lasso(Vec<Vec2>, How),
     Box { grip: Grip, from: Frame, at: Vec2, again: bool },
@@ -50,19 +53,20 @@ pub struct Hand {
     /// The end of the last stroke, for a straight line with Shift.
     end: Option<(bool, Vec2, Camera)>,
     pub curve: Option<Vec<Node>>,
+    pub rail: Option<super::scene::Rail>,
     pub pen: bool,
     pub pressure: f32,
     pub rescued: Instant,
     pub quiet_since: Instant,
     clicked: Option<(Instant, Vec2)>,
 }
-impl Default for Hand { fn default() -> Self { Self { drag: Drag::None, at: None, last: Vec2::ZERO, mods: Mods::default(), space: false, sizing: None, touches: vec![], end: None, curve: None, pen: false, pressure: 0.0, rescued: Instant::now(), quiet_since: Instant::now(), clicked: None } } }
+impl Default for Hand { fn default() -> Self { Self { drag: Drag::None, at: None, last: Vec2::ZERO, mods: Mods::default(), space: false, sizing: None, touches: vec![], end: None, curve: None, rail: None, pen: false, pressure: 0.0, rescued: Instant::now(), quiet_since: Instant::now(), clicked: None } } }
 impl Hand {
     pub fn quiet(&self) -> bool { matches!(self.drag, Drag::None) && self.quiet_since.elapsed().as_secs_f32() > 1.2 }
     /// What is being dragged, for measuring.
     pub fn doing(&self) -> &'static str {
         match self.drag {
-            Drag::None => "", Drag::Stroke { .. } => "stroke", Drag::Pan => "pan", Drag::Turn => "turn", Drag::Orbit | Drag::Shift | Drag::Zoom => "model view", Drag::Size { .. } | Drag::Pick | Drag::Handle => "other",
+            Drag::None => "", Drag::Stroke { .. } => "stroke", Drag::Pan => "pan", Drag::Turn => "turn", Drag::Orbit | Drag::Shift | Drag::Zoom => "model view", Drag::Size { .. } | Drag::Pick | Drag::Ask(_) | Drag::Handle => "other", Drag::Scene { .. } => "solid",
             Drag::Rect(..) | Drag::Lasso(..) => "select", Drag::Box { .. } => "box", Drag::New { .. } | Drag::Free(_) => "new shape", Drag::Node { .. } => "point", Drag::Sticker { .. } | Drag::StickerSize { .. } | Drag::StickerNew { .. } => "sticker",
         }
     }
@@ -129,6 +133,7 @@ impl Studio {
         (self.cam_to, self.sheet_to) = (None, None);
         if self.hand.sizing.take().is_some() { return; }
         if self.hand.busy() { return; }
+        self.shut_quick();
         let m = self.hand.mods;
         let space = self.over_space(at);
         if !space && !self.over_sheet(at) { return; }
@@ -140,6 +145,7 @@ impl Studio {
         let rubber = b == Button::Rubber || matches!(b, Button::Side(0)) && self.set.pen == PenButton::Erase;
         if !rubber && (matches!(b, Button::Right | Button::Side(_)) || (m.alt && !matches!(self.tool, Tool::Select | Tool::Move | Tool::Shape)) || self.tool == Tool::Pick) {
             if matches!(b, Button::Right) && self.hand.curve.is_some() { self.end_curve(); return; }
+            if matches!(b, Button::Right | Button::Side(1..)) || matches!(b, Button::Side(0)) && self.set.pen == PenButton::Colors { self.hand.drag = Drag::Ask(at); return; }
             self.hand.drag = Drag::Pick;
             self.pick(at);
             return;
@@ -148,6 +154,7 @@ impl Studio {
             _ if rubber => self.begin_stroke(at, p, t, Some(Tool::Eraser)),
             Tool::Brush | Tool::Eraser | Tool::Blend => self.begin_stroke(at, p, t, None),
             Tool::Pick => {}
+            Tool::Guide => if space { self.hand.drag = Drag::Orbit } else { self.press_scene(at) },
             Tool::Fill => if space && self.aim(at).is_none() { self.hand.drag = Drag::Orbit } else { self.settle_down(); self.fill_at(at, m.ctrl) },
             Tool::Select => {
                 let how = if m.shift { How::Add } else if m.alt { How::Less } else { How::New };
@@ -173,11 +180,12 @@ impl Studio {
         let line = self.hand.end.take_if(|e| self.hand.mods.shift && e.0 == model && (!model || e.2 == self.cam));
         self.hand.drag = Drag::Stroke { model, erase, tool: back };
         let pr = self.pressure(p);
+        if !model && line.is_none() { self.rail_begin(at); }
         if let Some((_, from, _)) = line {
             let (a, z) = (Touch { at: from, p: pr, t }, Touch { at: if model { at } else { self.to_sheet(at) }, p: pr, t });
             if model { let (mesh, cam, area) = (self.engine.state.mesh.clone().unwrap(), self.cam, self.space_area.unwrap()); self.engine.stroke_model_line(a, z, cam.looking(), &|p| aim(&mesh, &cam, area, p)); } else { self.engine.stroke_line(a, z); }
         }
-        self.hand.touches.push(Touch { at, p: pr, t });
+        self.rail(Touch { at, p: pr, t });
     }
     fn name_new_layer(&mut self) { let n = self.engine.state.layers.len(); if let Some(l) = self.engine.state.layer_mut() { l.name = format!("{} {n}", tr("Layer")); } }
 
@@ -206,8 +214,9 @@ impl Studio {
         if self.tool == Tool::Move && self.box_now().is_none() {
             if let Some(v) = self.shapes_now() { let (p, s) = (self.to_sheet(at), 6.0 * self.scale / self.sheet.zoom); self.shape = v.iter().rposition(|x| x.hit(p, s)); } else { self.take_up(); }
         }
-        let Some(f) = self.box_now() else { return };
+        let Some(f) = self.box_now() else { if self.tracing { self.go(Tool::Brush); } return };
         if let Some(g) = self.grip(&f, at) { self.hand.drag = Drag::Box { grip: g, from: f, at: self.to_sheet(at), again: false }; }
+        else if self.tracing { self.go(Tool::Brush); }
         else if self.tool == Tool::Sticker { self.pick_sticker(at); }
         else if self.engine.lifted() { self.engine.drop_lift(true); self.frame = None; self.go(Tool::Brush); }
         else if self.shape.is_some() { let (p, s) = (self.to_sheet(at), 6.0 * self.scale / self.sheet.zoom); self.shape = self.shapes_now().and_then(|v| v.iter().rposition(|x| x.hit(p, s))); }
@@ -318,6 +327,7 @@ impl Studio {
         let m = self.hand.mods;
         if self.set.shape == ShapeKind::Line {
             let b = if m.shift { let d = b - a; let k = std::f32::consts::FRAC_PI_4; a + Vec2::from_angle((d.to_angle() / k).round() * k) * d.length() } else { b };
+            let b = if self.on_rails() && !m.shift && b != a { self.scene().and_then(|s| s.way(a, (b - a).normalize())).map_or(b, |w| a + w * (b - a).dot(w)) } else { b };
             let mut s = self.style(Geo::Path { nodes: vec![Node { p: a.into(), a: [0.0; 2], b: [0.0; 2] }, Node { p: b.into(), a: [0.0; 2], b: [0.0; 2] }], closed: false }, true);
             s.fit();
             return s;
@@ -345,7 +355,9 @@ impl Studio {
         let mut drag = std::mem::take(&mut self.hand.drag);
         match &mut drag {
             Drag::None => {}
-            Drag::Stroke { .. } => { let p = self.pressure(p); self.hand.touches.push(Touch { at, p, t }); }
+            Drag::Stroke { .. } => { let p = self.pressure(p); self.rail(Touch { at, p, t }); }
+            Drag::Ask(from) => if from.distance(at) > 8.0 * self.scale { drag = Drag::Pick; self.pick(at); },
+            Drag::Scene { part, from, at: start, again } => *again = self.drag_scene(*part, from, *start, at, *again),
             Drag::Pan => self.sheet.pan += by,
             Drag::Turn => if let Some(a) = self.sheet_area { let m = vec2(a[0] + a[2] * 0.5, a[1] + a[3] * 0.5); let d = (at - m).to_angle() - (at - by - m).to_angle(); self.sheet.turn_at(a, m, wrap(d)); },
             Drag::Orbit => { let k = 0.0075 / self.scale; self.cam.yaw -= by.x * k; self.cam.pitch = (self.cam.pitch + by.y * k).clamp(-1.553, 1.553); }
@@ -406,7 +418,9 @@ impl Studio {
     pub fn release(&mut self, at: Vec2) {
         self.hand.quiet_since = Instant::now();
         match std::mem::take(&mut self.hand.drag) {
+            Drag::Ask(at) => self.quick = Some(crate::ui::quick::Quick::new(at)),
             Drag::Stroke { model, tool, .. } => {
+                self.rail_end();
                 self.flush();
                 let end = if model { at } else { self.to_sheet(at) };
                 if model { let (mesh, cam, area) = (self.engine.state.mesh.clone().unwrap(), self.cam, self.space_area.unwrap_or_default()); self.engine.stroke_model_end(cam.looking(), &|p| aim(&mesh, &cam, area, p)); } else { self.engine.stroke_end(); }
@@ -434,6 +448,7 @@ impl Studio {
     pub fn cancel(&mut self) -> bool {
         if let Some((from, _)) = self.hand.sizing.take() { self.brush_mut().size = from; return true; }
         self.hand.touches.clear();
+        self.hand.rail = None;
         let had = self.hand.busy();
         if let Drag::Stroke { tool, .. } = std::mem::take(&mut self.hand.drag) { self.engine.stroke_cancel(); if let Some(t) = tool { self.tool = t; } }
         had

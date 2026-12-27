@@ -88,3 +88,14 @@ circle-dashed EMPTY
 crop
 sliders-horizontal TUNE
 circle-dot DOT
+images
+layers-2 FAINT
+contrast GRAY
+own:perspective PERSPECTIVE
+magnet
+box CUBE
+cylinder
+cone
+own:ball BALL
+own:wedge WEDGE
+rotate-3d TURN3D

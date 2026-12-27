@@ -104,6 +104,25 @@ impl Selection {
     }
 }
 
+/// How the faint picture lies on the painting.
+#[derive(Clone, Copy, PartialEq, Debug, Serialize, Deserialize)]
+pub struct Lay {
+    pub c: [f32; 2],
+    /// Half its size; negative when flipped.
+    pub half: [f32; 2],
+    pub angle: f32,
+    pub opacity: f32,
+    pub visible: bool,
+    /// On top of the paint instead of below it.
+    pub over: bool,
+    pub gray: bool,
+    /// Which part of its file is used.
+    pub crop: [f32; 4],
+}
+/// A picture under the painting, to draw after. It keeps its own file, so that the painting needs no other.
+#[derive(Clone)]
+pub struct Trace { pub id: u64, pub name: String, pub data: std::sync::Arc<[u8]>, pub tex: wgpu::Texture, pub small: Rc<(u32, u32, Vec<u8>)>, pub lay: Lay }
+
 #[derive(Clone)]
 pub struct State {
     pub w: u32,
@@ -116,11 +135,15 @@ pub struct State {
     pub mesh: Option<Rc<Mesh>>,
     /// The picture repeats without a seam: paint that leaves on one side comes back on the other.
     pub tiling: bool,
+    /// A picture to draw after. Never part of the painting.
+    pub trace: Option<Rc<Trace>>,
+    /// Horizon, vanishing points and solids. Never part of the painting either.
+    pub scene: Option<Rc<crate::studio::scene::Scene>>,
     next: u32,
 }
 
 impl State {
-    pub fn new(w: u32, h: u32) -> Self { Self { w, h, layers: vec![], active: 0, sel: None, mesh: None, tiling: false, next: 1 } }
+    pub fn new(w: u32, h: u32) -> Self { Self { w, h, layers: vec![], active: 0, sel: None, mesh: None, tiling: false, trace: None, scene: None, next: 1 } }
     pub fn cols(&self) -> u32 { self.w.div_ceil(TILE) }
     pub fn rows(&self) -> u32 { self.h.div_ceil(TILE) }
     pub fn count(&self) -> usize { (self.cols() * self.rows()) as usize }

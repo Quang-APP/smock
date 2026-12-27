@@ -67,17 +67,20 @@ pub enum Look { Lit = 0, Toon = 1, Flat = 2 }
 pub struct Colors { pub table: [f32; 3], pub check: [[f32; 3]; 2], pub line: [f32; 4] }
 
 #[derive(Default)]
-struct Pipes { canvas: OnceCell<RenderPipeline>, lines: OnceCell<RenderPipeline>, lines3: OnceCell<RenderPipeline>, model: OnceCell<RenderPipeline>, hull: OnceCell<RenderPipeline>, blit: OnceCell<RenderPipeline>, ring: OnceCell<RenderPipeline>, corner: OnceCell<RenderPipeline> }
+struct Pipes { canvas: OnceCell<RenderPipeline>, lines: OnceCell<RenderPipeline>, lines3: OnceCell<RenderPipeline>, model: OnceCell<RenderPipeline>, hull: OnceCell<RenderPipeline>, blit: OnceCell<RenderPipeline>, ring: OnceCell<RenderPipeline>, refs: OnceCell<RenderPipeline>, corner: OnceCell<RenderPipeline>, solid: OnceCell<(RenderPipeline, RenderPipeline, RenderPipeline)> }
 
 #[repr(C)]
 #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
-struct CanvasU { inv0: [f32; 4], inv1: [f32; 4], size: [f32; 2], zoom: f32, flags: u32, back: [f32; 4], a: [f32; 4], b: [f32; 4], origin: [f32; 2], scale: f32, dim: f32 }
+struct CanvasU { inv0: [f32; 4], inv1: [f32; 4], size: [f32; 2], zoom: f32, flags: u32, back: [f32; 4], a: [f32; 4], b: [f32; 4], origin: [f32; 2], scale: f32, dim: f32, t0: [f32; 4], t1: [f32; 4], t: [f32; 4], s: [f32; 4] }
 #[repr(C)]
 #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
 struct LineU { m: [[f32; 4]; 4], size: [f32; 2], width: f32, bias: f32, color: [f32; 4] }
 #[repr(C)]
 #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
 struct ModelU { m: [[f32; 4]; 4], eye: [f32; 4], light: [f32; 4], size: [f32; 2], look: u32, flags: u32, steep: f32, px: f32, outline: f32, mark: f32 }
+#[repr(C)]
+#[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
+struct RefU { mx: [f32; 4], crop: [f32; 4], fill: [f32; 4], half: [f32; 2], cells: [f32; 2], gray: f32, alpha: f32, shown: f32, grid: f32, scale: f32, mirrored: f32, pad: [f32; 2] }
 #[repr(C)]
 #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
 struct OverU { at: [f32; 2], size: [f32; 2], r: f32, scale: f32, kind: u32, pad: u32 }
@@ -87,13 +90,16 @@ struct Space { ms: wgpu::Texture, depth: wgpu::Texture, flat: wgpu::Texture, key
 #[derive(Clone, PartialEq)]
 struct SpaceKey { cam: Camera, look: Look, wire: bool, crisp: bool, light: f32, version: u64, mesh: usize, back: [u32; 3] }
 
-pub struct View { gpu: Arc<Gpu>, pub format: F, pipes: Pipes, shape: Option<Shape>, space: Option<Space> }
+/// The solids of the perspective, as large as the view they lie in.
+struct Solids { ms: wgpu::Texture, depth: wgpu::Texture, flat: wgpu::Texture, last: Option<crate::studio::scene::Drawn> }
+
+pub struct View { solids: Option<Solids>,  gpu: Arc<Gpu>, pub format: F, pipes: Pipes, shape: Option<Shape>, space: Option<Space> }
 
 pub struct SheetView<'a> { pub area: [f32; 4], pub sheet: &'a Sheet, pub wire: bool, pub grid: bool, pub dim: f32 }
 pub struct SpaceView<'a> { pub area: [f32; 4], pub cam: &'a Camera, pub look: Look, pub wire: bool, pub crisp: bool, pub light: f32 }
 
 impl View {
-    pub fn new(gpu: &Arc<Gpu>, format: F) -> Self { Self { gpu: gpu.clone(), format, pipes: Pipes::default(), shape: None, space: None } }
+    pub fn new(gpu: &Arc<Gpu>, format: F) -> Self { Self { solids: None, gpu: gpu.clone(), format, pipes: Pipes::default(), shape: None, space: None } }
 
     /// Gives back what only the model view needs.
     pub fn no_model(&mut self) { self.shape = None; self.space = None; }
@@ -150,10 +156,20 @@ impl View {
         let inv = m.inverse();
         let sel = e.selection_texture();
         let g = self.gpu.clone();
+        // The faint picture: from pixels of the painting to 0..1 on it.
+        let trace = e.state.trace.clone().filter(|t| t.lay.visible && t.lay.opacity > 0.0);
+        let (mut t0, mut t1, mut t) = ([0.0; 4], [0.0; 4], [0.0; 4]);
+        if let Some(k) = &trace {
+            let l = &k.lay;
+            let half = Vec2::from(l.half).abs().max(Vec2::splat(0.01)) * Vec2::new(l.half[0].signum(), l.half[1].signum());
+            let m = (Mat3::from_translation(l.c.into()) * Mat3::from_angle(l.angle) * Mat3::from_scale(half * 2.0) * Mat3::from_translation(Vec2::splat(-0.5))).inverse();
+            (t0, t1) = ([m.x_axis.x, m.y_axis.x, m.z_axis.x, 0.0], [m.x_axis.y, m.y_axis.y, m.z_axis.y, 0.0]);
+            t = [l.opacity, l.gray as u32 as f32, (k.tex.width() as f32 / (half.x.abs() * 2.0 * v.sheet.zoom)).log2().max(0.0), if l.over { 2.0 } else { 1.0 }];
+        }
         let pipe = self.pipes.canvas.get_or_init(|| g.pipeline(&g.shader("canvas", &[include_str!("shaders/canvas.wgsl")]), "vs", "fs", &[], &[(self.format, None)], PipeOpts::default())).clone();
         let c4 = |c: [f32; 3]| [c[0], c[1], c[2], 1.0];
-        let u = g.uniform(&[CanvasU { inv0: [inv.x_axis.x, inv.y_axis.x, inv.z_axis.x, 0.0], inv1: [inv.x_axis.y, inv.y_axis.y, inv.z_axis.y, 0.0], size: doc.into(), zoom: v.sheet.zoom, flags: e.state.tiling as u32 | (v.grid as u32) << 1 | (sel.is_some() as u32) << 2, back: c4(colors.table), a: c4(colors.check[0]), b: c4(colors.check[1]), origin: [0.0, 0.0], scale, dim: v.dim }]);
-        let group = g.group(&pipe.get_bind_group_layout(0), &[u.as_entire_binding(), R::TextureView(&view(&e.comp.color)), R::Sampler(&g.linear), R::TextureView(&view(sel.as_ref().unwrap_or(&e.comp.color)))]);
+        let u = g.uniform(&[CanvasU { inv0: [inv.x_axis.x, inv.y_axis.x, inv.z_axis.x, 0.0], inv1: [inv.x_axis.y, inv.y_axis.y, inv.z_axis.y, 0.0], size: doc.into(), zoom: v.sheet.zoom, flags: e.state.tiling as u32 | (v.grid as u32) << 1 | (sel.is_some() as u32) << 2, back: c4(colors.table), a: c4(colors.check[0]), b: c4(colors.check[1]), origin: [0.0, 0.0], scale, dim: v.dim, t0, t1, t, s: e.state.scene.as_ref().filter(|_| self.solids.is_some()).map_or([0.0; 4], |s| [if s.over { 2.0 } else { 1.0 }, s.strength, x as f32, y as f32]) }]);
+        let group = g.group(&pipe.get_bind_group_layout(0), &[u.as_entire_binding(), R::TextureView(&view(&e.comp.color)), R::Sampler(&g.linear), R::TextureView(&view(sel.as_ref().unwrap_or(&e.comp.color))), R::TextureView(&view(trace.as_ref().map_or(&e.comp.color, |t| &t.tex))), R::TextureView(&view(self.solids.as_ref().map_or(&e.comp.color, |s| &s.flat)))]);
         p.set_scissor_rect(x, y, w, h);
         p.set_pipeline(&pipe);
         p.set_bind_group(0, &group, &[]);
@@ -174,6 +190,56 @@ impl View {
             p.draw(0..4, 0..*n);
         }
         p.set_scissor_rect(0, 0, window[0], window[1]);
+    }
+
+    /// Draws the solids aside, if they changed. `None` gives back what they needed.
+    pub fn solids(&mut self, d: Option<crate::studio::scene::Drawn>, area: [f32; 4]) {
+        let Some(d) = d else { self.solids = None; return };
+        let (w, h) = (area[2].round().max(1.0) as u32, area[3].round().max(1.0) as u32);
+        if self.solids.as_ref().is_none_or(|s| s.flat.width() != w || s.flat.height() != h) { self.solids = Some(self.solid_room(w, h)); }
+        if self.solids.as_ref().unwrap().last.as_ref() == Some(&d) { return; }
+        self.solid_draw(self.solids.as_ref().unwrap(), &d);
+        self.solids.as_mut().unwrap().last = Some(d);
+    }
+    fn solid_room(&self, w: u32, h: u32) -> Solids { let g = &self.gpu; let f = F::Rgba8Unorm; Solids { ms: g.texture(w, h, 1, 1, 4, f, U::RENDER_ATTACHMENT), depth: g.texture(w, h, 1, 1, 4, F::Depth32Float, U::RENDER_ATTACHMENT), flat: g.texture(w, h, 1, 1, 1, f, U::RENDER_ATTACHMENT | U::TEXTURE_BINDING | U::COPY_SRC), last: None } }
+    fn solid_draw(&self, s: &Solids, d: &crate::studio::scene::Drawn) {
+        let g = &self.gpu;
+        let (fill, back, front) = self.pipes.solid.get_or_init(|| {
+            let m = g.shader("solids", &[include_str!("shaders/solids.wgsl")]);
+            let a = wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32x4];
+            let make = |write, cmp| g.pipeline(&m, "vs", "fs", &[Some(wgpu::VertexBufferLayout { array_stride: 28, step_mode: S::Vertex, attributes: &a })], &[(F::Rgba8Unorm, Some(BlendState::PREMULTIPLIED_ALPHA_BLENDING))], PipeOpts { depth: Some((write, cmp)), samples: 4, ..Default::default() });
+            (make(true, C::Less), make(false, C::Always), make(false, C::LessEqual))
+        });
+        let mut e = g.encoder();
+        {
+            let (ms, flat, depth) = (view(&s.ms), view(&s.flat), view(&s.depth));
+            let mut p = e.begin_render_pass(&wgpu::RenderPassDescriptor {
+                color_attachments: &[Some(wgpu::RenderPassColorAttachment { view: &ms, depth_slice: None, resolve_target: Some(&flat), ops: wgpu::Operations { load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT), store: wgpu::StoreOp::Discard } })],
+                depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment { view: &depth, depth_ops: Some(wgpu::Operations { load: wgpu::LoadOp::Clear(1.0), store: wgpu::StoreOp::Discard }), stencil_ops: None }),
+                ..Default::default()
+            });
+            if !d.v.is_empty() {
+                let b = g.vertices(&d.v);
+                p.set_vertex_buffer(0, b.slice(..));
+                let n = d.v.len() as u32;
+                for (pipe, r) in [(fill, 0..d.fills), (back, d.fills..d.fills + d.hidden), (front, d.fills + d.hidden..n)] { if !r.is_empty() { p.set_pipeline(pipe); p.draw(r, 0..1); } }
+            }
+        }
+        g.submit(e);
+    }
+    /// The solids at the picture's own size, piece by piece, as pixels.
+    pub fn solids_flat(&self, draw: &dyn Fn(f32, f32, f32, f32) -> crate::studio::scene::Drawn, w: u32, h: u32) -> Vec<u8> {
+        const PART: u32 = 1024;
+        let mut out = vec![0u8; (w * h * 4) as usize];
+        for y in (0..h).step_by(PART as usize) { for x in (0..w).step_by(PART as usize) {
+            let (tw, th) = (PART.min(w - x), PART.min(h - y));
+            let s = self.solid_room(tw, th);
+            self.solid_draw(&s, &draw(x as f32, y as f32, tw as f32, th as f32));
+            let px = self.gpu.read(&s.flat, 0, 0, 0, 0, tw, th);
+            for r in 0..th { let row = &px[(r * tw * 4) as usize..((r + 1) * tw * 4) as usize]; let o = (((y + r) * w + x) * 4) as usize; out[o..o + row.len()].copy_from_slice(row); }
+        } }
+        for c in out.chunks_exact_mut(4) { let a = c[3] as u32; if a > 0 && a < 255 { for v in &mut c[..3] { *v = ((*v as u32 * 255 + a / 2) / a).min(255) as u8; } } }
+        out
     }
 
     /// Draws the model aside, if anything about it changed since the last time.
@@ -258,6 +324,28 @@ impl View {
         p.set_scissor_rect(0, 0, window[0], window[1]);
     }
 
+    /// The pictures of the board.
+    pub fn refs(&self, p: &mut wgpu::RenderPass<'_>, list: &[crate::studio::refs::Draw], grid: f32, fill: [f32; 3], back: [f32; 3], scale: f32, area: [f32; 4], window: [u32; 2]) {
+        let [x, y, w, h] = clamp_area(area, window);
+        if w == 0 || h == 0 { return; }
+        let g = &self.gpu;
+        let pipe = self.pipes.refs.get_or_init(|| g.pipeline(&g.shader("refs", &[include_str!("shaders/refs.wgsl")]), "vs", "fs", &[], &[(self.format, Some(BlendState::PREMULTIPLIED_ALPHA_BLENDING))], PipeOpts { topology: wgpu::PrimitiveTopology::TriangleStrip, ..Default::default() }));
+        let win = g.uniform(&[[window[0] as f32, window[1] as f32, 0.0, 0.0]]);
+        let none = g.texture(1, 1, 1, 1, 1, F::Rgba8Unorm, U::TEXTURE_BINDING | U::COPY_DST);
+        p.set_scissor_rect(x, y, w, h);
+        p.set_pipeline(pipe);
+        // The board's own ground, then what lies on it.
+        let ground = crate::studio::refs::Draw { tex: None, c: Vec2::new(area[0] + area[2] * 0.5, area[1] + area[3] * 0.5), half: Vec2::new(area[2], area[3]), turn: 0.0, mirrored: false, crop: [0.0, 0.0, 1.0, 1.0], gray: 0.0, alpha: 1.0, shown: 0.0, cells: Vec2::ONE };
+        for (i, d) in std::iter::once(&ground).chain(list).enumerate() {
+            let fill = if i == 0 { back } else { fill };
+            let (s, c) = d.turn.sin_cos();
+            let u = g.uniform(&[RefU { mx: [d.c.x, d.c.y, c, s], crop: d.crop, fill: [fill[0], fill[1], fill[2], 1.0], half: d.half.into(), cells: d.cells.into(), gray: d.gray, alpha: d.alpha, shown: d.shown, grid, scale, mirrored: d.mirrored as u32 as f32, pad: [0.0; 2] }]);
+            let t = d.tex.as_ref().unwrap_or(&none);
+            p.set_bind_group(0, &g.group(&pipe.get_bind_group_layout(0), &[u.as_entire_binding(), win.as_entire_binding(), R::TextureView(&view(t)), R::Sampler(&g.linear)]), &[]);
+            p.draw(0..4, 0..1);
+        }
+        p.set_scissor_rect(0, 0, window[0], window[1]);
+    }
     /// The brush's outline under the pen. Kind: 0 ring, 1 square, 2 cross.
     pub fn ring(&self, p: &mut wgpu::RenderPass<'_>, at: Vec2, r: f32, kind: u32, scale: f32, area: [f32; 4], window: [u32; 2]) {
         let [x, y, w, h] = clamp_area(area, window);

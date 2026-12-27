@@ -52,6 +52,9 @@ pub use self::data_transfer::{DataOffer, DragSource, MimeData, MimeType};
 pub use self::event_loop::{ActiveEventLoop, EventLoop};
 pub use self::popup::Popup;
 pub use self::window::Window;
+
+/// (patched) Used up by the next `focus_window`.
+pub static ACTIVATE: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
 use crate::dialog::Dialog;
 
 /// Additional methods on [`ActiveEventLoop`] that are specific to Wayland.

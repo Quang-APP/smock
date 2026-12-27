@@ -17,7 +17,7 @@ Bạn mới làm texture cứ theo đúng thứ tự này.
 1. **Cài nút vào Blender, chỉ một lần.** Trong Smock bấm **Blender** ở góc trên, rồi **Add to Blender**. Mở lại Blender nếu nó đang chạy.
 2. **Gửi nhân vật.** Trong Blender chọn các phần của nhân vật (kéo khung chọn hết cũng được), bấm **Paint in Smock** ở góc trên bên phải khung 3D. Smock tự mở. Model chưa có UV thì Smock tự trải, bạn không cần làm gì.
 3. **Đổ màu nền.** Phím `G`, chọn màu, bấm vào từng phần. **Part** đổ cả khối, **Face** đổ một mặt.
-4. **Vẽ chi tiết.** Phím `B`, vẽ thẳng lên model. Bật đối xứng bằng phím `H` để hai bên giống nhau. Nút dưới của bút hoặc chuột phải để xoay model.
+4. **Vẽ chi tiết.** Phím `B`, vẽ thẳng lên model. Bật đối xứng bằng phím `H` để hai bên giống nhau. Nút dưới của bút hoặc chuột giữa để xoay model.
 5. **Thêm chất liệu nếu muốn.** Bấm **Material** bên phải, chọn Knit, Gold, Leather… App tạo layer mới, vẽ hoặc đổ màu lên đó là ra chất liệu đó.
 6. **Mắt, miệng, logo.** Phím `K`, chọn sticker rồi bấm lên mặt. Kéo góc để phóng to, kéo giữa để dời.
 7. **Làm khe tối cho có khối.** Nút hình hộp phía trên, chọn **Shade creases**. Bóng nằm ở layer riêng, giảm **Opacity** nếu thấy đậm.
@@ -28,6 +28,26 @@ Bạn mới làm texture cứ theo đúng thứ tự này.
 Không cần xương thì bấm **Export** trong Smock, kéo file `…_painted.glb` vào Godot là xong.
 
 Không dùng nút Blender cũng được: xuất .glb từ Blender, mở trong Smock. Khi bạn xuất đè lên file đó, Smock tự nhận hình mới và giữ nét vẽ.
+
+## Ảnh tham khảo cạnh tranh
+
+1. Trong app tham khảo, mở bảng ảnh rồi bấm nút mở trong Smock. Hoặc trong Smock bấm phím `R` rồi chọn bảng.
+2. Bấm vào ảnh là lấy màu ở đúng chỗ đó. Kéo để dời, lăn chuột để phóng to, nhấp đúp để xem riêng một ảnh.
+3. Phía trên khung có nút lật ngang, đen trắng (xem sáng tối cho dễ) và lưới.
+4. Muốn đồ theo: bấm dấu `…` trên ảnh, chọn **Trace it**. Ảnh nằm mờ dưới nét vẽ, kéo góc để chỉnh cỡ, `Enter` là xong.
+
+File Smock nhớ bảng của nó, lần sau mở là ảnh hiện lại. Ảnh tham khảo và lớp mờ không bao giờ dính vào file xuất. Sửa bảng trong app tham khảo thì Smock tự đổi theo.
+
+## Bảng màu ngay chỗ con trỏ
+
+Bấm nút trên của bút, chuột phải, hoặc phím `C`. Chọn màu xong nó tự đóng. Giữ nút đó rồi kéo thì vẫn là lấy màu trên tranh.
+
+## Phối cảnh
+
+1. Phím `P`. Đường ngang là đường chân trời, chấm xanh và cam là hai điểm tụ. Kéo để đổi góc nhìn.
+2. Vẽ bằng cọ như thường, nét tự chạy thẳng về điểm tụ hoặc thẳng đứng. Giữ `Ctrl` để vẽ tự do, bấm nút nam châm để tắt hẳn.
+3. Bấm hình hộp, trụ, nón, cầu hoặc dốc phía trên để thêm khối. Kéo khối để dời, kéo ô vuông để đổi cỡ, kéo chấm tròn để xoay, `Shift` rồi kéo để nâng lên.
+4. Vẽ đè lên khối. Khối và đường kẻ không dính vào file xuất. Muốn có thì bấm dấu `…`, chọn **Solids to a layer**.
 
 ## Các việc khác
 
@@ -48,13 +68,15 @@ Không dùng nút Blender cũng được: xuất .glb từ Blender, mở trong S
 | Giữ `Space` rồi kéo | Dời ảnh |
 | `Shift` | Nối thẳng từ nét trước |
 | `H` `X` | Đối xứng, đổi hai màu |
+| `C` hoặc chuột phải | Bảng màu ngay chỗ con trỏ |
+| `P` `R` | Phối cảnh, ảnh tham khảo |
 | `Tab` | Ẩn hết thanh công cụ |
 | `Ctrl+Z` | Hoàn tác |
 | `F1` | Xem đủ phím tắt |
 
 ## Mã nguồn và GitHub
 
-Giải nén `smock-0.1.1-source.zip` vào chỗ bạn muốn giữ lâu dài, rồi:
+Giải nén `smock-0.2.0-source.zip` vào chỗ bạn muốn giữ lâu dài, rồi:
 
 ```sh
 ./up.sh
