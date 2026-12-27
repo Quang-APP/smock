@@ -119,7 +119,7 @@ ask Do you know now which one suits your game? | Giờ bạn đã biết kiểu 
 free | Icons: export a PNG from Smock and put it into a TextureRect. Pixel art looks blurred? Project Settings, Rendering, Textures, Default Texture Filter: Nearest. Draw a small plan of your screen here. | Icon: xuất PNG từ Smock rồi đặt vào một TextureRect. Pixel art bị nhòe? Vào Project Settings, Rendering, Textures, Default Texture Filter: chọn Nearest. Vẽ ở đây sơ đồ nhỏ cho màn hình của bạn.
 ask Are your icons sharp in Godot? | Icon của bạn trong Godot có sắc nét không?
 
-lesson mygame herosign | Your character in your game | Nhân vật của bạn trong game của bạn
+lesson mygame herosign | Your character in your game | Nhân vật vào game
 goal Finish one small thing completely. | Hoàn thành trọn vẹn một thứ nhỏ.
 learn way | The last piece of work, for one or two weeks. Small and finished teaches more than large and half done. | Bài cuối cùng, cho một hoặc hai tuần. Nhỏ mà xong dạy bạn nhiều hơn lớn mà dở dang.
 free tones=5 mini=48 | Eight shadows of your character. Choose one. | Tám cái bóng của nhân vật. Chọn một.
