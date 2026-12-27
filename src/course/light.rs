@@ -6,7 +6,7 @@ use std::f32::consts::{PI, TAU};
 
 type Look<'a> = &'a (dyn Fn(Option<&Spot>, Vec2) -> [f32; 4] + Sync);
 /// A picture of a model with a rule for every point. `key`: what changes it.
-fn film(s: &mut Stage<'_>, at: [f32; 4], key: &[f32], m: &Model, v: &View, look: Look<'_>) {
+pub(super) fn film(s: &mut Stage<'_>, at: [f32; 4], key: &[f32], m: &Model, v: &View, look: Look<'_>) {
     let stamp = key.iter().fold(at.iter().fold(7u64, |h, k| h.wrapping_mul(31).wrapping_add(*k as i64 as u64)), |h, k| h.wrapping_mul(1_000_003).wrapping_add((k * 400.0).round() as i64 as u64));
     (s.film)(at, stamp, &|w, h| {
         let k = w as f32 * 2.0 / at[2]; let o = vec2(at[0], at[1]); let v = View { cam: v.cam, at: (v.at - o) * k, size: v.size * k }; let mut px = vec![0u8; w * h * 4];
@@ -19,26 +19,26 @@ fn film(s: &mut Stage<'_>, at: [f32; 4], key: &[f32], m: &Model, v: &View, look:
         px
     });
 }
-const NONE: [f32; 4] = [0.0; 4];
-fn full(c: Rgb) -> [f32; 4] { [c[0] as f32, c[1] as f32, c[2] as f32, 1.0] }
-fn grey(k: f32) -> [f32; 4] { full(tint(&greys(5), 1.0 + (1.0 - k.clamp(0.0, 1.0)) * 4.0, true)) }
+pub(super) const NONE: [f32; 4] = [0.0; 4];
+pub(super) fn full(c: Rgb) -> [f32; 4] { [c[0] as f32, c[1] as f32, c[2] as f32, 1.0] }
+pub(super) fn grey(k: f32) -> [f32; 4] { full(tint(&greys(5), 1.0 + (1.0 - k.clamp(0.0, 1.0)) * 4.0, true)) }
 fn gold() -> Color32 { Color32::from_rgb(222, 154, 38) }
-fn lamp(s: &Stage<'_>, at: Vec2, r: f32, a: f32) { s.dot(at, r, see(gold(), a)); for i in 0..8 { let d = Vec2::from_angle(i as f32 * TAU / 8.0 + 0.2); s.line(&[at + d * (r + 6.0), at + d * (r + 14.0)], 3.4, see(gold(), a), 1.0); } }
+pub(super) fn lamp(s: &Stage<'_>, at: Vec2, r: f32, a: f32) { s.dot(at, r, see(gold(), a)); for i in 0..8 { let d = Vec2::from_angle(i as f32 * TAU / 8.0 + 0.2); s.line(&[at + d * (r + 6.0), at + d * (r + 14.0)], 3.4, see(gold(), a), 1.0); } }
 /// The light on its way around the form, with an arrow towards it. Behind the form it is paler.
-fn sun(s: &Stage<'_>, v: &View, dir: Vec3, far: f32, gap: f32) {
+pub(super) fn sun(s: &Stage<'_>, v: &View, dir: Vec3, far: f32, gap: f32) {
     let q = v.cam.see(v.cam.eye() + dir); let d = vec2(q.x, -q.y); let d = if d.length() < 0.12 { vec2(-0.12, -0.02) } else { d }; let d = d.normalize() * (d.length() * far).max(gap + 74.0) / far; let p = v.at + d * far; lamp(s, p, 20.0 - q.z * 7.0, if q.z > 0.35 { 0.4 } else { 1.0 });
     if d.length() * far > gap + 90.0 { let z = d.normalize(); let (a, b) = (p - z * 44.0, v.at + z * (gap + 14.0)); if (a - b).dot(z) > 12.0 { arrow(s, a, b, gold()); } }
 }
 fn arrow(s: &Stage<'_>, a: Vec2, b: Vec2, c: Color32) { let z = (b - a).normalize_or_zero(); s.seg(a, b, 3.2, c); for k in [-1.0f32, 1.0] { s.seg(b, b - z * 13.0 + z.perp() * 8.0 * k, 3.2, c); } }
-fn around(a: f32, high: f32) -> Vec3 { vec3(a.sin() * high.cos(), high.sin(), a.cos() * high.cos()) }
-fn outlines(s: &Stage<'_>, m: &Model, v: &View, a: f32) { for q in m.parts(v).iter().filter(|q| q.need == Need::Must) { s.line(&q.line.points(), 2.2, see(INK, a), 1.0); } }
+pub(super) fn around(a: f32, high: f32) -> Vec3 { vec3(a.sin() * high.cos(), high.sin(), a.cos() * high.cos()) }
+pub(super) fn outlines(s: &Stage<'_>, m: &Model, v: &View, a: f32) { for q in m.parts(v).iter().filter(|q| q.need == Need::Must) { s.line(&q.line.points(), 2.2, see(INK, a), 1.0); } }
 fn says(s: &Stage<'_>, y: f32, x: &str) { super::views::says(s, y, x) }
-fn view(yaw: f32, pitch: f32, at: Vec2, r: f32) -> View { let cam = Cam { yaw, pitch, ..Cam::default() }; View { cam, at, size: r * (cam.fov * 0.5).tan() * cam.dist } }
+pub(super) fn view(yaw: f32, pitch: f32, at: Vec2, r: f32) -> View { let cam = Cam { yaw, pitch, ..Cam::default() }; View { cam, at, size: r * (cam.fov * 0.5).tan() * cam.dist } }
 /// Where the light can't reach the ground.
-fn shaded(m: &Model, p: Vec3, sun: Vec3) -> bool { m.solids.iter().any(|q| q.hit(p + Vec3::Y * 0.003, sun).is_some_and(|t| t > 0.0)) }
-fn ground(v: &View, p: Vec2, low: f32) -> Option<Vec3> { let d = v.ray(p); let e = v.cam.eye(); (d.y < -1e-3).then(|| e + d * ((low - e.y) / d.y)) }
+pub(super) fn shaded(m: &Model, p: Vec3, sun: Vec3) -> bool { m.solids.iter().any(|q| q.hit(p + Vec3::Y * 0.003, sun).is_some_and(|t| t > 0.0)) }
+pub(super) fn ground(v: &View, p: Vec2, low: f32) -> Option<Vec3> { let d = v.ray(p); let e = v.cam.eye(); (d.y < -1e-3).then(|| e + d * ((low - e.y) / d.y)) }
 /// Fades out towards the rim of the picture.
-fn rim(p: Vec2, c: Vec2, h: Vec2) -> f32 { let d = ((p - c) / h).length(); 1.0 - ((d - 0.7) / 0.3).clamp(0.0, 1.0) }
+pub(super) fn rim(p: Vec2, c: Vec2, h: Vec2) -> f32 { let d = ((p - c) / h).length(); 1.0 - ((d - 0.7) / 0.3).clamp(0.0, 1.0) }
 
 /// What a thing is made of decides what light does on it. Answers from 0 (dark) to 1 (light).
 pub fn stuff(kind: &str, s: &Spot, eye: Vec3, sun: Vec3) -> f32 {

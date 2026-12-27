@@ -18,7 +18,8 @@ pub fn greys(n: usize) -> Vec<Rgb> {
     match n { 2 => vec![[226, 221, 211], [92, 88, 90]], 3 => vec![[226, 221, 211], [158, 152, 146], [80, 76, 79]], _ => (0..n).map(|i| { let u = i as f32 / (n as f32 - 1.0); let v = 230.0 + (46.0 - 230.0) * u; [v as u8, (v - 5.0 + 3.0 * u) as u8, (v - 14.0 + 16.0 * u) as u8] }).collect() }
 }
 /// The colours a free page offers.
-pub fn palette(b: &Bag) -> Vec<Rgb> { greys(b.num("tones", 5.0) as usize) }
+pub fn palette(b: &Bag) -> Vec<Rgb> { match b.get("set") { Some(s) => super::color::palette(s), None => greys(b.num("tones", 5.0) as usize) } }
+pub fn palette_of(n: &str) -> Vec<Rgb> { super::color::palette(n) }
 /// How light a colour looks, 0 to 1.
 pub fn light(c: Rgb) -> f32 { let f = |v: u8| (v as f32 / 255.0).powf(2.2); (0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2])).powf(1.0 / 2.2) }
 
@@ -171,7 +172,8 @@ pub struct Task {
     pub edge: Vec<(Vec2, Vec2, bool)>,
     /// The palette can be asked for a colour of the page.
     pub pick: bool, /// The answer, to put beside the painting at the end.
-    pub answer: Option<Rc<Pic>>, pub floor: bool }
+    pub answer: Option<Rc<Pic>>, pub floor: bool, /// Colours are mixed, not taken from a set.
+    pub mix: bool }
 /// What to say about a wrong place: squares of 8, or for plain patches the right colour in the middle of each.
 pub type Wrong = (Vec<Vec2>, Vec<(Vec2, Rgb)>);
 /// A picture that lies on the page.
@@ -193,7 +195,7 @@ fn shade(b: &Bag, r: &mut Rng) -> Option<Page> {
     let sun = sun_for(b, &cam, r); if sun.y < 0.28 { return None; }
     let low = m.solids.iter().flat_map(|s| s.shape.mesh().into_iter().map(move |t| s.put.transform_point3(t[0]).y)).fold(f32::MAX, f32::min);
     let v = drills::fit(&m, cam, vec2(300.0, if floor { 360.0 } else { 400.0 }), if floor { 165.0 } else { 225.0 });
-    let pal = greys(n); let at = [0, 0, 600, H]; let spots = look_at(&m, &v, at);
+    let pal = match b.get("c") { Some(c) => { let v: Vec<&str> = c.split(',').collect(); let base = super::color::named(v[r.below(v.len())]); if n == 2 { let p = super::color::ramp(base, 5); vec![p[1], p[4]] } else if n == 3 { let p = super::color::ramp(base, 5); vec![p[1], p[2], p[4]] } else { super::color::ramp(base, n) } } None => greys(n) }; let at = [0, 0, 600, H]; let spots = look_at(&m, &v, at);
     let deep: Vec<Option<f32>> = spots.iter().map(|s| s.as_ref().map(|s| match kind { Some(k) => 1.0 + (1.0 - super::light::stuff(k, s, v.cam.eye(), sun)) * (n - 1) as f32, None => depth_of(&m, s, sun, n) })).collect();
     // Flat sides have to be told apart easily; a side that is nearly between two tones only confuses.
     let mut flat: std::collections::HashMap<(u16, u8), (f32, u32)> = Default::default(); let mut all = 0u32; let mut seen = vec![0u32; n + 1];
@@ -222,7 +224,7 @@ fn shade(b: &Bag, r: &mut Rng) -> Option<Page> {
     // Where the light comes from, as an arrow beside the small form.
     let tip = v.cam.see(v.cam.eye() + sun); let d = vec2(tip.x, -tip.y).normalize_or_zero(); pg.sun = Some((sv.at, d, tip.z < -0.15, tip.z > 0.15));
     let pic = Rc::new(Pic { at, px: pic }); pg.pics.push(if shown { pic.clone() } else { Rc::new(Pic { at, px: plain }) }); if !shown { pg.pics.push(Rc::new(hint)); }
-    pg.task = Some(Task { pal, want: Rc::new(want), area: Rc::new(area), walls: Rc::new(walls), mask: Some(Rc::new(mask)), soft, edge, pick: shown, answer: (!shown).then_some(pic), floor });
+    pg.task = Some(Task { pal, want: Rc::new(want), area: Rc::new(area), walls: Rc::new(walls), mask: Some(Rc::new(mask)), soft, edge, pick: shown, answer: (!shown).then_some(pic), floor, mix: false });
     Some(pg)
 }
 /// Points on the edge between light and shadow of round forms, and on edges between flat sides.
@@ -278,8 +280,10 @@ fn cells(kind: &str, b: &Bag, r: &mut Rng) -> Page {
     pg
 }
 /// Patches of plain tone: match one, or fill in the steps between two.
-fn mood(b: &Bag, r: &mut Rng) -> Page {
-    let v: Vec<&str> = b.text("m", "fog").split(',').collect(); let m = v[r.below(v.len())]; let m = super::light::MOODS.iter().find(|q| q.0 == m).unwrap(); let pal = greys(5); let step = m.1.map(|k| 1 + ((1.0 - k) * 4.0).round() as u8);
+fn greymood(b: &Bag, r: &mut Rng) -> Page { let v: Vec<&str> = b.text("m", "fog").split(',').collect(); let m = v[r.below(v.len())]; let m = super::light::MOODS.iter().find(|q| q.0 == m).unwrap(); mood(greys(5), m.1.map(|k| 1 + ((1.0 - k) * 4.0).round() as u8), false, r) }
+/// A place in layers, and beside it, small, how it should look. `step`: which colour of the palette belongs to each layer.
+pub fn mood(mut pal: Vec<Rgb>, mut step: [u8; 5], mix: bool, r: &mut Rng) -> Page {
+    if parts_of(&pal) && !mix { let mut o: Vec<usize> = (0..pal.len()).collect(); r.mix(&mut o); let p: Vec<Rgb> = o.iter().map(|i| pal[*i]).collect(); step = step.map(|s| o.iter().position(|i| *i == s as usize - 1).unwrap() as u8 + 1); pal = p; }
     let mut pg = Page::default(); let mut want = vec![0u8; W * H]; let mut area = vec![0u16; W * H]; let (at, small) = ([410usize, 60usize, 750usize, 700usize], [30usize, 60usize, 340usize, 317usize]); let mut px = vec![[0u8; 4]; small[2] * small[3]];
     let inside = |p: &[Vec2], q: Vec2| { let mut on = false; let mut j = p.len() - 1; for i in 0..p.len() { if (p[i].y > q.y) != (p[j].y > q.y) && q.x < (p[j].x - p[i].x) * (q.y - p[i].y) / (p[j].y - p[i].y) + p[i].x { on = !on; } j = i; } on };
     let land = super::light::land(); let edge: Vec<(Vec2, Vec2)> = land.iter().map(|(p, _)| bounds(p.iter().copied())).collect(); let find = |q: Vec2| land.iter().zip(&edge).rev().find(|((p, _), (a, z))| q.x >= a.x && q.x <= z.x && q.y >= a.y && q.y <= z.y && inside(p, q)).map_or(0, |((_, l), _)| *l);
@@ -288,8 +292,10 @@ fn mood(b: &Bag, r: &mut Rng) -> Page {
     // Lines only where two layers meet.
     let mut lines = vec![[0u8; 4]; at[2] * at[3]]; for y in 0..at[3] { for x in 0..at[2] { let g = |x: usize, y: usize| area[(y.min(at[3] - 1) + at[1]) * W + x.min(at[2] - 1) + at[0]]; let c = g(x, y); if c != g(x + 1, y) || c != g(x, y + 1) || c != g(x + 1, y + 1) || x == 0 || y == 0 || x + 1 == at[2] || y + 1 == at[3] { for (dx, dy) in [(0, 0), (1, 0), (0, 1), (1, 1)] { let j = (y + dy).min(at[3] - 1) * at[2] + (x + dx).min(at[2] - 1); lines[j] = [84, 79, 82, if dx + dy == 0 { 255 } else { lines[j][3].max(150) }]; } } } }
     pg.pics.push(Rc::new(Pic { at: small, px })); pg.over = Some(Rc::new(Pic { at, px: lines }));
-    let mask: Vec<bool> = want.iter().map(|w| *w > 0).collect(); pg.task = Some(Task { pal, want: Rc::new(want), walls: Rc::new(area.clone()), area: Rc::new(area), mask: Some(Rc::new(mask)), ..Task::default() }); pg
+    let mask: Vec<bool> = want.iter().map(|w| *w > 0).collect(); pg.task = Some(Task { pal, want: Rc::new(want), walls: Rc::new(area.clone()), area: Rc::new(area), mask: Some(Rc::new(mask)), mix, ..Task::default() }); pg
 }
+/// Whether there is any colour in it.
+fn parts_of(p: &[Rgb]) -> bool { p.iter().any(|c| super::color::parts(*c).1 > 0.03) }
 fn patches(kind: &str, b: &Bag, r: &mut Rng) -> Page {
     let mut pg = Page::default(); let n = b.num("n", 6.0) as usize;
     let mut base = greys(9); let mut want = vec![0u8; W * H]; let mut area = vec![0u16; W * H]; let mut walls = vec![u16::MAX; W * H]; let mut mask = vec![false; W * H];
@@ -312,13 +318,14 @@ fn patches(kind: &str, b: &Bag, r: &mut Rng) -> Page {
     pg
 }
 pub fn page(kind: &str, b: &Bag, r: &mut Rng) -> Option<Page> {
-    match kind { "shade" => (0..600).find_map(|_| shade(b, r)), "match" | "scale" => Some(patches(kind, b, r)), "mood" => Some(mood(b, r)), "sun" | "spot" | "term" => Some(cells(kind, b, r)), _ => None }
+    match kind { "shade" => (0..600).find_map(|_| shade(b, r)), "match" | "scale" => Some(patches(kind, b, r)), "mood" => Some(greymood(b, r)), "sun" | "spot" | "term" => Some(cells(kind, b, r)), _ => None }
 }
 
 /// Compares a painting with the light that was there. Also answers which places are wrong, as squares of 8.
 pub fn judge(t: &Task, s: &Sheet, band: f32) -> (Verdict, Wrong) {
     let n = t.pal.len(); let paper = t.pal[0]; let plain = t.answer.is_none() && !t.pick; let m = if plain { 6 } else { (8.0 * band) as usize };
     let steps: Vec<f32> = t.pal.iter().map(|c| light(*c)).collect();
+    use super::color::lab; let labs: Vec<Vec3> = t.pal.iter().map(|c| lab(*c)).collect(); let colour = parts_of(&t.pal); if t.mix { return mixed(t, s, band); }
     // Tones that are next to each other in lightness, whatever order the palette has.
     let mut rank: Vec<usize> = (0..n).collect(); rank.sort_by(|a, b| steps[*b].total_cmp(&steps[*a])); let mut place = vec![0i32; n]; for (i, r) in rank.iter().enumerate() { place[*r] = i as i32; }
     let mut per: std::collections::HashMap<u16, (u32, u32, f32)> = Default::default(); let mut wrong = vec![]; let (mut all, mut right, mut any) = (0u32, 0u32, 0u32); let (mut sx, mut sy, mut sxy, mut sxx, mut syy) = (0f64, 0f64, 0f64, 0f64, 0f64); let mut used = vec![0u32; n];
@@ -328,9 +335,9 @@ pub fn judge(t: &Task, s: &Sheet, band: f32) -> (Verdict, Wrong) {
         // Close to an edge nobody is held to a hair's breadth.
         let same = |j: usize| t.want[j] == w; if x < m || y < m || x + m >= W || y + m >= H || !(same(i - m) && same(i + m) && same(i - m * W) && same(i + m * W)) { continue; }
         if w == 0 { if t.floor { all += 1; let c = light(s.at(i, [244, 241, 234])); if c < light(paper) - 0.12 { wrong.push(vec2(x as f32 - 4.0, y as f32 - 4.0)); let e = per.entry(60002).or_default(); e.0 += 1; e.1 += 1; e.2 += 1.0; } else { right += 1; per.entry(60002).or_default().0 += 1; } } continue; }
-        let c = light(s.at(i, if plain { [244, 241, 234] } else { paper })); let got = (0..n).min_by(|a, b| (steps[*a] - c).abs().total_cmp(&(steps[*b] - c).abs())).unwrap();
+        let c = light(s.at(i, if plain { [244, 241, 234] } else { paper })); let got = if plain || colour { let c = lab(s.at(i, if plain { [244, 241, 234] } else { paper })); (0..n).min_by(|a, b| labs[*a].distance(c).total_cmp(&labs[*b].distance(c))).unwrap() } else { (0..n).min_by(|a, b| (steps[*a] - c).abs().total_cmp(&(steps[*b] - c).abs())).unwrap() };
         let empty = plain && p[3] < 128; let e = place[got] - place[w as usize - 1]; used[place[got] as usize] += 1;
-        let ok = !empty && if n > 3 && !plain { e.abs() <= 1 } else { e == 0 }; all += 1; let q = per.entry(t.area[i]).or_default(); q.0 += 1;
+        let ok = !empty && if n > 3 && !plain { e.abs() <= 1 } else { e == 0 || colour && labs[got].distance(labs[w as usize - 1]) < 0.06 }; all += 1; let q = per.entry(t.area[i]).or_default(); q.0 += 1;
         if ok { right += 1; } else { q.1 += 1; q.2 += e as f32; wrong.push(vec2(x as f32 - 4.0, y as f32 - 4.0)); }
         if t.area[i] < 60000 { let (a, b) = (place[w as usize - 1] as f64, place[got] as f64); sx += a; sy += b; sxy += a * b; sxx += a * a; syy += b * b; }
     } }
@@ -361,6 +368,17 @@ pub fn judge(t: &Task, s: &Sheet, band: f32) -> (Verdict, Wrong) {
     (Verdict { level, good: (share * 100.0).round() as usize, all: 100, fault, right: vec![], wrong: vec![], again: vec![], miss: miss.max(if top > 1.0 { top.min(1.6) } else { 0.0 }) }, (wrong, vec![]))
 }
 
+/// Mixed colours: how far each patch is from the one that was asked for, and which way.
+fn mixed(t: &Task, s: &Sheet, band: f32) -> (Verdict, Wrong) {
+    use super::color::{lab, parts}; let mut per: std::collections::BTreeMap<u16, (Vec3, f32, f32, Vec2)> = Default::default(); let mut goal: std::collections::HashMap<u16, u8> = Default::default();
+    for y in (4..H).step_by(8) { for x in (4..W).step_by(8) { let i = y * W + x; let a = t.area[i]; if t.want[i] == 0 || x < 6 || y < 6 || x + 6 >= W || y + 6 >= H || [i - 6, i + 6, i - 6 * W, i + 6 * W].iter().any(|j| t.area[*j] != a) { continue; } let e = per.entry(a).or_insert((Vec3::ZERO, 0.0, 0.0, Vec2::ZERO)); goal.insert(a, t.want[i]); e.2 += 1.0; e.3 += vec2(x as f32, y as f32); if s.px[i][3] > 128 { e.0 += lab([s.px[i][0], s.px[i][1], s.px[i][2]]); e.1 += 1.0; } } }
+    let (mut worst, mut fault, mut good, mut fix, mut some) = (0.0f32, None, 0, vec![], false);
+    for (a, (sum, n, all, at)) in &per { let want = t.pal[goal[a] as usize - 1]; let (miss, f) = if *n < all * 0.5 { (3.0, Fault::Bare) } else { some = true; let got = *sum / *n; let w = lab(want); let d = got - w; let (l, c) = (d.x, glam::vec2(got.y, got.z).length() - parts(want).1); let turn = (d.y * d.y + d.z * d.z - c * c).max(0.0).sqrt(); let miss = (d.x * d.x * 1.4 + d.y * d.y + d.z * d.z).sqrt() / (0.055 * band);
+            (miss, if l.abs() * 1.2 >= c.abs() && l.abs() * 1.2 >= turn { if l > 0.0 { Fault::MixLight } else { Fault::MixDark } } else if c.abs() >= turn { if c > 0.0 { Fault::MixLoud } else { Fault::MixGrey } } else { Fault::MixHue }) };
+        if miss <= 1.0 { good += 1; } else { fix.push((*at / *all, want)); } if miss > worst { worst = miss; fault = Some(f); } }
+    let n = per.len().max(1); if !some { fault = Some(Fault::Bare); } let level = if worst <= 1.0 || good * 4 >= n * 3 && worst <= 1.6 { Level::Good } else if worst <= 2.4 && some { Level::Near } else { Level::Off };
+    (Verdict { level, good, all: n, fault: fault.filter(|_| worst > 1.0), right: vec![], wrong: vec![], again: vec![], miss: worst }, (vec![], fix))
+}
 /// The soft borders as lines to go along with the blender.
 pub fn borders(t: &Task) -> Vec<Vec<Vec2>> {
     let mut o: Vec<(u8, Vec<Vec2>)> = vec![]; let round = |i: usize| t.area[i] < 60000 && (t.area[i].max(1) - 1) % 40 >= 20;

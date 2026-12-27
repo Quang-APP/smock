@@ -41,6 +41,8 @@ pub enum Aim {
     Level(f32, Vec2, Vec2),
     /// A point to find in a small picture.
     Find(Vec2, Vec2, Vec2),
+    /// The right one of a few things, to be tapped: its corners, and those of the whole picture.
+    Pick(Vec2, Vec2, Vec2, Vec2),
     /// A circle in space; its square is given.
     Wheel(Ell),
     /// Someone upright: from the ground to the top of the head.
@@ -51,7 +53,7 @@ pub enum Aim {
     Edge(Vec<Vec2>, Vec2, Vec2),
 }
 impl Aim {
-    pub fn points(&self) -> Vec<Vec2> { match self { Aim::Tap(p) => vec![*p], Aim::Trail(v, _) | Aim::Curve(v) => v.clone(), Aim::Line(a, b) | Aim::Loose(a, b) | Aim::Weight(a, b, _) | Aim::Angle(a, b, _) => vec![*a, *b], Aim::Round(e, _) | Aim::Wheel(e) => e.all(), Aim::Toward(a, v, l) => vec![*a, *a + (*v - *a).normalize() * *l], Aim::Level(y, lo, hi) => vec![vec2(lo.x + 14.0, *y), vec2(hi.x - 14.0, *y)], Aim::Find(p, ..) => vec![*p], Aim::Tall(a, b) => vec![*a, *b], Aim::Ray(d, lo, hi) => { let c = (*lo + *hi) * 0.5; vec![c + *d * 150.0, c + *d * 45.0] } Aim::Edge(v, ..) => v.clone() } }
+    pub fn points(&self) -> Vec<Vec2> { match self { Aim::Tap(p) => vec![*p], Aim::Trail(v, _) | Aim::Curve(v) => v.clone(), Aim::Line(a, b) | Aim::Loose(a, b) | Aim::Weight(a, b, _) | Aim::Angle(a, b, _) => vec![*a, *b], Aim::Round(e, _) | Aim::Wheel(e) => e.all(), Aim::Toward(a, v, l) => vec![*a, *a + (*v - *a).normalize() * *l], Aim::Level(y, lo, hi) => vec![vec2(lo.x + 14.0, *y), vec2(hi.x - 14.0, *y)], Aim::Find(p, ..) => vec![*p], Aim::Pick(a, z, ..) => vec![(*a + *z) * 0.5], Aim::Tall(a, b) => vec![*a, *b], Aim::Ray(d, lo, hi) => { let c = (*lo + *hi) * 0.5; vec![c + *d * 150.0, c + *d * 45.0] } Aim::Edge(v, ..) => v.clone() } }
     /// How badly a stroke fits it; less than about 1 can be meant for it.
     pub fn far(&self, s: &Stroke) -> f32 {
         let (Some(a), Some(b)) = (s.dots.first(), s.dots.last()) else { return 9.0 };
@@ -62,7 +64,7 @@ impl Aim {
             Aim::Line(p, q) | Aim::Loose(p, q) | Aim::Weight(p, q, _) => ends(*p, *q, 0.3),
             Aim::Angle(p, q, _) => a.p.distance(*p).min(b.p.distance(*p)) / 60.0 + if s.long() < p.distance(*q) * 0.3 { 1.0 } else { 0.0 },
             Aim::Toward(p, v, l) => { let (a, b) = if a.p.distance(*p) < b.p.distance(*p) { (a.p, b.p) } else { (b.p, a.p) }; a.distance(*p) / 60.0 + turn(*v - *p, b - a).abs() / 50.0 + if a.distance(b) < l * 0.3 { 1.0 } else { 0.0 } }
-            Aim::Level(_, lo, hi) | Aim::Find(_, lo, hi) | Aim::Ray(_, lo, hi) | Aim::Edge(_, lo, hi) => { let q = if matches!(self, Aim::Find(..)) { a.p } else { (a.p + b.p) * 0.5 }; if q.cmpgt(*lo).all() && q.cmplt(*hi).all() { 0.2 } else { 5.0 } }
+            Aim::Level(_, lo, hi) | Aim::Find(_, lo, hi) | Aim::Pick(_, _, lo, hi) | Aim::Ray(_, lo, hi) | Aim::Edge(_, lo, hi) => { let q = if matches!(self, Aim::Find(..) | Aim::Pick(..)) { a.p } else { (a.p + b.p) * 0.5 }; if q.cmpgt(*lo).all() && q.cmplt(*hi).all() { 0.2 } else { 5.0 } }
             Aim::Tall(p, q) => a.p.distance(*p).min(b.p.distance(*p)) / 55.0 + if s.long() < p.distance(*q) * 0.2 { 1.0 } else { 0.0 },
             Aim::Round(e, _) | Aim::Wheel(e) => { let (lo, hi) = bounds(s.way()); ((lo + hi) * 0.5).distance(e.c) / (e.a * 0.7).max(24.0) + if s.long() < e.a * 2.0 { 1.0 } else { 0.0 } }
         }
@@ -75,7 +77,7 @@ pub enum Fault {
     Open, Point, Tilt(f32), Wide, Narrow, Lane, Once, Flat, Turned, Jump, Heavy,
     Angle(f32), Gap, Missing(u32), Lean(f32), Edge(f32), Fan, Long, Brief, Rim(f32), Rounder, FarEnd, Unread,
     Vanish(f32), Beside, High, Low, Away, Tall, Small, Stands(f32),
-    Sun(f32), Grazing, Bare, Patch, Against, Weak, TooDark, TooLight, Border, HardEdge, SoftEdge, NoShadow, ShadowOff,
+    Sun(f32), Grazing, Bare, Patch, Choice, MixLight, MixDark, MixLoud, MixGrey, MixHue, Against, Weak, TooDark, TooLight, Border, HardEdge, SoftEdge, NoShadow, ShadowOff,
 }
 /// What to say about it: what happened, and what to do next time.
 pub fn words(f: Fault) -> (String, String) {
@@ -128,6 +130,12 @@ pub fn words(f: Fault) -> (String, String) {
         Fault::Grazing => w("The edge of the light runs elsewhere", "Ranh giới sáng tối nằm chỗ khác", "It stands square to the light. Imagine cutting the form in half: one half looks at the light, one looks away.", "Nó vuông góc với hướng sáng. Tưởng tượng cắt đôi khối: một nửa nhìn về nguồn sáng, nửa kia quay đi."),
         Fault::Bare => w("There is hardly any tone yet", "Gần như chưa có độ xám nào", "Fill the dark sides first. They carry the picture.", "Tô các mặt tối trước. Chúng gánh cả bức tranh."),
         Fault::Against => w("Light and shadow are on the wrong sides", "Sáng tối bị ngược phía", "Look at the small form beside it: where is its light side? The same side is light on yours.", "Nhìn khối nhỏ bên cạnh: phía nào của nó sáng? Khối của bạn cũng sáng ở phía đó."),
+        Fault::Choice => w("Not this one", "Không phải cái này", "Look again at the blue frame.", "Nhìn lại khung màu xanh."),
+        Fault::MixLight => w("Your colour is too light", "Màu của bạn sáng quá", "Lightness comes first. In the square, go straight down.", "Độ sáng quan trọng nhất. Trong ô vuông, kéo thẳng xuống."),
+        Fault::MixDark => w("Your colour is too dark", "Màu của bạn tối quá", "Lightness comes first. In the square, go straight up.", "Độ sáng quan trọng nhất. Trong ô vuông, kéo thẳng lên."),
+        Fault::MixLoud => w("Your colour is too strong", "Màu của bạn rực quá", "It holds more grey than it seems. In the square, go to the left.", "Nó xám hơn bạn tưởng. Trong ô vuông, kéo sang trái."),
+        Fault::MixGrey => w("Your colour is too grey", "Màu của bạn xám quá", "In the square, go to the right.", "Trong ô vuông, kéo sang phải."),
+        Fault::MixHue => w("The hue is off", "Sai sắc màu", "Light and strength are close. Turn the ring a little, and compare again.", "Độ sáng và độ rực gần đúng rồi. Xoay vòng màu một chút rồi so lại."),
         Fault::Patch => w("Not the same tone yet", "Chưa đúng độ", "The small squares show the right one. Squint and compare it with yours.", "Ô vuông nhỏ cho thấy độ đúng. Nheo mắt so với ô bạn đã tô."),
         Fault::Weak => w("Light and dark are too close to each other", "Sáng và tối quá gần nhau", "Use the whole range. The dark side may really be dark.", "Dùng hết dải độ xám. Mặt tối cứ mạnh dạn tối hẳn."),
         Fault::TooDark => w("The red part is lighter than you painted it", "Phần màu đỏ sáng hơn bạn tô", "Ask of each side: how squarely does the light hit it?", "Với từng mặt hãy tự hỏi: ánh sáng chiếu vào nó thẳng tới mức nào?"),
@@ -215,6 +223,7 @@ pub fn look(aim: &Aim, s: &Stroke, band: f32) -> Look {
             worst(o)
         }
         Aim::Level(y, lo, hi) => { let v = even(&w, 24); let m = v.iter().map(|p| p.y).sum::<f32>() / 24.0; let room = (hi.y - lo.y) * 0.042 * band; let t = slant(Vec2::X, feel(s).dir); worst(vec![((m - y).abs() / room, if m < *y { Fault::High } else { Fault::Low }), (t.abs() / (4.0 * band), Fault::Veer(t)), (if w[0].distance(w[w.len() - 1]) < (hi.x - lo.x) * 0.3 { 1.4 } else { 0.0 }, Fault::Short)]) }
+        Aim::Pick(a, z, ..) => if w[0].cmpge(*a).all() && w[0].cmple(*z).all() { Look { miss: 0.1, fault: None } } else { Look { miss: 2.2, fault: Some(Fault::Choice) } },
         Aim::Find(p, lo, hi) => worst(vec![(w[0].distance(*p) / ((hi.y - lo.y) * 0.055 * band), Fault::Away)]),
         Aim::Tall(p, q) => {
             let (a, b) = if w[0].distance(*p) <= w[w.len() - 1].distance(*p) { (w[0], w[w.len() - 1]) } else { (w[w.len() - 1], w[0]) };

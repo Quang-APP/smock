@@ -16,13 +16,14 @@ impl Studio {
             None => {}
             Some(Wish::Leave) => { c.store.save(); self.class = None; }
             // The lines go on a layer above, with an empty one below for the colours.
-            Some(Wish::Paint(w, h, px)) => {
+            Some(Wish::Paint(w, h, px, paint)) => {
                 c.store.save(); self.class = None;
                 let side = w.max(h) + 96;
                 self.new_picture(side, side, false, false);
-                self.paste(tr("Lines"), w, h, &px);
+                if let Some(p) = &paint { self.paste(crate::course::say2("Colors", "Màu"), w, h, p); }
+                if paint.is_none() || px.chunks(4).any(|p| p[3] > 0) { self.paste(tr("Lines"), w, h, &px); }
                 self.go(Tool::Brush);
-                if let Some(l) = self.engine.state.layers.first().map(|l| l.id) { self.pick_layer(l); }
+                if let Some(l) = self.engine.state.layers.get(paint.is_some() as usize).map(|l| l.id) { self.pick_layer(l); }
             }
             Some(Wish::Save(w, h, px)) => {
                 let (tell, wake) = (self.tell.clone(), self.wake.clone());

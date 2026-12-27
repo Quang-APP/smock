@@ -22,7 +22,10 @@ pub struct Page {
     /// Something to paint in tones or colours.
     pub task: Option<super::tone::Task>,
     /// Where the light comes from: beside this point, from this side, and whether from the front or from behind.
-    pub sun: Option<(Vec2, Vec2, bool, bool)>, pub suns: Vec<(Vec2, Vec2, bool, bool)>,
+    pub sun: Option<(Vec2, Vec2, bool, bool)>, pub suns: Vec<(Vec2, Vec2, bool, bool)>, /// A lamp and its colour.
+    pub lamp: Option<(Vec2, [u8; 3])>,
+    /// Why a choice was the wrong one.
+    pub why: Option<super::plan::Two>,
 }
 #[derive(Clone)]
 pub struct Form { pub model: Model, pub view: View, /// The lines, where the model stands.
@@ -41,7 +44,7 @@ fn grid(n: usize, r: &mut Rng) -> Vec<(Vec2, f32)> {
 fn dir(b: &Bag, i: usize, r: &mut Rng) -> f32 { (match b.text("dir", "all") { "flat" => 0.0, "up" => 90.0, "rise" => -35.0, "fall" => 35.0, _ => [0.0, 90.0, -40.0, 40.0, -20.0, 65.0, 20.0, -65.0][i % 8] } + r.to(-6.0, 6.0) as f32).to_radians() }
 
 pub fn page(kind: &str, b: &Bag, r: &mut Rng) -> Page {
-    if let Some(p) = super::place::page(kind, b, r).or_else(|| super::tone::page(kind, b, r)) { return p; }
+    if let Some(p) = super::place::page(kind, b, r).or_else(|| super::tone::page(kind, b, r)).or_else(|| super::color::page(kind, b, r)) { return p; }
     let n = b.num("n", 6.0) as usize;
     let mut p = Page::default();
     match kind {

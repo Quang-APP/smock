@@ -1,5 +1,6 @@
 //! A drawing course inside the app. It keeps to itself: nothing here is made or read before it is opened.
 pub mod art;
+pub mod color;
 pub mod drills;
 pub mod front;
 pub mod geo;
@@ -23,8 +24,8 @@ use store::Store;
 pub fn say2(en: &'static str, vi: &'static str) -> &'static str { if crate::i18n::now() == crate::i18n::Lang::Vi { vi } else { en } }
 
 /// What the course would like the app to do.
-pub enum Wish { Leave, /// Goes on in the painting side with these lines.
-    Paint(u32, u32, Vec<u8>), /// Saves a picture with these lines.
+pub enum Wish { Leave, /// Goes on in the painting side with these lines, and with what was painted.
+    Paint(u32, u32, Vec<u8>, Option<Vec<u8>>), /// Saves a picture with these lines.
     Save(u32, u32, Vec<u8>) }
 pub struct Class { pub store: Store, pub run: Option<Run>, pub page: front::Page, pub wish: Option<Wish>, /// Where one can draw, in points.
     pub paper: Option<Rect>, pub works: Option<Vec<store::Work>> }

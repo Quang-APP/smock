@@ -27,7 +27,7 @@ impl Stage<'_> {
 
 /// Draws one; answers how long it lasts. A still end stays on the page.
 pub fn draw(name: &str, b: &Bag, s: &mut Stage<'_>) -> f32 {
-    if let Some(d) = super::views::draw(name, b, s).or_else(|| super::light::draw(name, b, s)) { return d; }
+    if let Some(d) = super::views::draw(name, b, s).or_else(|| super::light::draw(name, b, s)).or_else(|| super::color::draw(name, b, s)) { return d; }
     let t = s.t;
     let wave = |a: Vec2, b: Vec2, m: f32| -> Vec<Vec2> { let d = (b - a).normalize().perp(); (0..=140).map(|i| { let u = i as f32 / 140.0; a.lerp(b, u) + d * m * ((u * 37.0).sin() * 0.6 + (u * 61.0 + 1.0).sin() * 0.4 + (u * 11.0).sin() * 0.9) }).collect() };
     match name {

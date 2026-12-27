@@ -69,8 +69,11 @@ pub fn pen(p: &Painter, at: Pos2, up: f32, a: f32) {
 pub fn dot(p: &Painter, at: Pos2, r: f32, c: Color32) { p.circle_filled(at, r, c); }
 pub fn cross(p: &Painter, at: Pos2, r: f32, c: Color32) { for d in [egui::vec2(r, r), egui::vec2(r, -r)] { p.line_segment([at - d, at + d], egui::Stroke::new(1.6, c)); } }
 
+/// What to take of a drawing.
+#[derive(Clone, Copy, PartialEq)]
+pub enum Only { All, Ink, Paint }
 /// Strokes as a see-through picture, for the painting side of the app and for games.
-pub fn picture(strokes: &[Stroke], sheet: Option<&super::tone::Sheet>, side: u32) -> Option<(u32, u32, Vec<u8>)> {
+pub fn picture(strokes: &[Stroke], sheet: Option<&super::tone::Sheet>, side: u32, only: Only) -> Option<(u32, u32, Vec<u8>)> {
     use tiny_skia as sk;
     let all: Vec<Vec2> = strokes.iter().filter(|s| !s.soft && s.paint.is_none_or(|p| p.0 != super::tone::RUB)).flat_map(|s| s.dots.iter().map(|d| d.p)).collect();
     if all.len() < 2 { return None; }
@@ -81,11 +84,11 @@ pub fn picture(strokes: &[Stroke], sheet: Option<&super::tone::Sheet>, side: u32
     let (w, h) = (((hi - lo).x * k).ceil().max(1.0) as u32, ((hi - lo).y * k).ceil().max(1.0) as u32);
     let mut m = sk::Pixmap::new(w, h)?;
     let mut paint = sk::Paint { anti_alias: true, ..Default::default() }; paint.set_color_rgba8(INK.r(), INK.g(), INK.b(), 255);
-    if let Some(q) = sheet.filter(|q| !q.is_empty()) {
+    if let Some(q) = sheet.filter(|q| only != Only::Ink && !q.is_empty()) {
         let mut o = sk::Pixmap::new(super::tone::W as u32, super::tone::H as u32)?; for (a, b) in o.pixels_mut().iter_mut().zip(&q.px) { *a = sk::ColorU8::from_rgba(b[0], b[1], b[2], b[3]).premultiply(); }
         m.draw_pixmap(0, 0, o.as_ref(), &sk::PixmapPaint { quality: sk::FilterQuality::Bilinear, ..Default::default() }, sk::Transform::from_translate(-lo.x, -lo.y).post_scale(k, k), None);
     }
-    for s in strokes.iter().filter(|s| !s.soft && s.paint.is_none()) { for d in s.dots.windows(2) {
+    for s in strokes.iter().filter(|s| only != Only::Paint && !s.soft && s.paint.is_none()) { for d in s.dots.windows(2) {
         let (a, b) = ((d[0].p - lo) * k, (d[1].p - lo) * k);
         let mut pb = sk::PathBuilder::new(); pb.move_to(a.x, a.y); pb.line_to(b.x + 0.01, b.y); let Some(path) = pb.finish() else { continue };
         m.stroke_path(&path, &paint, &sk::Stroke { width: s.fat() * k * (width(d[0].k, s.mouse) + width(d[1].k, s.mouse)) * 0.5, line_cap: sk::LineCap::Round, ..Default::default() }, sk::Transform::identity(), None);

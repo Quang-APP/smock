@@ -46,7 +46,7 @@ impl Lab {
             let e = self.run().easel.as_mut().unwrap(); e.wide = 30.0; let patch = !t.pick && t.answer.is_none(); let mut seen = vec![];
             for (kind, c, w) in rows {
                 if patch { let i = w[0].y as usize * tone::W + w[0].x as usize; let e = self.run().easel.as_ref().unwrap(); if e.sheet.px[i][3] > 0 && seen.contains(&t.area[i]) { continue; } seen.push(t.area[i]); }
-                let e = self.run().easel.as_mut().unwrap(); e.col = t.pal.iter().position(|p| *p == c).unwrap(); e.tool = if patch { tone::FILL } else { kind }; self.trace(&w);
+                let e = self.run().easel.as_mut().unwrap(); e.own = c; e.col = if t.mix { 0 } else { t.pal.iter().position(|p| *p == c).unwrap() }; e.tool = if patch { tone::FILL } else { kind }; self.trace(&w);
             }
             if t.soft && !poor { for mut w in tone::borders(&t) { for _ in 0..3 { let e = self.run().easel.as_mut().unwrap(); e.tool = tone::BLEND; e.wide = 50.0; self.trace(&w); w.reverse(); } } }
             return;
@@ -72,7 +72,7 @@ fn main() {
     ctx.options_mut(|o| o.max_passes = std::num::NonZeroUsize::new(1).unwrap());
     let paint = egui_wgpu::Renderer::new(&gpu.device, wgpu::TextureFormat::Rgba8Unorm, egui_wgpu::RendererOptions { dithering: false, ..Default::default() });
     let mut c = Class::open(std::path::PathBuf::from(&dir).join("data")); c.store.quiet = true;
-    let mut l = Lab { gpu, ctx, paint, t: 1.0, size: if a.iter().any(|a| a == "small") { [820, 516] } else if a.iter().any(|a| a == "tall") { [1360, 3000] } else { [1360, 806] }, k: 1.0, c };
+    let mut l = Lab { gpu, ctx, paint, t: 1.0, size: if a.iter().any(|a| a == "small") { [820, 516] } else if a.iter().any(|a| a == "tall") { [1360, 6400] } else { [1360, 806] }, k: 1.0, c };
     l.frame(0.1, None);
     for w in a.iter().skip(1).filter(|w| !["vi", "light", "small", "tall"].contains(&w.as_str())) {
         let p: Vec<&str> = w.split(':').collect(); let name = format!("{dir}/{}.png", w.replace(':', "-"));

@@ -12,15 +12,16 @@ Bài học là chữ thuần trong `stage1.txt`, `stage2.txt`; …; thêm bài m
 - **Mỗi bài kết thúc bằng vẽ tự do,** không chấm.
 - Khoảng cho phép rộng lúc đầu (1,5 lần) và hẹp dần khi đạt nhiều trang.
 
-## Chặng 1 đến 4
-Mục tiêu, bài tập và lời dạy nằm trong `stage1.txt` tới `stage4.txt`. Cảnh phối cảnh trong `place.rs` được tính từ không gian thật (mét), rồi mới chiếu lên trang; nét chạy về điểm tụ phải lệch dưới khoảng 3° với nét dài, nới ra với nét ngắn, và nằm đúng chỗ. Mức đạt: ít nhất 6/10 nét đạt và 8/10 nét gần đạt; với hình khối thì không nét nào lệch quá 1,35 lần mức cho phép (góc khoảng 5°, chiều dài khoảng 17%). Không đạt hẳn thì app thêm một trang nữa, không bắt học lại.
+## Chặng 1 đến 5
+Mục tiêu, bài tập và lời dạy nằm trong `stage1.txt` tới `stage5.txt`. Cảnh phối cảnh trong `place.rs` được tính từ không gian thật (mét), rồi mới chiếu lên trang; nét chạy về điểm tụ phải lệch dưới khoảng 3° với nét dài, nới ra với nét ngắn, và nằm đúng chỗ. Mức đạt: ít nhất 6/10 nét đạt và 8/10 nét gần đạt; với hình khối thì không nét nào lệch quá 1,35 lần mức cho phép (góc khoảng 5°, chiều dài khoảng 17%). Không đạt hẳn thì app thêm một trang nữa, không bắt học lại.
 
 Chặng 4 tô trên một tấm giấy điểm ảnh (`tone.rs`). Độ đúng của từng điểm được tính từ khối 3D và hướng sáng thật (`depth_of`), rồi so với bài tô theo ô 8 điểm: đạt khi lệch dưới 13%; với năm độ thì lệch một bậc vẫn được. Mép cong phải mềm (đo mức nhảy trong 10 điểm so với 60 điểm), mép gãy giữ cứng. Hình động về ánh sáng ở `light.rs`; bốn không khí của cùng một cảnh là bảng `MOODS`.
+
+Chặng 5 (`color.rs`) đo màu trong Oklab, nơi khoảng cách bằng nhau thì mắt thấy khác nhau như nhau. Màu tự pha đạt khi lệch dưới 0,055; lời nhận xét chỉ đúng một núm phải chỉnh (sáng, rực, hay sắc màu), theo vòng màu giống hệt trong Smock. Ánh sáng màu tính bằng phép nhân thật giữa màu vật và màu đèn. Phối màu đẹp hay không thì không chấm, chỉ có nút xem không màu và câu tự soi.
 
 ## Các chặng sau
 | Chặng | Mục tiêu | Bài tập chính | Lỗi hay gặp | Mức đạt |
 | --- | --- | --- | --- | --- |
-| 5 Màu | Phối màu, không khí | Ghép màu theo độ sáng, bảng ít màu, một cảnh ba thời điểm | Màu tươi khắp nơi, quên độ sáng | Đổi sang xám vẫn đọc được; phần đẹp tự soi |
 | 6 Nhân vật | Người và sinh vật có dáng, có cảm xúc | Đường dáng, thân từ khối, đầu xoay, mặt, tay | Cứng, đối xứng quá, đầu dán lên cổ | Tỉ lệ đo được; dáng và hồn thì đặt cạnh mẫu, tự soi |
 | 7 Vẽ cho game | Đưa vào Godot | Bóng dáng nhỏ, 3 mặt nhân vật, tô low-poly, icon | Chi tiết quá nhỏ, mỗi món một kiểu | Nhận ra ở cỡ 32 px; chạy được trong Godot |
 

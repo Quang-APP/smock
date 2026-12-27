@@ -56,22 +56,24 @@ pub fn show(ctx: &egui::Context, st: &mut Studio, full: Rect) {
 }
 
 /// The ring of hues with strength and light inside. True once a colour was chosen in the middle.
-fn wheel(ui: &mut Ui, st: &mut Studio) -> bool {
-    let id = Id::unique("hsv");
+fn wheel(ui: &mut Ui, st: &mut Studio) -> bool { let mut c = st.set.color; let done = ring(ui, Id::unique("hsv"), W, &mut c); if c != st.set.color { st.set_color(c); } done }
+/// The same for any colour; the course mixes with it, too.
+pub fn ring(ui: &mut Ui, id: Id, wide: f32, color: &mut [f32; 3]) -> bool {
+    let (r_, band) = (wide * 0.5, RING * (wide / W).sqrt());
     let near = |a: [f32; 3], b: [f32; 3]| (0..3).all(|i| (a[i] - b[i]).abs() <= 0.003);
-    let mut c: [f32; 3] = ui.data(|d| d.get_temp(id)).filter(|c| near(side::rgb(*c), st.set.color)).unwrap_or_else(|| side::hsv(st.set.color));
+    let mut c: [f32; 3] = ui.data(|d| d.get_temp(id)).filter(|c| near(side::rgb(*c), *color)).unwrap_or_else(|| side::hsv(*color));
     let old = c;
-    let (r, resp) = ui.allocate_exact_size(vec2(W, W), Sense::click_and_drag());
+    let (r, resp) = ui.allocate_exact_size(vec2(wide, wide), Sense::click_and_drag());
     let o = r.center();
     let p = ui.painter();
     const N: u32 = 90;
     let dir = |a: f32| vec2(a.cos(), a.sin());
     let mut m = Mesh::default();
     // One more thin rim on each side, see-through at its end, keeps the ring smooth.
-    for i in 0..=N { let h = i as f32 / N as f32; let col = color32(side::rgb([h % 1.0, 1.0, 1.0])); let d = dir(h * TAU); for (k, c) in [(R + 0.6, Color32::TRANSPARENT), (R - 0.4, col), (R - RING, col), (R - RING - 1.0, Color32::TRANSPARENT)] { m.colored_vertex(o + d * k, c); } }
+    for i in 0..=N { let h = i as f32 / N as f32; let col = color32(side::rgb([h % 1.0, 1.0, 1.0])); let d = dir(h * TAU); for (k, c) in [(r_ + 0.6, Color32::TRANSPARENT), (r_ - 0.4, col), (r_ - band, col), (r_ - band - 1.0, Color32::TRANSPARENT)] { m.colored_vertex(o + d * k, c); } }
     for i in 0..N { for j in 0..3 { let a = i * 4 + j; m.add_triangle(a, a + 1, a + 5); m.add_triangle(a, a + 5, a + 4); } }
     p.add(m);
-    let s = ((R - RING - 9.0) * std::f32::consts::FRAC_1_SQRT_2).floor();
+    let s = ((r_ - band - 9.0) * std::f32::consts::FRAC_1_SQRT_2).floor();
     let q = Rect::from_center_size(o, vec2(s, s) * 2.0);
     let hue = color32(side::rgb([c[0], 1.0, 1.0]));
     side::field(p, q, hue, 8.0, theme().panel);
@@ -79,7 +81,7 @@ fn wheel(ui: &mut Ui, st: &mut Studio) -> bool {
     let from = ui.input(|i| i.pointer.press_origin());
     if (resp.is_pointer_button_down_on() || resp.clicked()) && let Some(at) = resp.interact_pointer_pos() {
         let start = from.unwrap_or(at);
-        let ring = ui.data(|d| d.get_temp::<bool>(part)).unwrap_or((start - o).length() > R - RING - 4.0);
+        let ring = ui.data(|d| d.get_temp::<bool>(part)).unwrap_or((start - o).length() > r_ - band - 4.0);
         ui.data_mut(|d| d.insert_temp(part, ring));
         if ring { c[0] = ((at - o).angle() / TAU).rem_euclid(1.0).min(0.9999); if c[1] < 0.02 { c[1] = 0.7; } if c[2] < 0.05 { c[2] = 0.8; } } else { c[1] = ((at.x - q.left()) / q.width()).clamp(0.0, 1.0); c[2] = 1.0 - ((at.y - q.top()) / q.height()).clamp(0.0, 1.0); }
     }
@@ -87,9 +89,9 @@ fn wheel(ui: &mut Ui, st: &mut Studio) -> bool {
     if resp.clicked() || resp.drag_stopped() { done = !ui.data(|d| d.get_temp::<bool>(part)).unwrap_or(true); }
     if !resp.is_pointer_button_down_on() { ui.data_mut(|d| d.remove::<bool>(part)); }
     let knob = |at: egui::Pos2, r: f32, f: Color32| { p.circle(at, r, f, Stroke::new(2.0, Color32::WHITE)); p.circle_stroke(at, r + 1.5, Stroke::new(1.0, Color32::from_black_alpha(90))); };
-    knob(o + dir(c[0] * TAU) * (R - RING * 0.5), 7.0, color32(side::rgb([c[0], 1.0, 1.0])));
+    knob(o + dir(c[0] * TAU) * (r_ - RING * 0.5), 7.0, color32(side::rgb([c[0], 1.0, 1.0])));
     knob(pos2(q.left() + c[1] * q.width(), q.bottom() - c[2] * q.height()), 7.0, color32(side::rgb(c)));
-    if c != old { st.set_color(side::rgb(c)); }
+    if c != old { *color = side::rgb(c); }
     ui.data_mut(|d| d.insert_temp(id, c));
     let _ = PALETTE;
     done
