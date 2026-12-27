@@ -144,7 +144,7 @@ impl Studio {
             Want::Model => if self.has_model() { self.new_model(&p) } else { self.open(&p) },
             Want::Save => { let p = if p.extension().is_some_and(|e| e == crate::brand::EXT) { p } else { p.with_extension(crate::brand::EXT) }; self.write(p, next); }
             Want::Addon => match std::fs::write(&p, crate::link::addon_file()) { Ok(()) => self.toast(tr("Saved. Drag it into Blender"), false, Some((tr("Show in folder"), Act::Reveal(p)))), Err(e) => self.fail(format!("{}: {e}", tr("Could not save"))) },
-            Want::Folder => if let Some(Dialog::Export(e)) = &mut self.dialog { if let Some(d) = p.parent() { e.dir = d.into(); } if let Some(n) = p.file_stem() { e.name = n.to_string_lossy().into_owned(); } }
+            Want::Folder => if let Some(Dialog::Export(mut e)) = self.dialog.take() { if let Some(d) = p.parent() { e.dir = d.into(); } if let Some(n) = p.file_stem() { e.name = n.to_string_lossy().into_owned(); } self.spare_model(&mut e); self.dialog = Some(Dialog::Export(e)); }
             Want::Picture | Want::Sticker | Want::Pattern => match std::fs::read(&p).map_err(|e| e.to_string()).and_then(|d| self.picture_of(&p, &d)) {
                 Ok(pic) => match want { Want::Picture => self.paste(&pic.name.clone(), pic.w, pic.h, &pic.px), w => self.keep_picture(pic, w == Want::Sticker) },
                 Err(e) => self.fail(tr_err(e)),
@@ -314,12 +314,21 @@ impl Studio {
             dir: d.model.as_ref().or(d.path.as_ref()).and_then(|p| p.parent()).map(Into::into).unwrap_or_else(|| dirs()), name: d.name.clone(), color: true,
             orm: !mats.is_empty(), normal: mats.iter().any(|m| m.bump > 0.0 || m.raise != 0.0), glow: mats.iter().any(|m| m.glow > 0.0), glb: model, svg: false, scale: 1,
         });
+        let mut e = e;
+        self.spare_model(&mut e);
         self.dialog = Some(Dialog::Export(e));
+    }
+    /// The model as it came from Blender is never written over.
+    fn spare_model(&self, e: &mut Export) {
+        let Some(m) = self.doc.as_ref().and_then(|d| d.model.as_ref()) else { return };
+        let to = e.dir.join(format!("{}.glb", e.name));
+        if to == *m || to.canonicalize().is_ok_and(|a| m.canonicalize().is_ok_and(|b| a == b)) { e.name.push_str("_painted"); }
     }
     /// Once more what was exported last, without questions.
     pub fn export_again(&mut self) { match self.doc.as_ref().and_then(|d| d.export.clone()) { Some(e) => self.export(e), None => self.ask_export() } }
-    pub fn export(&mut self, e: Export) {
+    pub fn export(&mut self, mut e: Export) {
         self.settle_down();
+        if e.glb { self.spare_model(&mut e); }
         self.dialog = None;
         if let Some(d) = &mut self.doc { d.export = Some(e.clone()); }
         let (w, h) = (self.engine.state.w, self.engine.state.h);

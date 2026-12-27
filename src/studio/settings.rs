@@ -36,6 +36,8 @@ pub struct Settings {
     pub shape_fill: bool,
     pub shape_line: bool,
     pub shape_width: f32,
+    /// A material chosen while the layer holds paint goes on a new layer.
+    pub material_new: bool,
     pub shape_round: f32,
     pub shape_sides: u32,
     pub pane: Pane,
@@ -55,7 +57,7 @@ impl Default for Settings {
             lang: Lang::En, dark: true, calm: false, brushes: stock::BRUSHES.iter().map(|b| b.brush).collect(), kind: 0,
             eraser: Brush { size: 40.0, thin: 0.3, hard: 0.9, ..Brush::new(Tip::Round, 40.0) }, smear: Brush { hard: 0.4, thin: 0.6, faint: 0.3, steady: 0.2, ..Brush::new(Tip::Round, 60.0) }, smear_by: 0.7,
             color: f([232, 78, 62]), other: f([40, 38, 46]), last: vec![], palette: stock::PALETTE.map(f).to_vec(), recent: vec![],
-            fill: FillKind::Area, tolerance: 0.12, sel: SelKind::Rect, shape: ShapeKind::Rect, shape_fill: true, shape_line: false, shape_width: 8.0, shape_round: 0.0, shape_sides: 5,
+            fill: FillKind::Area, tolerance: 0.12, sel: SelKind::Rect, shape: ShapeKind::Rect, shape_fill: true, shape_line: false, shape_width: 8.0, material_new: true, shape_round: 0.0, shape_sides: 5,
             pane: Pane::Both, split: 0.56, look: Look::Lit, press: 1.0, pen: PenButton::View, material_open: false, window: None, large: false, blender: false,
         }
     }

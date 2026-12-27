@@ -170,11 +170,11 @@ fn export(ui: &mut Ui, st: &mut Studio, e: &mut Export, width: f32) -> Then {
     ui.painter().rect_filled(r, 11.0, t.raised.lerp_to_gamma(t.hover, h));
     FOLDER.live(ui.painter(), &b, pos2(r.left() + 22.0, r.center().y), 17.0, false, t.text);
     let p = ui.painter().with_clip_rect(r.shrink2(vec2(12.0, 0.0)));
-    p.text(pos2(r.left() + 42.0, r.center().y - 8.0), Align2::LEFT_CENTER, tr("Folder"), font(11.0), t.dim);
+    p.text(pos2(r.left() + 42.0, r.center().y - 8.0), Align2::LEFT_CENTER, tr("Save as"), font(11.0), t.dim);
     let path = e.dir.join(&e.name).display().to_string();
     let short = if path.chars().count() > 46 { format!("…{}", path.chars().rev().take(45).collect::<Vec<_>>().into_iter().rev().collect::<String>()) } else { path };
     p.text(pos2(r.left() + 42.0, r.center().y + 8.0), Align2::LEFT_CENTER, short, font(12.5), t.text);
-    b.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tr("Folder")));
+    b.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tr("Save as")));
     if b.clicked() { st.choose(Want::Folder, None); }
     note(ui, tr("Next time, press Ctrl+E to export the same way."));
     let any = e.color || e.orm || e.normal || e.glow || e.glb || e.svg;

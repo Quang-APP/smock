@@ -55,10 +55,15 @@ impl Studio {
     pub fn to_paint(&mut self, id: u32) { self.settle_down(); self.shape = None; self.engine.change("Convert to paint", |s| if let Some(l) = s.edit(id) { l.kind = Kind::Paint; }); }
     pub fn set_material(&mut self, id: u32, i: Option<usize>) {
         self.again = None;
-        match i {
-            None => self.layer(id, "Material", |l| l.mat = Material::default()),
-            Some(i) => { let m = stock::STUFF[i].mat; self.layer(id, "Material", |l| l.mat = m); }
-        }
+        let mat = i.map_or(Material::default(), |i| stock::STUFF[i].mat);
+        let Some(l) = self.engine.state.layers.iter().find(|l| l.id == id).cloned() else { return };
+        if self.set.material_new && !l.is_blank() {
+            if mat == l.mat { return; }
+            self.settle_down();
+            self.shape = None;
+            let n = self.engine.state.layers.len() + 1;
+            self.engine.change("New layer", |s| s.add(format!("{} {n}", tr("Layer"))).mat = mat);
+        } else { self.layer(id, "Material", |l| l.mat = mat); }
         self.again = None;
     }
 

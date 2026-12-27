@@ -85,7 +85,8 @@ fn color(ui: &mut Ui, st: &mut Studio) {
         });
         (hit, gone)
     };
-    if !st.set.last.is_empty() && let (Some(c), _) = dots(ui, st.set.last.clone(), st.set.color, false) { st.set_color(c); }
+    if st.set.last.is_empty() { st.set.last = vec![st.set.color, st.set.other]; }
+    if let (Some(c), _) = dots(ui, st.set.last.clone(), st.set.color, false) { st.set_color(c); }
     let (hit, gone) = dots(ui, st.set.palette.clone(), st.set.color, true);
     if let Some(c) = hit { st.set_color(c); }
     if let Some(i) = gone { st.set.palette.remove(i); }
@@ -137,6 +138,8 @@ fn surface(ui: &mut Ui, st: &mut Studio, shelf: &mut Shelf) {
     resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tr("Material")));
     popup_at(&resp, 268.0, egui::RectAlign::LEFT_START, |ui| {
         ui.spacing_mut().item_spacing = vec2(4.0, 4.0);
+        super::widgets::pick(ui, &mut st.set.material_new, &[(true, tr("On a new layer")), (false, tr("On this layer"))], 268.0);
+        ui.add_space(2.0);
         egui::Grid::new("stuff").spacing(vec2(4.0, 4.0)).show(ui, |ui| for i in 0..stock::STUFF.len() {
             let (r, b) = ui.allocate_exact_size(vec2(64.0, 72.0), Sense::click());
             let on = now == Some(i);
@@ -145,7 +148,7 @@ fn surface(ui: &mut Ui, st: &mut Studio, shelf: &mut Shelf) {
             let img = ball(ui.ctx(), shelf, i);
             ui.painter().image(img.id(), Rect::from_center_size(pos2(r.center().x, r.top() + 30.0), vec2(44.0, 44.0) * (1.0 + 0.07 * h)), Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), Color32::WHITE);
             ui.painter().text(pos2(r.center().x, r.bottom() - 10.0), Align2::CENTER_CENTER, tr(stock::STUFF[i].name), if on { bold(11.0) } else { font(11.0) }, t.text);
-            if b.clicked() { st.set_material(l.id, Some(i)); if l.is_blank() { st.set_color(stock::STUFF[i].color); } }
+            if b.clicked() { st.set_material(l.id, Some(i)); if l.is_blank() || st.set.material_new { st.set_color(stock::STUFF[i].color); } }
             if i % 4 == 3 { ui.end_row(); }
         });
         rule(ui);

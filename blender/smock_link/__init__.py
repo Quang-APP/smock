@@ -233,6 +233,18 @@ def mark(ob, parts):
     return hash(tuple(hash(p.tobytes()) for p in parts) + (m.tobytes(),))
 
 
+def title(obs):
+    """What to call the painting: the rig they hang on, the file, or the object itself."""
+    if len(obs) > 1:
+        for ob in obs:
+            top = ob.parent or next((m.object for m in ob.modifiers if m.type == "ARMATURE" and m.object), None)
+            if top and top.name.split(".")[0] not in ("Armature", "Empty", "Rig"):
+                return top.name
+        if bpy.data.filepath:
+            return bpy.path.display_name_from_filepath(bpy.data.filepath)
+    return obs[0].name
+
+
 def send_model(new=False):
     obs = linked()
     if not obs or not state.line or not state.line.alive:
@@ -249,7 +261,7 @@ def send_model(new=False):
         return False
     state.sent = marks
     pic = None if not new else picture_of(obs[0])
-    head = {"op": "model", "id": state.id, "name": obs[0].name, "new": new, "objects": items, "blend": bpy.data.filepath}
+    head = {"op": "model", "id": state.id, "name": title(obs), "new": new, "objects": items, "blend": bpy.data.filepath}
     if pic is not None:
         w, h, px = pic
         head["picture"] = [w, h]
@@ -303,7 +315,7 @@ def material_for(ob):
     """One material that wears all the maps. Those the model had stay in the file."""
     mat = next((m for m in bpy.data.materials if m.get("smock") == state.id), None)
     if mat is None:
-        mat = bpy.data.materials.new(ob.name)
+        mat = bpy.data.materials.new(title(linked()))
         mat["smock"] = state.id
         mat.use_nodes = True
     if not ob.data.materials:
@@ -395,7 +407,7 @@ def show():
     for kind in list(state.fresh):
         px = state.pixels[kind]
         h, w = px.shape[:2]
-        img = image_for(kind, w, h, obs[0].name)
+        img = image_for(kind, w, h, title(obs))
         img.pixels.foreach_set((px if px.dtype == np.float32 else px * np.float32(1.0 / 255.0)).ravel())
         img.update()
         t = state.fresh.pop(kind)

@@ -1188,3 +1188,12 @@ Hình vector
 
 Double-click the line to add a point, or a point to make it round or sharp. Delete removes it
 Nhấp đúp lên đường để thêm điểm, nhấp đúp vào điểm để bo tròn hoặc làm nhọn. Delete để xóa điểm
+
+Save as
+Lưu thành
+
+On a new layer
+Trên layer mới
+
+On this layer
+Trên layer này
