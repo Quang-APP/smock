@@ -1,0 +1,1139 @@
+A character from Blender
+Nhân vật từ Blender
+
+A model file
+File model
+
+Add
+Add (cộng sáng)
+
+Add image
+Thêm ảnh
+
+Add image…
+Thêm ảnh…
+
+Add your own…
+Thêm của bạn…
+
+Added as its own layer. Use its opacity to adjust the strength
+Đã thêm thành một layer riêng. Chỉnh độ đậm của layer đó cho vừa ý
+
+Adds a new layer
+Thêm thành layer mới
+
+Adds soft shading where surfaces meet, on its own layer
+Tô bóng mềm ở chỗ các mặt gặp nhau, trên một layer riêng
+
+Adjust how firmly you need to press, then try it below.
+Chỉnh lực nhấn cho hợp tay, rồi vẽ thử vào ô dưới.
+
+Adjust material
+Chỉnh chất liệu
+
+All
+Tất cả
+
+All supported files
+Mọi file mở được
+
+Angry eye
+Mắt giận
+
+Appearance
+Hiển thị
+
+Apply
+Xong
+
+Around the center
+Quanh tâm
+
+Back
+Sau
+
+Base
+Nền
+
+Big grin
+Cười toe
+
+Blend mode
+Cách hoà màu
+
+Blender is connected
+Đã nối với Blender
+
+Blush
+Má hồng
+
+Bolt
+Tia sét
+
+Both
+Cả hai
+
+Both sides
+Cả hai bên
+
+Bricks
+Gạch
+
+Bring forward
+Lên trước
+
+Brush
+Cọ
+
+Brush settings
+Chỉnh cọ
+
+Brush size
+Cỡ cọ
+
+Brushes
+Chọn cọ
+
+Build up when overlapping
+Tô chồng thì đậm dần
+
+Bump depth
+Độ gồ ghề
+
+Camouflage
+Rằn ri
+
+Cancel
+Huỷ
+
+Cancel move
+Bỏ di chuyển
+
+Canvas size
+Cỡ ảnh
+
+Canvas size…
+Cỡ ảnh…
+
+Cartoon
+Hoạt hình
+
+Chalk
+Phấn
+
+Checks
+Ô vuông
+
+Choose a model
+Chọn model
+
+Choose a pattern
+Chọn hoa văn
+
+Choose a sticker
+Chọn sticker
+
+Clear
+Xoá
+
+Clear selection contents
+Xoá phần trong vùng chọn
+
+Click a shape to select it. Double-click to edit its points
+Bấm vào hình để chọn. Bấm đúp để sửa các điểm
+
+Click for corners, drag for curves. Enter to finish
+Bấm để tạo góc, kéo để uốn cong. Enter để xong
+
+Click something on this layer to move it
+Bấm vào thứ gì đó trên layer này để di chuyển
+
+Click the model or the texture to place it
+Bấm lên model hoặc lên ảnh để đặt
+
+Click to pick a color. While painting, just hold Alt
+Bấm để lấy màu. Đang vẽ thì chỉ cần giữ Alt
+
+Click to place your sticker
+Bấm vào chỗ muốn dán sticker
+
+Click where you want it
+Bấm vào chỗ muốn đặt
+
+Clip to layer below
+Chỉ hiện trên layer dưới
+
+Close
+Đóng
+
+Cloth
+Vải
+
+Color
+Màu
+
+Color blend
+Chỉ lấy màu
+
+Color only
+Chỉ có màu
+
+Color variation
+Vân lên màu
+
+Convert to paint
+Chuyển thành nét vẽ
+
+Copy and paste
+Chép và dán
+
+Could not export
+Không xuất được
+
+Could not open
+Không mở được
+
+Could not read the model
+Không đọc được model
+
+Could not restore it
+Không khôi phục được
+
+Could not save
+Không lưu được
+
+Crease shading
+Bóng khe
+
+Create
+Tạo
+
+Crop or extend
+Cắt bớt hoặc nới thêm
+
+Curve
+Đường cong
+
+Dark
+Tối
+
+Darken
+Chỉ lấy tối hơn
+
+Delete
+Xoá
+
+Delete layer
+Xoá layer
+
+Delete shape
+Xoá hình
+
+Delete sticker
+Xoá sticker
+
+Deselect
+Bỏ chọn
+
+Discard
+Bỏ đi
+
+Dizzy eye
+Mắt hoa
+
+Don't save
+Không lưu
+
+Done
+Xong
+
+Dot eye
+Mắt chấm
+
+Dots
+Chấm bi
+
+Drag to resize the brush
+Kéo để đổi cỡ cọ
+
+Draw shapes on the flat texture. You can turn them into stickers
+Hình được vẽ trên ảnh phẳng, rồi biến thành sticker được
+
+Drop on the model for a sticker, on the texture for a layer
+Thả lên model thành sticker, thả lên ảnh thành layer
+
+Drop to open
+Thả vào để mở
+
+Duplicate
+Nhân đôi
+
+Duplicate layer
+Nhân đôi layer
+
+Edit points
+Sửa điểm
+
+Ellipse
+Hình tròn
+
+Erase
+Tẩy
+
+Eraser
+Tẩy
+
+Export
+Xuất
+
+Export again
+Xuất lại
+
+Export here
+Xuất vào đây
+
+Exported
+Đã xuất
+
+Exporting
+Đang xuất
+
+Export…
+Xuất…
+
+Eyebrow
+Lông mày
+
+Face
+Mặt
+
+File and selection
+File và vùng chọn
+
+Fill
+Đổ màu
+
+Fill color
+Màu trong
+
+Fit to view
+Xem vừa khung
+
+Flat
+Cọ dẹt
+
+Flat color
+Chỉ màu
+
+Flip horizontal
+Lật ngang
+
+Flip sticker
+Lật sticker
+
+Flip vertical
+Lật dọc
+
+Flow
+Lượng màu
+
+Folder
+Thư mục
+
+Freehand
+Vẽ tay
+
+Freehand, smoothed into a curve
+Vẽ tay, tự thành đường cong mượt
+
+Front
+Trước
+
+Front, right, top
+Trước, phải, trên
+
+Frown
+Mếu
+
+Full screen
+Toàn màn hình
+
+Fur
+Lông
+
+Glow
+Phát sáng
+
+Gold
+Vàng
+
+Gouache
+Màu bột
+
+Hammered
+Đồng gõ
+
+Happy eye
+Mắt cười
+
+Hardness
+Độ cứng mép
+
+Heart
+Trái tim
+
+Hearts
+Trái tim
+
+Hide the interface
+Ẩn hết công cụ
+
+Home
+Trang đầu
+
+How different a color can be and still get filled
+Màu khác bao nhiêu thì vẫn được đổ
+
+How much the texture also changes the color
+Vân ảnh hưởng tới màu nhiều hay ít
+
+Icons, UI, concept art
+Icon, UI, concept art
+
+Images
+Ảnh
+
+Ink
+Mực
+
+Interface size
+Cỡ giao diện
+
+Invert selection
+Đảo vùng chọn
+
+Keeps the material of the layers below
+Giữ chất liệu của layer bên dưới
+
+Keyboard shortcuts
+Phím tắt
+
+Knit
+Len đan
+
+Language
+Ngôn ngữ
+
+Lasso
+Khoanh tay
+
+Layer
+Layer
+
+Layer options
+Tuỳ chọn layer
+
+Layers
+Layer
+
+Leather
+Da thuộc
+
+Left
+Trái
+
+Left and right
+Trái và phải
+
+Left and right, on the model
+Trái phải, trên model
+
+Lets you paint and erase on it, but its shapes can no longer be edited
+Để vẽ và tẩy lên được, nhưng không sửa hình được nữa
+
+Light
+Sáng
+
+Light and materials, as in Godot
+Ánh sáng và chất liệu như trong Godot
+
+Light angle
+Hướng sáng
+
+Lighten
+Chỉ lấy sáng hơn
+
+Line
+Đường thẳng
+
+Loads a new version of the model. Your paint stays on it
+Nạp bản mới của model. Nét vẽ vẫn giữ nguyên
+
+Lock transparency
+Khoá phần trong suốt
+
+Lower pen button
+Nút dưới trên bút
+
+Magic wand
+Theo màu
+
+Makes a new UV layout. Your paint moves with it
+Trải lại UV. Nét vẽ đi theo
+
+Marker
+Bút lông
+
+Material
+Chất liệu
+
+Matte
+Mờ
+
+Maximize
+Phóng to
+
+Menu
+Menu
+
+Merge
+Gộp layer
+
+Merge down
+Gộp xuống layer dưới
+
+Metal
+Kim loại
+
+Middle mouse
+Chuột giữa
+
+Minimize
+Thu nhỏ
+
+Mirror off
+Đã tắt đối xứng
+
+Mirror on
+Đã bật đối xứng
+
+Mirror on the model
+Vẽ đối xứng trên model
+
+Mirror your strokes
+Vẽ đối xứng
+
+Model
+Model
+
+Model tools
+Công cụ model
+
+Model updated, paint kept
+Đã cập nhật model, nét vẽ vẫn còn
+
+Models
+Model
+
+More
+Thêm
+
+Moustache
+Ria mép
+
+Move
+Di chuyển
+
+Move layer
+Dời layer
+
+Move point
+Dời điểm
+
+Move shape
+Dời hình
+
+Move sticker
+Dời sticker
+
+Move view
+Di chuyển khung nhìn
+
+Multiply
+Multiply (tối đi)
+
+New UV layout ready, paint kept
+Đã trải lại UV, nét vẽ vẫn còn
+
+New image
+Ảnh mới
+
+New layer
+Layer mới
+
+New pixel art
+Pixel art mới
+
+New seamless pattern
+Hoa văn liền mạch mới
+
+New shapes
+Hình mới
+
+New…
+Tạo mới…
+
+Next time, press Ctrl+E to export the same way.
+Lần sau bấm Ctrl+E là xuất lại y như vậy.
+
+No lighting, just your paint
+Không ánh sáng, chỉ có màu bạn vẽ
+
+Normal
+Bình thường
+
+One file with everything inside. Drag it into Godot
+Một file có đủ mọi thứ. Kéo vào Godot là xong
+
+Opacity
+Độ đậm
+
+Open
+Mở
+
+Open a .glb and paint right on it
+Mở file .glb và vẽ thẳng lên nó
+
+Open…
+Mở…
+
+Outline
+Viền
+
+Overlay
+Overlay (tương phản)
+
+Paint
+Vẽ
+
+Paint height
+Nét vẽ nổi
+
+Paint only where this layer already has paint
+Chỉ vẽ lên chỗ layer này đã có màu
+
+Painted model
+Model đã tô màu
+
+Painting
+Khi vẽ
+
+Pan the texture, orbit the model
+Dời ảnh, xoay model
+
+Part
+Bộ phận
+
+Pasted
+Đã dán
+
+Pattern
+Hoa văn
+
+Pen
+Bút
+
+Pen pressure
+Lực nhấn bút
+
+Pick a color while painting
+Lấy màu khi đang vẽ
+
+Pick color
+Lấy màu
+
+Pixel
+Pixel
+
+Pixel art
+Pixel art
+
+Plaid
+Caro
+
+Plain color
+Màu trơn
+
+Plaster
+Băng cá nhân
+
+Plastic
+Nhựa
+
+Points
+Số cánh
+
+Polygon
+Đa giác
+
+Press L to switch
+Bấm L để đổi kiểu
+
+Press Tab to show the tools
+Bấm Tab để hiện lại công cụ
+
+Press [ or ] to change it, or hold F and drag
+Bấm [ hoặc ] để đổi, hoặc giữ F rồi kéo
+
+Pressure
+Lực nhấn
+
+Raises your strokes, or presses them in
+Làm nét vẽ nổi lên hoặc lõm xuống
+
+Realistic
+Như thật
+
+Recent
+Gần đây
+
+Rectangle
+Chữ nhật
+
+Redo
+Làm lại
+
+Reduce motion
+Giảm chuyển động
+
+Remove from list
+Bỏ khỏi danh sách
+
+Remove this color
+Bỏ màu này
+
+Rename
+Đổi tên
+
+Reset brush
+Đặt lại cọ
+
+Resize
+Đổi cỡ
+
+Resize sticker
+Đổi cỡ sticker
+
+Restore
+Khôi phục
+
+Restore size
+Thu lại
+
+Right
+Phải
+
+Rotate 90°
+Xoay 90°
+
+Rotate sticker
+Xoay sticker
+
+Round eye
+Mắt tròn
+
+Roundness
+Bo góc
+
+Rubber
+Cao su
+
+Rust
+Gỉ sét
+
+Same, with a mouse
+Như trên, bằng chuột
+
+Save
+Lưu
+
+Save as…
+Lưu thành…
+
+Save changes?
+Lưu thay đổi không?
+
+Save this color
+Lưu màu này
+
+Saved
+Đã lưu
+
+Saved work shows up here. You can also drop a file anywhere in this window.
+Những gì bạn lưu sẽ hiện ở đây. Bạn cũng có thể thả file vào cửa sổ này.
+
+Scale image
+Co giãn ảnh
+
+Scales
+Vảy
+
+Screen
+Screen (sáng lên)
+
+Scroll
+Cuộn chuột
+
+Seamless
+Liền mạch
+
+Seamless pattern
+Hoa văn liền mạch
+
+Select
+Chọn vùng
+
+Select all
+Chọn hết
+
+Select and edit
+Chọn và sửa
+
+Selection
+Vùng chọn
+
+Send a character from Blender with one button
+Gửi nhân vật từ Blender sang bằng một nút
+
+Send backward
+Ra sau
+
+Send it with one click, watch your paint appear live
+Gửi sang bằng một nút, vẽ tới đâu hiện tới đó
+
+Settings
+Cài đặt
+
+Shade creases
+Tô bóng các khe
+
+Shading creases
+Đang tô bóng khe
+
+Shape
+Hình vẽ
+
+Shape opacity
+Độ đậm hình
+
+Shape order
+Thứ tự hình
+
+Shape style
+Kiểu hình
+
+Shapes
+Hình vẽ
+
+Shapes that stay sharp at any size
+Hình vẽ, phóng to bao nhiêu vẫn nét
+
+Sharp pixels
+Pixel sắc nét
+
+Sharp pixels, small canvas
+Pixel sắc nét, khung nhỏ
+
+Shift adds, Alt subtracts
+Shift để thêm, Alt để bớt
+
+Shine
+Độ bóng
+
+Shine and metal map
+Ảnh độ bóng và kim loại
+
+Shocked
+Há hốc
+
+Show edges
+Hiện cạnh lưới
+
+Show in folder
+Mở thư mục
+
+Show or hide
+Hiện hoặc ẩn
+
+Shows only where the layer below has paint
+Chỉ hiện ở chỗ layer dưới có màu
+
+Sides
+Số cạnh
+
+Same color
+Cùng màu
+
+Size
+Cỡ
+
+Skin
+Da
+
+Sleepy eye
+Mắt buồn ngủ
+
+Slime
+Chất nhờn
+
+Smile
+Cười
+
+Smoothing
+Giữ nét
+
+Smooths shaky lines. Higher values trail behind the pen
+Làm mượt nét run. Để cao thì nét đi chậm sau bút một chút
+
+Smudge
+Quệt màu
+
+Soft
+Mềm
+
+Soft light
+Soft light (dịu)
+
+Space
+Dấu cách
+
+Spray
+Phun
+
+Star
+Ngôi sao
+
+Stars
+Ngôi sao
+
+Start painting
+Bắt đầu vẽ
+
+Steel
+Thép
+
+Stepped light with an outline
+Ánh sáng chia bậc, có viền
+
+Sticker
+Sticker
+
+Stickers
+Sticker
+
+Stone
+Đá
+
+Straight line from the last stroke
+Kẻ thẳng từ nét trước
+
+Strength
+Độ mạnh
+
+Stripes
+Sọc
+
+Stroke
+Nét
+
+Surface
+Bề mặt
+
+Swap colors
+Đổi hai màu
+
+Switch lighting
+Đổi kiểu ánh sáng
+
+Symmetry
+Đối xứng
+
+Texture
+Ảnh
+
+Texture angle
+Góc vân
+
+Texture scale
+Cỡ vân
+
+Texture size
+Cỡ ảnh màu của model
+
+That was the mouse, not the pen
+Đó là chuột, chưa phải bút
+
+Theme
+Giao diện
+
+There is nothing on this layer to move
+Layer này chưa có gì để di chuyển
+
+This layer is hidden. Show it or pick another one
+Layer này đang ẩn. Hiện nó lên hoặc chọn layer khác
+
+This model already has UVs. Leave this off to keep them.
+Model này đã có UV. Tắt mục này để giữ nguyên.
+
+This model has no UVs yet, so they will be made for you.
+Model này chưa có UV, app sẽ tự trải giúp bạn.
+
+This model's UVs overlap, so paint would show up twice. Unwrapping fixes that.
+UV của model bị chồng lên nhau nên nét vẽ sẽ hiện hai chỗ. Trải lại là hết.
+
+Tiles seamlessly
+Lặp lại liền mạch
+
+Tolerance
+Dung sai
+
+Tongue out
+Lè lưỡi
+
+Tools
+Công cụ
+
+Top
+Trên
+
+Triangles
+Tam giác
+
+Try your pen here
+Vẽ thử vào đây
+
+Turn layer into a sticker
+Biến layer thành sticker
+
+Undo
+Hoàn tác
+
+Unsaved changes
+Chưa lưu
+
+Untitled
+Chưa đặt tên
+
+Unwrap UVs
+Trải UV
+
+Unwrap UVs again
+Trải lại UV
+
+Unwrap automatically
+Tự trải UV
+
+Unwrapping
+Đang trải UV
+
+Up and down
+Trên và dưới
+
+Up and down, on the texture
+Trên dưới, trên ảnh
+
+Update model
+Cập nhật model
+
+Update model…
+Cập nhật model…
+
+Use current color
+Dùng màu đang chọn
+
+View
+Khung nhìn
+
+Walls, floors, cloth
+Tường, sàn, vải
+
+Waves
+Sóng
+
+What will you paint today?
+Hôm nay bạn vẽ gì?
+
+Width
+Độ dày
+
+Wood
+Gỗ
+
+Your strokes appear in Blender as you paint
+Vẽ tới đâu, Blender hiện tới đó
+
+Your work is back. Save it to keep it
+Đã lấy lại bản vẽ. Nhớ lưu để giữ
+
+Zigzag
+Zíc zắc
+
+Zoom
+Phóng to, thu nhỏ
+
+copy
+bản sao
+
+files
+file
+
+firm
+mạnh
+
+has unsaved changes.
+có thay đổi chưa lưu.
+
+light
+nhẹ
+
+normal
+vừa
+
+nothing was selected
+chưa chọn gì
+
+off
+tắt
+
+pixels
+pixel
+
+the file is damaged
+file bị hỏng
+
+the file was made by a newer version
+file được tạo bằng bản app mới hơn
+
+the image is too large for this graphics card
+ảnh lớn hơn mức card đồ hoạ này xử lý được
+
+there is no model in this file
+file này không có model nào
+
+this image can't be read. PNG and JPEG work
+không đọc được ảnh này. App đọc được PNG và JPEG
+
+triangles
+tam giác
+
+was not saved when the app closed
+chưa được lưu khi app tắt
+
+Color texture
+Ảnh màu
+
+Image
+Ảnh
+
+Larger interface
+Giao diện lớn hơn

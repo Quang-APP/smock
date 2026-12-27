@@ -1,0 +1,284 @@
+//! Shapes that stay editable: rectangles, ellipses, stars and free curves. Drawn on the processor
+//! into the same tiles as paint, only where something changed.
+use crate::engine::{doc::State, pool::{BYTES, Cel, Pool, TILE}};
+use glam::{Vec2, vec2};
+use serde::{Deserialize, Serialize};
+use tiny_skia as sk;
+
+#[derive(Clone, Copy, PartialEq, Debug, Serialize, Deserialize)]
+pub struct Node { pub p: [f32; 2], /// Handles, measured from the point itself; zero = a corner.
+    pub a: [f32; 2], pub b: [f32; 2] }
+
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+pub enum Geo {
+    Rect { round: f32 },
+    Ellipse,
+    /// `inner` below 1 makes it a star.
+    Poly { sides: u32, inner: f32 },
+    /// Points lie in the picture itself; the box of the shape follows them.
+    Path { nodes: Vec<Node>, closed: bool },
+}
+
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+pub struct Shape {
+    pub geo: Geo,
+    pub c: [f32; 2],
+    pub half: [f32; 2],
+    pub angle: f32,
+    pub fill: Option<[f32; 3]>,
+    pub line: Option<[f32; 3]>,
+    pub width: f32,
+    pub alpha: f32,
+}
+
+impl Shape {
+    pub fn new(geo: Geo, fill: Option<[f32; 3]>, line: Option<[f32; 3]>, width: f32) -> Self { Self { geo, c: [0.0; 2], half: [0.0; 2], angle: 0.0, fill, line, width, alpha: 1.0 } }
+
+    /// From the shape's own box (-1..1) to the picture.
+    pub fn at(&self, q: Vec2) -> Vec2 { Vec2::from(self.c) + Vec2::from_angle(self.angle).rotate(q * Vec2::from(self.half)) }
+
+    /// Its outline in the picture.
+    pub fn outline(&self) -> Option<sk::Path> {
+        let mut b = sk::PathBuilder::new();
+        let h = Vec2::from(self.half);
+        let to = |q: Vec2| Vec2::from(self.c) + Vec2::from_angle(self.angle).rotate(q);
+        match &self.geo {
+            Geo::Rect { round } => {
+                let h = h.abs();
+                let r = round.clamp(0.0, h.min_element());
+                // How far handles reach so that four curves make a circle.
+                let k = r * (1.0 - 0.552_284_8);
+                let p = |x: f32, y: f32| to(vec2(x, y));
+                let m = |b: &mut sk::PathBuilder, q: Vec2| b.move_to(q.x, q.y);
+                let l = |b: &mut sk::PathBuilder, q: Vec2| b.line_to(q.x, q.y);
+                let c = |b: &mut sk::PathBuilder, a: Vec2, d: Vec2, q: Vec2| b.cubic_to(a.x, a.y, d.x, d.y, q.x, q.y);
+                m(&mut b, p(-h.x + r, -h.y));
+                l(&mut b, p(h.x - r, -h.y));
+                if r > 0.0 { c(&mut b, p(h.x - k, -h.y), p(h.x, -h.y + k), p(h.x, -h.y + r)); }
+                l(&mut b, p(h.x, h.y - r));
+                if r > 0.0 { c(&mut b, p(h.x, h.y - k), p(h.x - k, h.y), p(h.x - r, h.y)); }
+                l(&mut b, p(-h.x + r, h.y));
+                if r > 0.0 { c(&mut b, p(-h.x + k, h.y), p(-h.x, h.y - k), p(-h.x, h.y - r)); }
+                l(&mut b, p(-h.x, -h.y + r));
+                if r > 0.0 { c(&mut b, p(-h.x, -h.y + k), p(-h.x + k, -h.y), p(-h.x + r, -h.y)); }
+                b.close();
+            }
+            Geo::Ellipse => {
+                let k = 0.552_284_8;
+                let p = |x: f32, y: f32| to(vec2(x, y) * h);
+                let s = p(1.0, 0.0);
+                b.move_to(s.x, s.y);
+                for (a, d, q) in [((1.0, k), (k, 1.0), (0.0, 1.0)), ((-k, 1.0), (-1.0, k), (-1.0, 0.0)), ((-1.0, -k), (-k, -1.0), (0.0, -1.0)), ((k, -1.0), (1.0, -k), (1.0, 0.0))] {
+                    let (a, d, q) = (p(a.0, a.1), p(d.0, d.1), p(q.0, q.1));
+                    b.cubic_to(a.x, a.y, d.x, d.y, q.x, q.y);
+                }
+                b.close();
+            }
+            Geo::Poly { sides, inner } => {
+                let n = (*sides).clamp(3, 64);
+                let star = *inner < 0.999;
+                let m = if star { n * 2 } else { n };
+                for i in 0..m {
+                    let a = i as f32 / m as f32 * std::f32::consts::TAU - std::f32::consts::FRAC_PI_2;
+                    let r = if star && i % 2 == 1 { inner.max(0.02) } else { 1.0 };
+                    let q = to(Vec2::from_angle(a) * r * h);
+                    if i == 0 { b.move_to(q.x, q.y); } else { b.line_to(q.x, q.y); }
+                }
+                b.close();
+            }
+            Geo::Path { nodes, closed } => {
+                let f = nodes.first()?;
+                b.move_to(f.p[0], f.p[1]);
+                let n = nodes.len();
+                for i in 1..n + *closed as usize {
+                    let (a, c) = (&nodes[i - 1], &nodes[i % n]);
+                    if a.b == [0.0; 2] && c.a == [0.0; 2] { b.line_to(c.p[0], c.p[1]); } else { b.cubic_to(a.p[0] + a.b[0], a.p[1] + a.b[1], c.p[0] + c.a[0], c.p[1] + c.a[1], c.p[0], c.p[1]); }
+                }
+                if *closed { b.close(); }
+            }
+        }
+        b.finish()
+    }
+
+    /// Fits the box around the points of a free curve.
+    pub fn fit(&mut self) {
+        if !matches!(self.geo, Geo::Path { .. }) { return; }
+        self.angle = 0.0;
+        let Some(r) = self.outline().and_then(|p| p.compute_tight_bounds()) else { return };
+        self.c = [(r.left() + r.right()) * 0.5, (r.top() + r.bottom()) * 0.5];
+        self.half = [(r.width() * 0.5).max(0.01), (r.height() * 0.5).max(0.01)];
+    }
+
+    /// Moves, stretches and turns: the box goes from where it is to another one.
+    pub fn place(&mut self, c: Vec2, half: Vec2, angle: f32) {
+        if let Geo::Path { nodes, .. } = &mut self.geo {
+            let (c0, h0) = (Vec2::from(self.c), Vec2::from(self.half));
+            let k = half / vec2(if h0.x.abs() < 1e-3 { 1.0 } else { h0.x }, if h0.y.abs() < 1e-3 { 1.0 } else { h0.y });
+            let back = Vec2::from_angle(-self.angle);
+            let on = Vec2::from_angle(angle);
+            let v = |p: [f32; 2]| -> [f32; 2] { on.rotate(back.rotate(Vec2::from(p)) * k).into() };
+            for n in nodes { n.p = (c + Vec2::from(v((Vec2::from(n.p) - c0).into()))).into(); n.a = v(n.a); n.b = v(n.b); }
+        }
+        self.c = c.into(); self.half = half.into(); self.angle = angle;
+    }
+
+    /// The box around everything it draws: x0, y0, x1, y1.
+    pub fn bounds(&self) -> [f32; 4] {
+        let Some(r) = self.outline().and_then(|p| p.compute_tight_bounds()) else { return [0.0; 4] };
+        let w = if self.line.is_some() { self.width * 0.5 * 1.5 } else { 0.0 } + 1.0;
+        [r.left() - w, r.top() - w, r.right() + w, r.bottom() + w]
+    }
+
+    fn stroke(&self) -> sk::Stroke { sk::Stroke { width: self.width.max(0.1), line_cap: sk::LineCap::Round, line_join: sk::LineJoin::Round, ..Default::default() } }
+    fn is_open(&self) -> bool { matches!(&self.geo, Geo::Path { closed: false, .. }) }
+
+    pub fn draw(&self, to: &mut sk::PixmapMut<'_>, t: sk::Transform) {
+        let Some(path) = self.outline() else { return };
+        let paint = |c: [f32; 3]| { let mut p = sk::Paint { anti_alias: true, ..Default::default() }; p.set_color(sk::Color::from_rgba(c[0].clamp(0.0, 1.0), c[1].clamp(0.0, 1.0), c[2].clamp(0.0, 1.0), self.alpha.clamp(0.0, 1.0)).unwrap()); p };
+        if let Some(c) = self.fill && !self.is_open() { to.fill_path(&path, &paint(c), sk::FillRule::Winding, t, None); }
+        if let Some(c) = self.line { to.stroke_path(&path, &paint(c), &self.stroke(), t, None); }
+    }
+
+    /// Whether a point lies on it. `slack` widens thin lines, so that they are easy to hit.
+    pub fn hit(&self, p: Vec2, slack: f32) -> bool {
+        let Some(path) = self.outline() else { return false };
+        let mut m = sk::Pixmap::new(1, 1).unwrap();
+        let t = sk::Transform::from_translate(0.5 - p.x, 0.5 - p.y);
+        let paint = sk::Paint { anti_alias: false, ..Default::default() };
+        if self.fill.is_some() && !self.is_open() { m.as_mut().fill_path(&path, &paint, sk::FillRule::Winding, t, None); }
+        m.as_mut().stroke_path(&path, &paint, &sk::Stroke { width: if self.line.is_some() { self.width } else { 0.0 } + slack * 2.0, ..self.stroke() }, t, None);
+        m.pixels()[0].alpha() > 0
+    }
+
+    fn svg(&self) -> String {
+        let f = |v: f32| { let s = format!("{v:.2}"); s.trim_end_matches('0').trim_end_matches('.').to_string() };
+        let mut d = String::new();
+        if let Some(p) = self.outline() {
+            use sk::PathSegment as S;
+            for s in p.segments() { match s {
+                S::MoveTo(p) => d += &format!("M{} {}", f(p.x), f(p.y)),
+                S::LineTo(p) => d += &format!("L{} {}", f(p.x), f(p.y)),
+                S::QuadTo(a, p) => d += &format!("Q{} {} {} {}", f(a.x), f(a.y), f(p.x), f(p.y)),
+                S::CubicTo(a, b, p) => d += &format!("C{} {} {} {} {} {}", f(a.x), f(a.y), f(b.x), f(b.y), f(p.x), f(p.y)),
+                S::Close => d.push('Z'),
+            } }
+        }
+        let fill = match self.fill { Some(c) if !self.is_open() => hex(c), _ => "none".into() };
+        let mut o = format!("<path d=\"{d}\" fill=\"{fill}\"");
+        if let Some(c) = self.line { o += &format!(" stroke=\"{}\" stroke-width=\"{}\" stroke-linecap=\"round\" stroke-linejoin=\"round\"", hex(c), f(self.width)); }
+        if self.alpha < 1.0 { o += &format!(" opacity=\"{}\"", f(self.alpha)); }
+        o + "/>"
+    }
+}
+
+pub fn hex(c: [f32; 3]) -> String { let [r, g, b, _] = crate::engine::byte(c); format!("#{r:02x}{g:02x}{b:02x}") }
+
+/// All shapes of some layers as one drawing.
+pub fn svg(w: u32, h: u32, layers: &[(&str, f32, &[Shape])]) -> String {
+    let mut o = format!("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{w}\" height=\"{h}\" viewBox=\"0 0 {w} {h}\">\n");
+    for (name, alpha, shapes) in layers {
+        let name: String = name.chars().filter(|c| !c.is_control()).map(|c| match c { '&' => "&amp;".to_string(), '<' => "&lt;".into(), '>' => "&gt;".into(), '"' => "&quot;".into(), c => c.to_string() }).collect();
+        o += &format!("  <g id=\"{name}\"{}>\n", if *alpha < 1.0 { format!(" opacity=\"{alpha:.2}\"") } else { String::new() });
+        for s in *shapes { o += &format!("    {}\n", s.svg()); }
+        o += "  </g>\n";
+    }
+    o + "</svg>\n"
+}
+
+/// Draws shapes into tiles. `only` limits the work to the tiles that can have changed.
+pub fn raster(pool: &Pool, st: &State, shapes: &[Shape], cels: &mut [Cel], only: Option<&[bool]>) {
+    let boxes: Vec<[f32; 4]> = shapes.iter().map(Shape::bounds).collect();
+    let mut m = sk::Pixmap::new(TILE, TILE).unwrap();
+    for i in 0..st.count() {
+        if only.is_some_and(|o| !o.get(i).copied().unwrap_or(false)) { continue; }
+        let [x0, y0, ..] = st.tile_rect(i).map(|v| v as f32);
+        let t = TILE as f32;
+        let mut any = false;
+        let shifts: &[f32] = if st.tiling { &[-1.0, 0.0, 1.0] } else { &[0.0] };
+        for (s, b) in shapes.iter().zip(&boxes) { for dy in shifts { for dx in shifts {
+            let (dx, dy) = (dx * st.w as f32, dy * st.h as f32);
+            if b[0] + dx >= x0 + t || b[2] + dx <= x0 || b[1] + dy >= y0 + t || b[3] + dy <= y0 { continue; }
+            if !any { m.fill(sk::Color::TRANSPARENT); any = true; }
+            s.draw(&mut m.as_mut(), sk::Transform::from_translate(dx - x0, dy - y0));
+        } } }
+        cels[i] = if any {
+            let [_, _, x1, y1] = st.tile_rect(i);
+            let mut px = Vec::with_capacity(BYTES);
+            for (n, p) in m.pixels().iter().enumerate() {
+                let inside = (n as u32 % TILE) + (x0 as u32) < x1 && (n as u32 / TILE) + (y0 as u32) < y1;
+                let c = p.demultiply();
+                px.extend_from_slice(&if inside { [c.red(), c.green(), c.blue(), c.alpha()] } else { [0; 4] });
+            }
+            pool.from_pixels(&px)
+        } else { Cel::Empty };
+    }
+}
+
+/// Shapes as a picture that fits closely around them.
+pub fn picture(shapes: &[Shape], side: u32) -> Option<(u32, u32, Vec<u8>)> {
+    let b = shapes.iter().map(Shape::bounds).reduce(|a, b| [a[0].min(b[0]), a[1].min(b[1]), a[2].max(b[2]), a[3].max(b[3])])?;
+    let (w, h) = (b[2] - b[0], b[3] - b[1]);
+    if w <= 0.0 || h <= 0.0 { return None; }
+    let k = side as f32 / w.max(h);
+    let (pw, ph) = (((w * k).round() as u32).clamp(1, side), ((h * k).round() as u32).clamp(1, side));
+    let mut m = sk::Pixmap::new(pw, ph)?;
+    for s in shapes { s.draw(&mut m.as_mut(), sk::Transform::from_translate(-b[0], -b[1]).post_scale(k, k)); }
+    Some((pw, ph, m.pixels().iter().flat_map(|p| { let c = p.demultiply(); [c.red(), c.green(), c.blue(), c.alpha()] }).collect()))
+}
+
+/// Turns a hand-drawn line into a few smooth curves (Schneider's method).
+pub fn smooth(pts: &[Vec2], err: f32) -> Vec<Node> {
+    let mut p: Vec<Vec2> = vec![];
+    for q in pts { if p.last().is_none_or(|l| l.distance(*q) > 0.5) { p.push(*q); } }
+    let n0 = |p: Vec2| Node { p: p.into(), a: [0.0; 2], b: [0.0; 2] };
+    if p.len() < 3 { return p.into_iter().map(n0).collect(); }
+    let mut out = vec![n0(p[0])];
+    let dir = |a: Vec2, b: Vec2| (b - a).normalize_or(Vec2::X);
+    let k = (p.len() - 1).min(3);
+    fit(&p, dir(p[0], p[k]), dir(p[p.len() - 1], p[p.len() - 1 - k]), err * err, &mut out, 0);
+    out
+}
+fn fit(p: &[Vec2], t1: Vec2, t2: Vec2, err: f32, out: &mut Vec<Node>, deep: u32) {
+    let end = |out: &mut Vec<Node>, a: Vec2, b: Vec2, q: Vec2| { out.last_mut().unwrap().b = a.into(); out.push(Node { p: q.into(), a: b.into(), b: [0.0; 2] }); };
+    let (first, last) = (p[0], p[p.len() - 1]);
+    let d = first.distance(last) / 3.0;
+    if p.len() == 2 { end(out, t1 * d, t2 * d, last); return; }
+    let mut u = vec![0.0f32];
+    for w in p.windows(2) { u.push(u.last().unwrap() + w[0].distance(w[1])); }
+    let l = *u.last().unwrap();
+    for v in &mut u { *v /= l.max(1e-6); }
+    let bez = |c: &[Vec2; 4], t: f32| { let s = 1.0 - t; c[0] * s * s * s + c[1] * 3.0 * s * s * t + c[2] * 3.0 * s * t * t + c[3] * t * t * t };
+    let mut split = p.len() / 2;
+    for round in 0..4 {
+        let (mut c00, mut c01, mut c11, mut x0, mut x1) = (0.0, 0.0, 0.0, 0.0, 0.0);
+        for (q, &t) in p.iter().zip(&u) {
+            let s = 1.0 - t;
+            let (b0, b1, b2, b3) = (s * s * s, 3.0 * s * s * t, 3.0 * s * t * t, t * t * t);
+            let (a1, a2) = (t1 * b1, t2 * b2);
+            c00 += a1.dot(a1); c01 += a1.dot(a2); c11 += a2.dot(a2);
+            let r = *q - (first * (b0 + b1) + last * (b2 + b3));
+            x0 += a1.dot(r); x1 += a2.dot(r);
+        }
+        let det = c00 * c11 - c01 * c01;
+        let (mut a, mut b) = if det.abs() > 1e-9 { ((x0 * c11 - x1 * c01) / det, (c00 * x1 - c01 * x0) / det) } else { (d, d) };
+        if a < d * 0.05 || b < d * 0.05 || a > d * 20.0 || b > d * 20.0 { a = d; b = d; }
+        let c = [first, first + t1 * a, last + t2 * b, last];
+        let (mut worst, mut at) = (0.0, p.len() / 2);
+        for (i, (q, &t)) in p.iter().zip(&u).enumerate() { let e = bez(&c, t).distance_squared(*q); if e > worst { worst = e; at = i; } }
+        split = at.clamp(1, p.len() - 2);
+        if worst < err { end(out, t1 * a, t2 * b, last); return; }
+        if worst > err * 16.0 || round == 3 { break; }
+        for (q, t) in p.iter().zip(&mut u) {
+            let s = 1.0 - *t;
+            let v = bez(&c, *t) - *q;
+            let d1 = (c[1] - c[0]) * 3.0 * s * s + (c[2] - c[1]) * 6.0 * s * *t + (c[3] - c[2]) * 3.0 * *t * *t;
+            let d2 = (c[2] - c[1] * 2.0 + c[0]) * 6.0 * s + (c[3] - c[2] * 2.0 + c[1]) * 6.0 * *t;
+            let k = d1.length_squared() + v.dot(d2);
+            if k.abs() > 1e-9 { *t = (*t - v.dot(d1) / k).clamp(0.0, 1.0); }
+        }
+    }
+    if deep > 24 { end(out, t1 * d, t2 * d, last); return; }
+    let t = (p[split - 1] - p[split + 1]).normalize_or(Vec2::X);
+    fit(&p[..=split], t1, t, err, out, deep + 1);
+    fit(&p[split..], -t, t2, err, out, deep + 1);
+}

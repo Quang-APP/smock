@@ -1,0 +1,330 @@
+//! The panel on the right: colour, surface, layers.
+use super::{icons::*, theme::*, widgets::*, *};
+use crate::{engine::{byte, doc::*, pool::{Cel, TILE}}, stock, studio::{Studio, Tool, layers::Thumb}};
+use egui::{Color32, Mesh, Sense, Stroke, StrokeKind, TextureHandle, epaint::Vertex};
+use std::rc::Rc;
+
+const W: f32 = super::SIDE - 24.0;
+
+pub fn show(ui: &mut Ui, st: &mut Studio, shelf: &mut Shelf) {
+    let t = theme();
+    let r = ui.max_rect();
+    ui.painter().rect_filled(r, egui::CornerRadius { nw: 0, ne: 0, sw: 0, se: 12 }, t.panel);
+    ui.painter().vline(r.left() + 0.5, r.y_range(), Stroke::new(1.0, t.line));
+    let mut u = ui.new_child(egui::UiBuilder::new().id_salt("in").max_rect(r.shrink2(vec2(12.0, 12.0))));
+    u.spacing_mut().item_spacing.y = 6.0;
+    color(&mut u, st);
+    line(&mut u);
+    surface(&mut u, st, shelf);
+    line(&mut u);
+    layers(&mut u, st);
+}
+fn line(ui: &mut Ui) { let (r, _) = ui.allocate_exact_size(vec2(W, 7.0), Sense::hover()); ui.painter().hline(egui::Rangef::new(r.left() - 12.0, r.right() + 12.0), r.center().y, Stroke::new(1.0, theme().line)); }
+
+pub fn hsv(c: [f32; 3]) -> [f32; 3] {
+    let (hi, lo) = (c[0].max(c[1]).max(c[2]), c[0].min(c[1]).min(c[2]));
+    let d = hi - lo;
+    let h = if d < 1e-5 { 0.0 } else if hi == c[0] { ((c[1] - c[2]) / d).rem_euclid(6.0) } else if hi == c[1] { (c[2] - c[0]) / d + 2.0 } else { (c[0] - c[1]) / d + 4.0 } / 6.0;
+    [h, if hi > 0.0 { d / hi } else { 0.0 }, hi]
+}
+pub fn rgb([h, s, v]: [f32; 3]) -> [f32; 3] { let f = |n: f32| { let k = (n + h * 6.0).rem_euclid(6.0); v - v * s * k.min(4.0 - k).clamp(0.0, 1.0) }; [f(5.0), f(3.0), f(1.0)] }
+
+fn color(ui: &mut Ui, st: &mut Studio) {
+    let t = theme();
+    let id = Id::unique("hsv");
+    // Grey has no hue and black no strength: remember what they were.
+    let mut c: [f32; 3] = ui.data(|d| d.get_temp(id)).unwrap_or_else(|| hsv(st.set.color));
+    if (0..3).any(|i| (rgb(c)[i] - st.set.color[i]).abs() > 0.003) { let n = hsv(st.set.color); c = [if n[1] < 0.004 { c[0] } else { n[0] }, if n[2] < 0.004 { c[1] } else { n[1] }, n[2]]; }
+    let old = c;
+    let (r, resp) = ui.allocate_exact_size(vec2(W, 148.0), Sense::click_and_drag());
+    let quad = |c: [Color32; 4], r: Rect| { let mut m = Mesh::default(); for (p, c) in [r.left_top(), r.right_top(), r.right_bottom(), r.left_bottom()].into_iter().zip(c) { m.vertices.push(Vertex { pos: p, uv: egui::epaint::WHITE_UV, color: c }); } m.indices = vec![0, 1, 2, 0, 2, 3]; m };
+    let hue = color32(rgb([c[0], 1.0, 1.0]));
+    ui.painter().add(quad([Color32::WHITE, hue, hue, Color32::WHITE], r));
+    ui.painter().add(quad([Color32::TRANSPARENT, Color32::TRANSPARENT, Color32::BLACK, Color32::BLACK], r));
+    round_corners(ui.painter(), r, 9.0, t.panel);
+    if let Some(p) = resp.interact_pointer_pos() && (resp.dragged() || resp.clicked()) { c[1] = ((p.x - r.left()) / r.width()).clamp(0.0, 1.0); c[2] = 1.0 - ((p.y - r.top()) / r.height()).clamp(0.0, 1.0); }
+    let at = pos2(r.left() + c[1] * r.width(), r.top() + (1.0 - c[2]) * r.height());
+    let at = pos2(at.x.clamp(r.left() + 7.0, r.right() - 7.0), at.y.clamp(r.top() + 7.0, r.bottom() - 7.0));
+    let k = motion::ease(ui.ctx(), resp.id, resp.is_pointer_button_down_on(), 0.12);
+    ui.painter().circle(at, 6.5 + 3.0 * k, color32(rgb(c)), Stroke::new(2.0, Color32::WHITE));
+    ui.painter().circle_stroke(at, 8.0 + 3.0 * k, Stroke::new(1.0, Color32::from_black_alpha(90)));
+    let (r, resp) = ui.allocate_exact_size(vec2(W, 16.0), Sense::click_and_drag());
+    for i in 0..6 { let (a, b) = (i as f32 / 6.0, (i + 1) as f32 / 6.0); let (x, y) = (color32(rgb([a, 1.0, 1.0])), color32(rgb([b, 1.0, 1.0]))); ui.painter().add(quad([x, y, y, x], Rect::from_min_max(pos2(r.left() + a * r.width(), r.top() + 2.0), pos2(r.left() + b * r.width(), r.bottom() - 2.0)))); }
+    round_corners(ui.painter(), r.shrink2(vec2(0.0, 2.0)), 6.0, t.panel);
+    if let Some(p) = resp.interact_pointer_pos() && (resp.dragged() || resp.clicked()) { c[0] = ((p.x - r.left()) / r.width()).clamp(0.0, 0.9999); }
+    let x = (r.left() + c[0] * r.width()).clamp(r.left() + 8.0, r.right() - 8.0);
+    ui.painter().circle(pos2(x, r.center().y), 7.0, hue, Stroke::new(2.0, Color32::WHITE));
+    ui.painter().circle_stroke(pos2(x, r.center().y), 8.5, Stroke::new(1.0, Color32::from_black_alpha(90)));
+    if c != old { st.set_color(rgb(c)); }
+    ui.data_mut(|d| d.insert_temp(id, c));
+    // The two colours at hand, and the number.
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = 6.0;
+        let (r, resp) = ui.allocate_exact_size(vec2(50.0, 30.0), Sense::click());
+        let k = motion::ease(ui.ctx(), resp.id.with("h"), resp.hovered(), 0.15);
+        let o = Rect::from_min_size(r.min + vec2(20.0, 6.0), vec2(30.0, 24.0)).translate(vec2(2.0, 1.0) * k);
+        ui.painter().rect(o, 7.0, color32(st.set.other), Stroke::new(1.0, t.line), StrokeKind::Inside);
+        let f = Rect::from_min_size(r.min, vec2(32.0, 26.0)).translate(vec2(-1.0, -1.0) * k);
+        ui.painter().rect(f, 7.0, color32(st.set.color), Stroke::new(2.0, t.panel), StrokeKind::Outside);
+        ui.painter().rect_stroke(f, 7.0, Stroke::new(1.0, t.line), StrokeKind::Inside);
+        resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tr("Swap colors")));
+        if resp.on_hover_text(format!("{} (X)", tr("Swap colors"))).clicked() { swap(st); }
+        hex(ui, st);
+        if small(ui, PLUS, false, tr("Save this color")).clicked() { let c = st.set.color; if !st.set.palette.contains(&c) { st.set.palette.push(c); } }
+    });
+    // Last used, then the set.
+    let dots = |ui: &mut Ui, list: Vec<[f32; 3]>, now: [f32; 3], own: bool| -> (Option<[f32; 3]>, Option<usize>) {
+        let (mut hit, mut gone) = (None, None);
+        let n = 12;
+        let s = (W - 4.0 * (n as f32 - 1.0)) / n as f32;
+        egui::Grid::new(("dots", own)).spacing(vec2(4.0, 4.0)).min_col_width(s).min_row_height(s).show(ui, |ui| for (i, c) in list.iter().enumerate() {
+            let r = swatch(ui, *c, vec2(s, s), byte(*c) == byte(now));
+            if r.clicked() { hit = Some(*c); }
+            if own { r.context_menu(|ui| if item(ui, Some(TRASH), tr("Remove this color"), "").clicked() { gone = Some(i); ui.close(); }); }
+            if i % n == n - 1 { ui.end_row(); }
+        });
+        (hit, gone)
+    };
+    if !st.set.last.is_empty() && let (Some(c), _) = dots(ui, st.set.last.clone(), st.set.color, false) { st.set_color(c); }
+    let (hit, gone) = dots(ui, st.set.palette.clone(), st.set.color, true);
+    if let Some(c) = hit { st.set_color(c); }
+    if let Some(i) = gone { st.set.palette.remove(i); }
+}
+pub fn swap(st: &mut Studio) { let c = st.set.color; st.set_color(st.set.other); st.set.other = c; }
+/// Cuts the corners of something square by painting over them.
+fn round_corners(p: &egui::Painter, r: Rect, k: f32, back: Color32) {
+    for (c, sx, sy) in [(r.left_top(), 1.0, 1.0), (r.right_top(), -1.0, 1.0), (r.right_bottom(), -1.0, -1.0), (r.left_bottom(), 1.0, -1.0)] {
+        let mut m = Mesh::default();
+        m.colored_vertex(c - vec2(sx, sy) * 0.5, back);
+        for i in 0..=8 { let a = i as f32 / 8.0 * std::f32::consts::FRAC_PI_2; m.colored_vertex(pos2(c.x + sx * k * (1.0 - a.sin()), c.y + sy * k * (1.0 - a.cos())), back); }
+        for i in 1..=8 { m.add_triangle(0, i, i + 1); }
+        p.add(m);
+    }
+}
+fn hex(ui: &mut Ui, st: &mut Studio) {
+    let t = theme();
+    let id = Id::unique("hex");
+    let focus = ui.memory(|m| m.has_focus(id));
+    let mut s: String = if focus { ui.data(|d| d.get_temp(id)).unwrap_or_default() } else { crate::vector::hex(st.set.color)[1..].to_uppercase() };
+    let (r, _) = ui.allocate_exact_size(vec2(W - 50.0 - 24.0 - 12.0, 28.0), Sense::hover());
+    ui.painter().rect_filled(r, 8.0, t.raised);
+    if focus { ui.painter().rect_stroke(r, 8.0, Stroke::new(1.0, t.dim), StrokeKind::Inside); }
+    ui.painter().text(pos2(r.left() + 10.0, r.center().y), Align2::LEFT_CENTER, "#", font(12.5), t.dim);
+    let e = super::widgets::put(ui, Rect::from_min_max(r.min + vec2(20.0, 5.0), r.max - vec2(6.0, 3.0)), egui::TextEdit::singleline(&mut s).id(id).frame(egui::Frame::NONE).font(bold(12.5)).char_limit(7));
+    if e.gained_focus() { let n = s.chars().count(); let mut state = egui::TextEdit::load_state(ui.ctx(), id).unwrap_or_default(); state.cursor.set_char_range(Some(egui::text::CCursorRange::two(egui::text::CCursor::new(0), egui::text::CCursor::new(n)))); state.store(ui.ctx(), id); }
+    if e.changed() || e.gained_focus() {
+        let h: String = s.chars().filter(char::is_ascii_hexdigit).collect();
+        let h = if h.len() == 3 { h.chars().flat_map(|c| [c, c]).collect() } else { h };
+        if h.len() == 6 && e.changed() && let Ok(v) = u32::from_str_radix(&h, 16) { st.set_color([16, 8, 0].map(|k| (v >> k & 255) as f32 / 255.0)); }
+        ui.data_mut(|d| d.insert_temp(id, s));
+    }
+}
+
+fn surface(ui: &mut Ui, st: &mut Studio, shelf: &mut Shelf) {
+    let t = theme();
+    let Some(l) = st.engine.state.layer().cloned() else { return };
+    let m = l.mat;
+    let now = m.on.then(|| (m.preset as usize).saturating_sub(1).min(stock::STUFF.len() - 1));
+    let name = now.map_or(tr("Color only"), |i| tr(stock::STUFF[i].name));
+    let (r, resp) = ui.allocate_exact_size(vec2(W, 40.0), Sense::click());
+    let h = motion::ease(ui.ctx(), resp.id.with("h"), resp.hovered(), 0.12);
+    ui.painter().rect_filled(r.expand2(vec2(6.0, 0.0)), 9.0, t.raised.gamma_multiply(h));
+    let c = Rect::from_min_size(r.min + vec2(0.0, 4.0), vec2(32.0, 32.0));
+    match now { Some(i) => { let b = ball(ui.ctx(), shelf, i); ui.painter().image(b.id(), c, Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), Color32::WHITE); } None => { ui.painter().circle_filled(c.center(), 14.0, t.raised); MATERIAL.live(ui.painter(), &resp, c.center(), 16.0, false, t.dim); } }
+    ui.painter().text(pos2(c.right() + 9.0, r.center().y - 7.5), Align2::LEFT_CENTER, tr("Material"), font(11.0), t.dim);
+    ui.painter().text(pos2(c.right() + 9.0, r.center().y + 8.0), Align2::LEFT_CENTER, name, bold(13.0), t.text);
+    DOWN.paint(ui.painter(), pos2(r.right() - 9.0, r.center().y), 15.0, false, t.dim);
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tr("Material")));
+    popup_at(&resp, 268.0, egui::RectAlign::LEFT_START, |ui| {
+        ui.spacing_mut().item_spacing = vec2(4.0, 4.0);
+        egui::Grid::new("stuff").spacing(vec2(4.0, 4.0)).show(ui, |ui| for i in 0..stock::STUFF.len() {
+            let (r, b) = ui.allocate_exact_size(vec2(64.0, 72.0), Sense::click());
+            let on = now == Some(i);
+            let h = motion::ease(ui.ctx(), b.id.with("h"), b.hovered(), 0.14);
+            ui.painter().rect_filled(r, 10.0, if on { t.hover } else { t.raised.gamma_multiply(h) });
+            let img = ball(ui.ctx(), shelf, i);
+            ui.painter().image(img.id(), Rect::from_center_size(pos2(r.center().x, r.top() + 30.0), vec2(44.0, 44.0) * (1.0 + 0.07 * h)), Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), Color32::WHITE);
+            ui.painter().text(pos2(r.center().x, r.bottom() - 10.0), Align2::CENTER_CENTER, tr(stock::STUFF[i].name), if on { bold(11.0) } else { font(11.0) }, t.text);
+            if b.clicked() { st.set_material(l.id, Some(i)); if l.is_blank() { st.set_color(stock::STUFF[i].color); } }
+            if i % 4 == 3 { ui.end_row(); }
+        });
+        rule(ui);
+        if item_on(ui, Some(EMPTY), tr("Color only"), "", now.is_none()).on_hover_text(tr("Keeps the material of the layers below")).clicked() { st.set_material(l.id, None); ui.close(); }
+    });
+    if !m.on { return; }
+    let (r, open) = ui.allocate_exact_size(vec2(W, 20.0), Sense::click());
+    let k = motion::ease(ui.ctx(), open.id, st.set.material_open, 0.18);
+    ui.painter().text(pos2(r.left(), r.center().y), Align2::LEFT_CENTER, tr("Adjust material"), font(12.0), if open.hovered() { t.text } else { t.dim });
+    if st.set.material_open { DOWN } else { RIGHT }.paint(ui.painter(), pos2(r.right() - 9.0, r.center().y), 14.0, false, t.dim);
+    if open.clicked() { st.set.material_open = !st.set.material_open; }
+    if k <= 0.01 { return; }
+    let mut n = m;
+    let half = (W - 6.0) * 0.5;
+    ui.scope(|ui| {
+        ui.set_opacity(k);
+        ui.spacing_mut().item_spacing = vec2(6.0, 5.0);
+        ui.horizontal(|ui| { slide(ui, &mut n.shine, Slide { name: tr("Shine"), min: 0.0, max: 1.0, curve: false, show: &percent }, half); slide(ui, &mut n.metal, Slide { name: tr("Metal"), min: 0.0, max: 1.0, curve: false, show: &percent }, half); });
+        ui.horizontal(|ui| { slide(ui, &mut n.raise, Slide { name: tr("Paint height"), min: -1.0, max: 1.0, curve: false, show: &percent }, half).on_hover_text(tr("Raises your strokes, or presses them in")); slide(ui, &mut n.glow, Slide { name: tr("Glow"), min: 0.0, max: 1.0, curve: false, show: &percent }, half); });
+        if n.pattern > 0 {
+            ui.horizontal(|ui| { slide(ui, &mut n.bump, Slide { name: tr("Bump depth"), min: 0.0, max: 1.5, curve: false, show: &percent }, half); slide(ui, &mut n.tint, Slide { name: tr("Color variation"), min: 0.0, max: 1.0, curve: false, show: &percent }, half).on_hover_text(tr("How much the texture also changes the color")); });
+            ui.horizontal(|ui| { slide(ui, &mut n.scale, Slide { name: tr("Texture scale"), min: 0.1, max: 6.0, curve: true, show: &percent }, half); slide(ui, &mut n.angle, Slide { name: tr("Texture angle"), min: 0.0, max: std::f32::consts::PI, curve: false, show: &|v| format!("{:.0}°", v.to_degrees()) }, half); });
+        }
+    });
+    if n != m { st.layer(l.id, "Surface", |l| l.mat = n); }
+}
+fn ball(ctx: &egui::Context, shelf: &mut Shelf, i: usize) -> TextureHandle { shelf.get(ctx, (4, i as u64), || (112, 112, stock::ball(i, 112))) }
+
+pub fn blend_name(b: Blend) -> &'static str { match b { Blend::Normal => "Normal", Blend::Multiply => "Multiply", Blend::Screen => "Screen", Blend::Overlay => "Overlay", Blend::SoftLight => "Soft light", Blend::Add => "Add", Blend::Darken => "Darken", Blend::Lighten => "Lighten", Blend::Color => "Color blend" } }
+
+fn layers(ui: &mut Ui, st: &mut Studio) {
+    let t = theme();
+    let Some(now) = st.engine.state.layer().cloned() else { return };
+    ui.horizontal(|ui| {
+        title(ui, tr("Layers"));
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            ui.spacing_mut().item_spacing.x = 2.0;
+            if small(ui, PLUS, false, tr("New layer")).clicked() { st.add_layer(); }
+            let d = small(ui, DOTS, false, tr("Layer options"));
+            popup(&d, 236.0, |ui| layer_menu(ui, st, &now));
+        });
+    });
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = 6.0;
+        let half = (W - 6.0) * 0.5;
+        let (r, b) = ui.allocate_exact_size(vec2(half, 28.0), Sense::click());
+        let h = motion::ease(ui.ctx(), b.id.with("h"), b.hovered(), 0.12);
+        ui.painter().rect_filled(r, 8.0, t.raised.lerp_to_gamma(t.hover, h));
+        ui.painter().with_clip_rect(r.shrink2(vec2(10.0, 0.0))).text(pos2(r.left() + 10.0, r.center().y), Align2::LEFT_CENTER, tr(blend_name(now.blend)), font(12.0), t.text);
+        DOWN.paint(ui.painter(), pos2(r.right() - 12.0, r.center().y), 13.0, false, t.dim);
+        b.widget_info(|| egui::WidgetInfo::labeled(egui::Role::ComboBox, true, tr("Blend mode")));
+        popup(&b, 180.0, |ui| for k in Blend::ALL { if item_on(ui, None, tr(blend_name(k)), "", k == now.blend).clicked() { st.again = None; st.layer(now.id, "Blend mode", |l| l.blend = k); st.again = None; ui.close(); } });
+        let mut o = now.opacity;
+        if slide(ui, &mut o, Slide { name: tr("Opacity"), min: 0.0, max: 1.0, curve: false, show: &percent }, half).changed() { st.layer(now.id, "Opacity", |l| l.opacity = o); }
+    });
+    ui.add_space(2.0);
+    // From the top down.
+    const H: f32 = 42.0;
+    let ids: Vec<u32> = st.engine.state.layers.iter().rev().map(|l| l.id).collect();
+    let n = ids.len();
+    let pull = Id::unique("pull-layer");
+    let mut dropped = None;
+    egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
+        ui.spacing_mut().item_spacing.y = 0.0;
+        let (all, _) = ui.allocate_exact_size(vec2(W, H * n as f32), Sense::hover());
+        let held: Option<(u32, f32)> = ui.data(|d| d.get_temp(pull));
+        let target = held.map(|(_, y)| (((y - all.top()) / H).floor().max(0.0) as usize).min(n - 1));
+        let from = held.and_then(|(id, _)| ids.iter().position(|i| *i == id));
+        for (i, id) in ids.iter().enumerate() {
+            let Some(l) = st.engine.state.index(*id).map(|i| st.engine.state.layers[i].clone()) else { continue };
+            // The others make room while one is being moved.
+            let mut row = i;
+            if let (Some(f), Some(to)) = (from, target) && f != i { if f < i && i <= to { row -= 1; } else if to <= i && i < f { row += 1; } }
+            let is_held = from == Some(i);
+            let y = ui.ctx().animate_value_with_time(Id::unique(("row", *id)), row as f32 * H, if motion::calm() { 0.0 } else { 0.13 });
+            let y = if is_held { held.unwrap().1 - all.top() - H * 0.5 } else { y };
+            let r = Rect::from_min_size(pos2(all.left(), all.top() + y), vec2(W, H - 2.0));
+            if !ui.is_rect_visible(r) { continue; }
+            layer_row(ui, st, &l, r, is_held, n);
+        }
+        if held.is_some() && !ui.input(|i| i.pointer.any_down()) { ui.data_mut(|d| d.remove::<(u32, f32)>(pull)); dropped = held.zip(target); }
+    });
+    if let Some(((id, _), to)) = dropped { st.move_layer(id, n - 1 - to); }
+}
+fn layer_row(ui: &mut Ui, st: &mut Studio, l: &Rc<Layer>, r: Rect, held: bool, n: usize) {
+    let t = theme();
+    let id = Id::unique(("layer", l.id));
+    let on = st.engine.state.active == l.id;
+    let resp = ui.interact(r, id, Sense::click_and_drag());
+    let k = motion::ease(ui.ctx(), id.with("on"), on, 0.14);
+    let h = motion::ease(ui.ctx(), id.with("h"), resp.hovered(), 0.12);
+    let p = if held { ui.ctx().layer_painter(egui::LayerId::new(Order::Tooltip, Id::unique("held"))) } else { ui.painter().clone() };
+    let box_ = r.expand2(vec2(6.0, 0.0));
+    if held { p.add(shadow().as_shape(box_, 9)); }
+    p.rect_filled(box_, 9.0, if held { t.hover } else { t.raised.gamma_multiply(0.6 * h).lerp_to_gamma(t.hover, k) });
+    let clip = if l.clip { 14.0 } else { 0.0 };
+    if l.clip { CLIP.paint(&p, pos2(r.left() + 6.0, r.center().y), 13.0, false, t.dim); }
+    let th = Rect::from_min_size(pos2(r.left() + clip, r.center().y - 16.0), vec2(32.0, 32.0));
+    checks(&p, th, 6.0);
+    if let Some(tex) = thumb(ui.ctx(), st, l) { let s = st.size(); let s = vec2(s.x, s.y) * (32.0 / s.max_element()); p.image(tex.id(), Rect::from_center_size(th.center(), s), Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), Color32::from_white_alpha(if l.visible { 255 } else { 90 })); }
+    round_corners(&p, th, 6.0, if held { t.hover } else { t.panel.lerp_to_gamma(t.raised, 0.6 * h).lerp_to_gamma(t.hover, k) });
+    let mut right = r.right() - 28.0;
+    let eye = ui.interact(Rect::from_center_size(pos2(r.right() - 13.0, r.center().y), vec2(26.0, 30.0)), id.with("eye"), Sense::click());
+    let i = if l.visible { EYE } else { EYE_OFF };
+    i.live(&p, &eye, pos2(r.right() - 13.0, r.center().y), 16.0, false, if l.visible { if eye.hovered() { t.text } else { t.dim } } else { t.dim.gamma_multiply(0.6) });
+    eye.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tr("Show or hide")));
+    if eye.clicked() { let v = !l.visible; st.again = None; st.layer(l.id, "Show or hide", |l| l.visible = v); st.again = None; }
+    let sign = match l.kind { Kind::Vector(_) => Some(SHAPES), Kind::Sticker(_) => Some(STICKER), Kind::Paint => None };
+    for s in [l.lock.then_some(LOCK), sign].into_iter().flatten() { s.paint(&p, pos2(right - 6.0, r.center().y), 13.0, false, t.dim); right -= 18.0; }
+    let edit = id.with("name");
+    let tx = th.right() + 9.0;
+    let name = Rect::from_min_max(pos2(tx, r.center().y - 10.0), pos2(right, r.center().y + 10.0));
+    let writing: Option<String> = ui.data(|d| d.get_temp(edit));
+    if let Some(mut s) = writing {
+        let e = super::widgets::put(ui, name, egui::TextEdit::singleline(&mut s).id(edit.with("e")).frame(egui::Frame::NONE).font(bold(12.5)));
+        if !e.has_focus() && !e.lost_focus() { e.request_focus(); }
+        if e.lost_focus() { ui.data_mut(|d| d.remove::<String>(edit)); let s = s.trim().to_string(); if !s.is_empty() && s != l.name && !ui.input(|i| i.key_pressed(egui::Key::Escape)) { st.again = None; st.layer(l.id, "Rename", |l| l.name = s); st.again = None; } } else { ui.data_mut(|d| d.insert_temp(edit, s)); }
+    } else {
+        let two = l.mat.on;
+        let c = if l.visible { t.text } else { t.dim };
+        let q = p.with_clip_rect(name.expand2(vec2(0.0, 8.0)).intersect(p.clip_rect()));
+        q.text(pos2(tx, r.center().y - if two { 7.0 } else { 0.0 }), Align2::LEFT_CENTER, &l.name, if on { bold(12.5) } else { font(12.5) }, c);
+        if two { q.text(pos2(tx, r.center().y + 8.0), Align2::LEFT_CENTER, tr(stock::STUFF[(l.mat.preset as usize).saturating_sub(1).min(15)].name), font(10.5), t.dim); }
+    }
+    resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, on, &l.name));
+    if resp.clicked() { st.pick_layer(l.id); }
+    if resp.double_clicked() { ui.data_mut(|d| d.insert_temp(edit, l.name.clone())); }
+    if resp.dragged() && n > 1 && let Some(q) = resp.interact_pointer_pos() { if st.engine.state.active != l.id { st.pick_layer(l.id); } ui.data_mut(|d| d.insert_temp(Id::unique("pull-layer"), (l.id, q.y))); }
+    resp.context_menu(|ui| { ui.set_width(236.0); layer_menu(ui, st, l) });
+}
+fn layer_menu(ui: &mut Ui, st: &mut Studio, l: &Rc<Layer>) {
+    let id = l.id;
+    let mut done = false;
+    if item(ui, Some(COPY), tr("Duplicate layer"), "Ctrl+J").clicked() { st.copy_layer(id); done = true; }
+    if ui.add_enabled_ui(st.can_merge(id), |ui| item(ui, Some(MERGE), tr("Merge down"), "Ctrl+M")).inner.clicked() { st.merge(id); done = true; }
+    if !matches!(l.kind, Kind::Paint) && item(ui, Some(BRUSH), tr("Convert to paint"), "").on_hover_text(tr("Lets you paint and erase on it, but its shapes can no longer be edited")).clicked() { st.to_paint(id); done = true; }
+    if item(ui, Some(PEN_), tr("Rename"), "").clicked() { ui.data_mut(|d| d.insert_temp(Id::unique(("layer", id)).with("name"), l.name.clone())); done = true; }
+    rule(ui);
+    if item_on(ui, Some(CLIP), tr("Clip to layer below"), "", l.clip).on_hover_text(tr("Shows only where the layer below has paint")).clicked() { let v = !l.clip; st.again = None; st.layer(id, "Clip to layer below", |l| l.clip = v); st.again = None; done = true; }
+    if matches!(l.kind, Kind::Paint) && item_on(ui, Some(LOCK), tr("Lock transparency"), "", l.lock).on_hover_text(tr("Paint only where this layer already has paint")).clicked() { let v = !l.lock; st.again = None; st.layer(id, "Lock transparency", |l| l.lock = v); st.again = None; done = true; }
+    rule(ui);
+    if ui.add_enabled_ui(st.engine.state.layers.len() > 1, |ui| item(ui, Some(TRASH), tr("Delete layer"), "")).inner.clicked() { st.drop_layer(id); done = true; }
+    if done { ui.close(); }
+}
+const PEN_: Icon = SCRIBBLE;
+
+/// The layer in small. Made anew a moment after it changed, when nothing else is going on.
+fn thumb(ctx: &egui::Context, st: &mut Studio, l: &Rc<Layer>) -> Option<TextureHandle> {
+    let of = Rc::as_ptr(&l.cels) as usize;
+    let have = st.thumbs.get(&l.id).map(|t| (t.of, t.at, t.tex.clone()));
+    if let Some((o, at, tex)) = &have {
+        if *o == of { return Some(tex.clone()); }
+        if at.elapsed().as_millis() < 350 || st.engine.stroking() || st.hand.busy() || st.engine.pool.busy() { ctx.request_repaint_after(std::time::Duration::from_millis(180)); return Some(tex.clone()); }
+    } else if st.engine.pool.busy() && l.cels.iter().any(|c| matches!(c, Cel::Full(_))) { ctx.request_repaint_after(std::time::Duration::from_millis(60)); return None; }
+    let (w, h) = (st.engine.state.w, st.engine.state.h);
+    let k = 64.0 / w.max(h) as f32;
+    let (tw, th) = (((w as f32 * k) as usize).max(1), ((h as f32 * k) as usize).max(1));
+    let cols = st.engine.state.cols();
+    let mut out = vec![Color32::TRANSPARENT; tw * th];
+    // Tile by tile, four looks per dot.
+    let mut last: Option<(usize, Vec<u8>)> = None;
+    let mut sum = vec![[0u32; 4]; tw * th];
+    for (dy, dx) in [(0.25, 0.25), (0.25, 0.75), (0.75, 0.25), (0.75, 0.75)] {
+        for row in 0..h.div_ceil(TILE) { for col in 0..cols {
+            let i = (row * cols + col) as usize;
+            if l.cels[i].is_empty() { continue; }
+            let (x0, y0) = ((((col * TILE) as f32 * k - dx).ceil().max(0.0)) as usize, (((row * TILE) as f32 * k - dy).ceil().max(0.0)) as usize);
+            for y in y0..th { let py = ((y as f32 + dy) / k) as u32; if py >= (row + 1) * TILE || py >= h { break; } for x in x0..tw { let px = ((x as f32 + dx) / k) as u32; if px >= (col + 1) * TILE || px >= w { break; }
+                if py < row * TILE || px < col * TILE { continue; }
+                let c = match &l.cels[i] { Cel::Solid(c) => *c, _ => { if last.as_ref().is_none_or(|l| l.0 != i) { last = Some((i, st.engine.pool.pixels(&l.cels[i]))); } let d = &last.as_ref().unwrap().1; let o = (((py % TILE) * TILE + px % TILE) * 4) as usize; [d[o], d[o + 1], d[o + 2], d[o + 3]] } };
+                let s = &mut sum[y * tw + x]; let a = c[3] as u32; for i in 0..3 { s[i] += c[i] as u32 * a; } s[3] += a;
+            } }
+        } }
+    }
+    for (o, s) in out.iter_mut().zip(&sum) { if s[3] > 0 { *o = Color32::from_rgba_unmultiplied((s[0] / s[3]) as u8, (s[1] / s[3]) as u8, (s[2] / s[3]) as u8, (s[3] / 4) as u8); } }
+    let img = egui::ColorImage::new([tw, th], out);
+    let o = egui::TextureOptions::LINEAR;
+    let tex = match have { Some((_, _, mut t)) if t.resolution() == [tw, th] => { t.set(img, o); t } _ => ctx.load_texture("layer", img, o) };
+    st.thumbs.insert(l.id, Thumb { tex: tex.clone(), of, at: std::time::Instant::now() });
+    let _ = Tool::Brush;
+    Some(tex)
+}

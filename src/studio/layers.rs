@@ -1,0 +1,329 @@
+//! Layers, shapes and what else changes the picture without a brush.
+use super::*;
+use crate::{engine::pool::Cel, mesh::{bake, transfer, unwrap}, vector::{self, Shape}};
+use glam::Vec3;
+
+pub struct Thumb { pub tex: egui::TextureHandle, pub of: usize, pub at: Instant }
+
+impl Studio {
+    pub fn add_layer(&mut self) { self.settle_down(); let n = self.engine.state.layers.len() + 1; self.engine.change("New layer", |s| { s.add(format!("{} {n}", tr("Layer"))); }); }
+    pub fn drop_layer(&mut self, id: u32) { self.settle_down(); if self.engine.state.layers.len() < 2 { return; } self.shape = None; self.engine.change("Delete layer", |s| s.remove(id)); }
+    pub fn copy_layer(&mut self, id: u32) {
+        self.settle_down();
+        self.engine.change("Duplicate layer", |s| { let Some(i) = s.index(id) else { return }; let mut l = (*s.layers[i]).clone(); l.id = s.new_id(); l.name = format!("{} {}", l.name, tr("copy")); s.active = l.id; s.layers.insert(i + 1, Rc::new(l)); });
+    }
+    pub fn pick_layer(&mut self, id: u32) { if self.engine.state.active == id { return; } self.settle_down(); self.shape = None; self.engine.state.active = id; if self.tool == Tool::Move { self.take_up(); } }
+    /// `to`: its new place counted from the bottom.
+    pub fn move_layer(&mut self, id: u32, to: usize) {
+        let Some(i) = self.engine.state.index(id) else { return };
+        let to = to.min(self.engine.state.layers.len() - 1);
+        if i == to { return; }
+        self.settle_down();
+        self.engine.change("Move layer", |s| { let l = s.layers.remove(i); s.layers.insert(to, l); });
+    }
+    /// Changes something about a layer. While a slider is pulled, all of it is one step.
+    pub fn layer(&mut self, id: u32, label: &'static str, f: impl FnOnce(&mut Layer)) {
+        if self.engine.lifted() { self.settle_down(); }
+        let again = self.again == Some(label);
+        self.engine.adjust(label, again, |s| if let Some(l) = s.edit(id) { f(l) });
+        self.again = Some(label);
+    }
+    pub fn can_merge(&self, id: u32) -> bool {
+        let s = &self.engine.state;
+        s.index(id).is_some_and(|i| i > 0 && { let (a, b) = (&s.layers[i], &s.layers[i - 1]); matches!(b.kind, Kind::Paint) && (!a.mat.on || a.mat == b.mat) && a.visible && b.visible })
+    }
+    pub fn merge(&mut self, id: u32) {
+        self.settle_down();
+        if !self.can_merge(id) { return; }
+        let i = self.engine.state.index(id).unwrap();
+        let mut two = self.engine.state.clone();
+        let mut below = (*two.layers[i - 1]).clone();
+        let (o, b) = (below.opacity, below.blend);
+        // How the lower one lies on the rest stays its own business.
+        (below.opacity, below.blend, below.clip) = (1.0, Blend::Normal, false);
+        two.layers = vec![Rc::new(below), two.layers[i].clone()];
+        two.mesh = None;
+        for l in &mut two.layers { Rc::make_mut(l).mat = Material::default(); }
+        let px = self.engine.comp.export(&self.engine.pipes, &self.engine.pool, &two);
+        self.engine.comp.forget();
+        let cels = Rc::new(self.engine.cels_from(&px));
+        let _ = (o, b);
+        self.engine.change("Merge", |s| { s.layers.remove(i); let l = Rc::make_mut(&mut s.layers[i - 1]); l.cels = cels; s.active = l.id; });
+    }
+    /// Shapes or a sticker become ordinary paint.
+    pub fn to_paint(&mut self, id: u32) { self.settle_down(); self.shape = None; self.engine.change("Convert to paint", |s| if let Some(l) = s.edit(id) { l.kind = Kind::Paint; }); }
+    pub fn set_material(&mut self, id: u32, i: Option<usize>) {
+        self.again = None;
+        match i {
+            None => self.layer(id, "Material", |l| l.mat = Material::default()),
+            Some(i) => { let m = stock::STUFF[i].mat; self.layer(id, "Material", |l| l.mat = m); }
+        }
+        self.again = None;
+    }
+
+    // ---- the whole picture ----
+
+    pub fn resize(&mut self, w: u32, h: u32, scale: bool) {
+        self.settle_down();
+        self.shape = None;
+        let max = self.gpu.max_size.min(16384);
+        let (w, h) = (w.clamp(1, max), h.clamp(1, max));
+        let (ow, oh) = (self.engine.state.w, self.engine.state.h);
+        if (w, h) == (ow, oh) { return; }
+        let model = self.has_model();
+        let scale = scale || model;
+        let crisp = self.crisp();
+        let mut next = self.engine.state.clone();
+        (next.w, next.h, next.sel) = (w, h, None);
+        let k = vec2(w as f32 / ow as f32, h as f32 / oh as f32);
+        let off = (vec2(w as f32, h as f32) - vec2(ow as f32, oh as f32)) * 0.5;
+        let off = off.floor();
+        for i in 0..next.layers.len() {
+            let l = self.engine.state.layers[i].clone();
+            let n = Rc::make_mut(&mut next.layers[i]);
+            let paint = matches!(l.kind, Kind::Paint);
+            n.cels = Rc::new(vec![Cel::Empty; next_count(w, h)]);
+            match &mut n.kind {
+                Kind::Vector(v) => for s in Rc::make_mut(v) { let (c, half, a) = (Vec2::from(s.c), Vec2::from(s.half), s.angle); if scale { s.width *= k.min_element(); s.place(c * k, half * k, a); } else { s.place(c + off, half, a); } },
+                Kind::Sticker(s) => if let Place::Flat { x, y, w, h, .. } = &mut Rc::make_mut(s).place { if scale { *x *= k.x; *y *= k.y; *w *= k.x; *h *= k.y; } else { *x += off.x; *y += off.y; } },
+                Kind::Paint => {}
+            }
+            if !paint { continue; }
+            let first = match l.cels.first() { Some(Cel::Solid(c)) if l.cels.iter().all(|x| matches!(x, Cel::Solid(d) if d == c)) => Some(*c), _ => None };
+            if let Some(c) = first && scale { n.cels = Rc::new(vec![Cel::Solid(c); next_count(w, h)]); continue; }
+            let px = self.engine.layer_pixels(&l);
+            let out = resample(&px, ow, oh, w, h, if scale { None } else { Some(off) }, crisp);
+            let cels = Rc::new(crate::engine::cels_from(&self.engine.pool, &next, &out));
+            Rc::make_mut(&mut next.layers[i]).cels = cels;
+        }
+        self.engine.change("Resize", |s| *s = next);
+        let ids: Vec<u32> = self.engine.state.layers.iter().filter(|l| !matches!(l.kind, Kind::Paint)).map(|l| l.id).collect();
+        for id in ids {
+            match self.engine.state.layers[self.engine.state.index(id).unwrap()].kind.clone() {
+                Kind::Vector(v) => { let mut c = vec![Cel::Empty; next_count(w, h)]; vector::raster(&self.engine.pool, &self.engine.state, &v, &mut c, None); self.engine.state.edit(id).unwrap().cels = Rc::new(c); }
+                _ => self.engine.draw_sticker(id),
+            }
+        }
+        self.fit(false);
+    }
+
+    // ---- the model ----
+
+    /// Another shape or another layout, with the paint carried over.
+    pub fn replace_mesh(&mut self, new: Mesh, label: &'static str) {
+        self.settle_down();
+        let Some(old) = self.engine.state.mesh.clone() else { return };
+        let (w, h) = (self.engine.state.w, self.engine.state.h);
+        let mut next = self.engine.state.clone();
+        next.sel = None;
+        let soft = !self.crisp();
+        if let transfer::Move::From(from) = transfer::plan(&old, &new, w, h) {
+            let owner = self.owners().unwrap();
+            for i in 0..next.layers.len() {
+                let l = self.engine.state.layers[i].clone();
+                if !matches!(l.kind, Kind::Paint) || l.is_blank() { continue; }
+                let one = match l.cels.first() { Some(Cel::Solid(c)) => l.cels.iter().all(|x| matches!(x, Cel::Solid(d) if d == c)), _ => false };
+                if one { continue; }
+                let px = transfer::carry(&self.engine.layer_pixels(&l), &from, &owner, w, h, soft);
+                Rc::make_mut(&mut next.layers[i]).cels = Rc::new(self.engine.cels_from(&px));
+            }
+        }
+        for l in &mut next.layers {
+            if let Kind::Sticker(s) = &l.kind && let Place::Model { at, .. } = s.place && let Some((p, n)) = transfer::follow(&old, &new, Vec3::from(at)) {
+                let mut s = (**s).clone();
+                if let Place::Model { at, normal, .. } = &mut s.place { *at = p.into(); *normal = n.into(); }
+                Rc::make_mut(l).kind = Kind::Sticker(Rc::new(s));
+            }
+        }
+        next.mesh = Some(Rc::new(new));
+        self.engine.change(label, |s| *s = next);
+        let ids: Vec<u32> = self.engine.state.layers.iter().filter(|l| matches!(l.kind, Kind::Sticker(_))).map(|l| l.id).collect();
+        for id in ids { self.engine.draw_sticker(id); }
+        self.engine.comp.forget();
+        self.send_layout();
+    }
+    pub fn unwrap(&mut self) {
+        let Some(m) = self.engine.state.mesh.clone() else { return };
+        self.settle_down();
+        let m = (*m).clone();
+        self.job("Unwrapping", move |_| News::Unwrapped(unwrap::unwrap(&m)));
+    }
+    pub fn creases(&mut self) {
+        let Some(m) = self.engine.state.mesh.clone() else { return };
+        self.settle_down();
+        let (m, w, h) = ((*m).clone(), self.engine.state.w, self.engine.state.h);
+        self.job("Shading creases", move |p| News::Creases(bake::creases(&m, w, h, 0.22, p), w, h));
+    }
+    pub(super) fn add_creases(&mut self, v: &[f32], w: u32, h: u32) {
+        if (w, h) != (self.engine.state.w, self.engine.state.h) || self.engine.stroking() { return; }
+        self.settle_down();
+        // A deep, slightly warm shade looks better than grey or black.
+        let px: Vec<u8> = v.iter().flat_map(|v| [46, 30, 52, ((1.0 - v).clamp(0.0, 1.0).powf(1.15) * 235.0) as u8]).collect();
+        let cels = Rc::new(self.engine.cels_from(&px));
+        self.engine.change("Shade creases", |s| {
+            let old = s.active;
+            if let Some(l) = s.layers.iter_mut().find(|l| l.name == tr("Crease shading")) { Rc::make_mut(l).cels = cels; return; }
+            s.active = s.layers.last().map_or(0, |l| l.id);
+            let l = s.add(tr("Crease shading"));
+            (l.cels, l.blend, l.opacity) = (cels, Blend::Multiply, 0.75);
+            s.active = old;
+        });
+        self.say(tr("Added as its own layer. Use its opacity to adjust the strength"));
+    }
+
+    // ---- shapes ----
+
+    pub fn shapes_now(&self) -> Option<&Rc<Vec<Shape>>> { match &self.engine.state.layer()?.kind { Kind::Vector(v) => Some(v), _ => None } }
+    /// Changes the shapes of the layer and draws anew only where something moved.
+    pub fn shapes(&mut self, label: &'static str, again: bool, f: impl FnOnce(&mut Vec<Shape>)) {
+        let Some(old) = self.shapes_now().cloned() else { return };
+        let mut new = (*old).clone();
+        f(&mut new);
+        if new == *old { return; }
+        let mut only = vec![];
+        let n = old.len().max(new.len());
+        for i in 0..n { let (a, b) = (old.get(i), new.get(i)); if a != b { for s in a.iter().chain(b.iter()) { self.engine.state.tiles_in(s.bounds(), &mut only); } } }
+        only.resize(self.engine.state.count(), false);
+        let id = self.engine.state.active;
+        let mut cels = (*self.engine.state.layer().unwrap().cels).clone();
+        vector::raster(&self.engine.pool, &self.engine.state, &new, &mut cels, Some(&only));
+        self.engine.adjust(label, again, |s| if let Some(l) = s.edit(id) { l.kind = Kind::Vector(Rc::new(new)); l.cels = Rc::new(cels); });
+    }
+    /// Goes to a layer that holds shapes; makes one if there is none here. Answers whether it is new.
+    pub fn shape_layer(&mut self) { if self.shapes_now().is_none() { self.engine.change("New shapes", |s| { s.add(tr("Shapes")).kind = Kind::Vector(Rc::default()); }); } }
+    pub fn add_shape(&mut self, s: Shape) { self.shape_layer(); self.shapes("Shape", false, |v| v.push(s)); self.shape = self.shapes_now().map(|v| v.len() - 1); }
+    pub fn shape_now(&self) -> Option<&Shape> { self.shapes_now()?.get(self.shape?) }
+    pub fn drop_shape(&mut self) { if let Some(i) = self.shape.take() { self.nodes = false; self.shapes("Delete shape", false, |v| { if i < v.len() { v.remove(i); } }); } }
+    pub fn shape_up(&mut self, up: bool) {
+        let (Some(i), Some(n)) = (self.shape, self.shapes_now().map(|v| v.len())) else { return };
+        let j = if up { (i + 1).min(n - 1) } else { i.saturating_sub(1) };
+        if i != j { self.shapes("Shape order", false, |v| v.swap(i, j)); self.shape = Some(j); }
+    }
+    /// The shapes of this layer as a sticker for the model.
+    pub fn shapes_to_sticker(&mut self) {
+        let Some(v) = self.shapes_now().cloned() else { return };
+        let name = self.engine.state.layer().unwrap().name.clone();
+        if let Some((w, h, px)) = vector::picture(&v, 1024) { self.keep_picture(Picture { name, w, h, px: Rc::new(px), id: crate::io::new_id() }, true); self.say(tr("Click to place your sticker")); }
+    }
+
+    // ---- stickers ----
+
+    pub fn sticker_now(&self) -> Option<Rc<Sticker>> { match &self.engine.state.layer()?.kind { Kind::Sticker(s) => Some(s.clone()), _ => None } }
+    pub fn sticker(&mut self, label: &'static str, again: bool, f: impl FnOnce(&mut Sticker)) {
+        let Some(s) = self.sticker_now() else { return };
+        let mut s = (*s).clone();
+        f(&mut s);
+        let id = self.engine.state.active;
+        self.engine.adjust(label, again, |st| if let Some(l) = st.edit(id) { l.kind = Kind::Sticker(Rc::new(s)); });
+        self.engine.draw_sticker(id);
+    }
+    pub fn add_sticker(&mut self, pic: Picture, place: Place, crisp: bool) {
+        let name = tr_name(&pic.name);
+        self.engine.change("Sticker", |s| { s.add(name).kind = Kind::Sticker(Rc::new(Sticker { picture: pic, place, mirror: false, crisp })); });
+        let id = self.engine.state.active;
+        self.engine.draw_sticker(id);
+    }
+
+    // ---- moving a part ----
+
+    pub fn take_up(&mut self) {
+        self.engine.finish();
+        self.frame = None;
+        match self.engine.state.layer().map(|l| l.kind.clone()) {
+            Some(Kind::Paint) => match self.engine.lift() { Some(r) => self.frame = Some(Frame::round(r)), None => self.say(tr("There is nothing on this layer to move")) },
+            _ => {}
+        }
+    }
+    pub fn paste(&mut self, name: &str, w: u32, h: u32, px: &[u8]) {
+        self.settle_down();
+        let r = self.engine.paste(name, w, h, px);
+        self.frame = Some(Frame::round(r));
+        self.tool = Tool::Move;
+        if self.pane() == Pane::Model { self.set.pane = Pane::Both; }
+    }
+    /// The lifted part, a sticker or a shape: goes to a new box.
+    pub fn place(&mut self, f: Frame, again: bool) {
+        if self.engine.lifted() {
+            let old = self.frame.replace(f);
+            if old != Some(f) { let straight = f.angle == 0.0; let same = self.crisp() || straight && (f.half * 2.0 - (f.half * 2.0).round()).abs().max_element() < 0.01 && old.is_some_and(|o| o.half == f.half); self.engine.place_lift(f.c, f.half, f.angle, same); }
+        } else if let Some(s) = self.sticker_now() {
+            if matches!(s.place, Place::Flat { .. }) { self.sticker("Move sticker", again, |s| s.place = Place::Flat { x: f.c.x, y: f.c.y, w: f.half.x, h: f.half.y, angle: f.angle }); }
+        } else if let Some(i) = self.shape { self.shapes("Move shape", again, |v| if let Some(s) = v.get_mut(i) { s.place(f.c, f.half, f.angle); }); }
+    }
+    /// What the box is around right now.
+    pub fn box_now(&self) -> Option<Frame> {
+        if self.engine.lifted() { return self.frame; }
+        if matches!(self.tool, Tool::Move | Tool::Sticker) && let Some(s) = self.sticker_now() && let Place::Flat { x, y, w, h, angle } = s.place { return Some(Frame { c: vec2(x, y), half: vec2(w, h), angle }); }
+        if self.tool == Tool::Shape || self.tool == Tool::Move { let s = self.shape_now()?; return Some(Frame { c: s.c.into(), half: s.half.into(), angle: s.angle }); }
+        None
+    }
+    pub fn turn(&mut self, by: f32) { if let Some(f) = self.box_now() { self.again = None; self.place(Frame { angle: f.angle + by, ..f }, false); } else if let Some(s) = self.sticker_now() && let Place::Model { normal, up, .. } = s.place { let q = glam::Quat::from_axis_angle(Vec3::from(normal), -by); self.sticker("Rotate sticker", false, |s| if let Place::Model { up: u, .. } = &mut s.place { *u = (q * Vec3::from(up)).into(); }); } }
+    pub fn flip(&mut self, across: bool) {
+        self.again = None;
+        if let Some(f) = self.box_now() { let k = if across { vec2(-1.0, 1.0) } else { vec2(1.0, -1.0) }; self.place(Frame { half: f.half * k, ..f }, false); }
+        else if self.sticker_now().is_some() { self.sticker("Flip sticker", false, |s| if let Place::Model { flip, up, .. } = &mut s.place { if across { *flip = !*flip; } else { *flip = !*flip; *up = up.map(|v| -v); } }); }
+    }
+
+    // ---- picking a part ----
+
+    pub fn select(&mut self, sel: Option<Selection>) { self.settle_down(); if sel.is_none() && self.engine.state.sel.is_none() { return; } self.engine.change("Selection", |s| s.sel = sel.map(Rc::new)); }
+    pub fn select_all(&mut self) { let (w, h) = (self.engine.state.w, self.engine.state.h); self.select(Selection::new(w, h, vec![255; (w * h) as usize])); }
+    pub fn select_not(&mut self) { let px = self.engine.picked().iter().map(|v| 255 - v).collect::<Vec<_>>(); let none = self.engine.state.sel.is_none(); let (w, h) = (self.engine.state.w, self.engine.state.h); self.select(if none { Selection::new(w, h, vec![255; px.len()]) } else { Selection::new(w, h, px) }); }
+    pub fn delete_part(&mut self) {
+        if self.engine.lifted() { self.engine.drop_lift(true); self.frame = None; }
+        if self.tool == Tool::Shape && self.shape.is_some() { self.drop_shape(); return; }
+        if self.sticker_now().is_some() { let id = self.engine.state.active; if self.engine.state.layers.len() > 1 { self.engine.change("Delete sticker", |s| s.remove(id)); } return; }
+        if !matches!(self.engine.state.layer().map(|l| &l.kind), Some(Kind::Paint)) { return; }
+        let m = self.engine.picked();
+        let ink = self.ink();
+        self.engine.fill("Clear", &m, &ink, 1.0, true);
+    }
+    /// The picked part (or all) of the layer as a picture of its own.
+    pub fn cut_out(&mut self) -> Option<(u32, u32, Vec<u8>)> {
+        self.settle_down();
+        let l = self.engine.state.layer()?.clone();
+        let px = self.engine.layer_pixels(&l);
+        let (w, h) = (self.engine.state.w as usize, self.engine.state.h as usize);
+        let sel = self.engine.state.sel.clone();
+        let [x0, y0, x1, y1] = sel.as_ref().map_or([0, 0, w as u32, h as u32], |s| s.rect).map(|v| v as usize);
+        let mut out = Vec::with_capacity((x1 - x0) * (y1 - y0) * 4);
+        for y in y0..y1 { for x in x0..x1 { let i = y * w + x; let a = px[i * 4 + 3] as u32 * sel.as_ref().map_or(255, |s| s.px[i] as u32) / 255; out.extend_from_slice(&[px[i * 4], px[i * 4 + 1], px[i * 4 + 2], a as u8]); } }
+        let _ = h;
+        Some(((x1 - x0) as u32, (y1 - y0) as u32, out))
+    }
+}
+
+/// Built-in stickers have names we know in both languages.
+pub fn tr_name(n: &str) -> String { stock::STICKERS.iter().chain(&stock::PATTERNS).find(|s| **s == n).map_or(n.to_string(), |s| tr(s).to_string()) }
+fn next_count(w: u32, h: u32) -> usize { (w.div_ceil(crate::engine::pool::TILE) * h.div_ceil(crate::engine::pool::TILE)) as usize }
+
+/// `off`: only more or less room around it; without, stretched to the new size.
+fn resample(px: &[u8], ow: u32, oh: u32, w: u32, h: u32, off: Option<Vec2>, crisp: bool) -> Vec<u8> {
+    let mut out = vec![0u8; (w * h * 4) as usize];
+    let at = |x: i64, y: i64| -> [f32; 4] { let i = (y.clamp(0, oh as i64 - 1) as usize * ow as usize + x.clamp(0, ow as i64 - 1) as usize) * 4; [px[i] as f32, px[i + 1] as f32, px[i + 2] as f32, px[i + 3] as f32] };
+    if let Some(o) = off {
+        for y in 0..h as i64 { for x in 0..w as i64 { let (a, b) = (x - o.x as i64, y - o.y as i64); if a >= 0 && b >= 0 && a < ow as i64 && b < oh as i64 { let i = ((b * ow as i64 + a) * 4) as usize; let j = ((y * w as i64 + x) * 4) as usize; out[j..j + 4].copy_from_slice(&px[i..i + 4]); } } }
+        return out;
+    }
+    let (kx, ky) = (ow as f32 / w as f32, oh as f32 / h as f32);
+    let cores = std::thread::available_parallelism().map_or(2, |n| n.get());
+    let rows = (h as usize).div_ceil(cores).max(1);
+    std::thread::scope(|s| for (n, part) in out.chunks_mut(rows * w as usize * 4).enumerate() {
+        let at = &at;
+        s.spawn(move || for (i, o) in part.chunks_exact_mut(4).enumerate() {
+            let (x, y) = ((i % w as usize) as f32 + 0.5, (n * rows + i / w as usize) as f32 + 0.5);
+            let (cx, cy) = (x * kx, y * ky);
+            if crisp { let c = at(cx as i64, cy as i64); for k in 0..4 { o[k] = c[k] as u8; } continue; }
+            // A tent as wide as the smaller of the two pixels asks for: sharp when growing, even when shrinking.
+            let (rx, ry) = (kx.max(1.0), ky.max(1.0));
+            let (mut c, mut t) = ([0.0f32; 4], 0.0);
+            for sy in (cy - 0.5 - ry).ceil() as i64..=(cy - 0.5 + ry).floor() as i64 { for sx in (cx - 0.5 - rx).ceil() as i64..=(cx - 0.5 + rx).floor() as i64 {
+                let k = (1.0 - (sx as f32 + 0.5 - cx).abs() / rx).max(0.0) * (1.0 - (sy as f32 + 0.5 - cy).abs() / ry).max(0.0);
+                let p = at(sx, sy);
+                for i in 0..3 { c[i] += p[i] * p[3] * k; } c[3] += p[3] * k; t += k;
+            } }
+            if c[3] > 0.0 { for k in 0..3 { o[k] = (c[k] / c[3] + 0.5) as u8; } o[3] = (c[3] / t + 0.5) as u8; }
+        });
+    });
+    out
+}

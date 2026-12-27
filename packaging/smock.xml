@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/x-smock"><comment>Smock painting</comment><comment xml:lang="vi">Bản vẽ Smock</comment><glob pattern="*.smock"/></mime-type>
+</mime-info>

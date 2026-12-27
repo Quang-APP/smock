@@ -1,0 +1,63 @@
+[package]
+name = "smock"
+version = "0.1.0"
+edition = "2024"
+description = "Smock: a light painting app for game art"
+license = "MIT"
+default-run = "smock"
+
+[lib]
+name = "smock"
+path = "src/lib.rs"
+
+[[bin]]
+name = "smock"
+path = "src/main.rs"
+
+[dependencies]
+winit = { version = "=0.31.0-beta.5", default-features = false, features = ["x11", "wayland", "wayland-dlopen"] }
+wgpu = { version = "30.0", default-features = false, features = ["std", "wgsl"] }
+egui = { version = "0.38.1", default-features = false }
+egui-wgpu = { version = "0.38.1", default-features = false }
+bytemuck = { version = "1.25", features = ["derive"] }
+png = "0.18"
+zune-jpeg = "0.5"
+lz4_flex = { version = "0.13", default-features = false, features = ["std", "safe-encode", "safe-decode"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tiny-skia = { version = "0.12", default-features = false, features = ["std", "simd"] }
+glam = { version = "0.30", features = ["bytemuck", "serde"] }
+pollster = "0.4"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+wgpu = { version = "30.0", default-features = false, features = ["vulkan"] }
+libc = "0.2"
+
+[target.'cfg(windows)'.dependencies]
+wgpu = { version = "30.0", default-features = false, features = ["vulkan", "dx12"] }
+
+[patch.crates-io]
+winit-wayland = { path = "vendor/winit-wayland" }
+winit-x11 = { path = "vendor/winit-x11" }
+winit-win32 = { path = "vendor/winit-win32" }
+
+[profile.release]
+opt-level = "s"
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true
+
+# Quick rebuilds while working on the app: cargo build --profile fast
+[profile.fast]
+inherits = "release"
+opt-level = 2
+lto = "off"
+codegen-units = 16
+incremental = true
+strip = false
+panic = "unwind"
+
+[profile.dev]
+opt-level = 1
+debug = "line-tables-only"
