@@ -29,6 +29,16 @@ Không cần xương thì bấm **Export** trong Smock, kéo file `…_painted.g
 
 Không dùng nút Blender cũng được: xuất .glb từ Blender, mở trong Smock. Khi bạn xuất đè lên file đó, Smock tự nhận hình mới và giữ nét vẽ.
 
+## Học vẽ ngay trong Smock
+
+1. Ở trang đầu bấm **Learn to draw** (tiếng Việt: **Học vẽ**), rồi **Start**. Nên đi từ bài 1.
+2. Mỗi bài: xem mẫu chạy, vẽ đè, rồi tự vẽ. App chỉ ra đúng một chỗ cần sửa mỗi lần.
+3. `Enter` là qua bước tiếp, `Ctrl+Z` bỏ nét vừa vẽ, `Esc` là thoát. Thoát lúc nào cũng được, lần sau học tiếp chỗ đang dở.
+4. **Practice** nhắc lại những thứ sắp quên. **Progress** cho xem mình tiến bộ tới đâu.
+5. Bài tự vẽ nào thích thì bấm nút tô màu để mang nét sang Smock tô tiếp.
+
+Hiện có chặng 1 (nét) và chặng 2 (hình khối), 37 bài. Thấy app chấm quá khó hay quá dễ thì nói mình chỉnh.
+
 ## Ảnh tham khảo cạnh tranh
 
 1. Trong app tham khảo, mở bảng ảnh rồi bấm nút mở trong Smock. Hoặc trong Smock bấm phím `R` rồi chọn bảng.
@@ -76,7 +86,7 @@ Bấm nút trên của bút, chuột phải, hoặc phím `C`. Chọn màu xong 
 
 ## Mã nguồn và GitHub
 
-Giải nén `smock-0.2.0-source.zip` vào chỗ bạn muốn giữ lâu dài, rồi:
+Giải nén `smock-0.3.0-source.zip` vào chỗ bạn muốn giữ lâu dài, rồi:
 
 ```sh
 ./up.sh

@@ -58,6 +58,8 @@ impl Studio {
         self.thumbs.clear();
         self.dialog = None;
         (self.tracing, self.quick, self.block, self.guide) = (false, None, None, Default::default());
+        // A picture that comes while the course is open, from Blender for example, puts the course away.
+        if let Some(c) = self.class.take() { c.store.save(); }
         self.refs_begin();
         self.engine.mirror = Mirror::default();
         self.sheet = Sheet::default();
