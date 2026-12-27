@@ -1,0 +1,43 @@
+# Smock
+
+A light painting app for game art, written in Rust. It paints on flat images and straight on low-poly models, draws editable vector shapes, and stays connected to Blender while you work. Linux and Windows. English and Vietnamese.
+
+Hướng dẫn tiếng Việt, từ Blender tới Godot: [HUONG-DAN.md](HUONG-DAN.md)
+
+## Build
+
+You need Rust 1.95 or newer from https://rustup.rs. On Ubuntu or Zorin also: `sudo apt install build-essential pkg-config`.
+
+```sh
+cargo run --release              # start it
+cargo test                       # the quick checks
+packaging/linux.sh               # dist/smock-VERSION-linux-x86_64.tar.gz
+packaging/windows.sh             # the Windows program and installer, from Linux
+```
+
+`packaging/windows.sh` needs `mingw-w64`, `nsis`, `zip` and `rustup target add x86_64-pc-windows-gnu`.
+
+For quicker builds while changing things: `cargo run --profile fast`.
+
+## Put it on GitHub
+
+`./up.sh` (on Windows `up.cmd`) merges an update file if there is one, commits, and pushes to a private repository. It asks before each step.
+
+## Where things are
+
+| Folder | What it holds |
+| --- | --- |
+| `src/engine` | Tiles, brushes, layers, blending on the GPU, undo |
+| `src/mesh` | Reading and writing .glb, unwrapping, keeping paint when a model changes, crease shading |
+| `src/studio` | What the tools do; files, export, settings |
+| `src/ui` | The interface: panels, icons and their motion, dialogs |
+| `src/vector.rs` | Shapes and SVG |
+| `src/link.rs`, `blender/` | The live connection to Blender, and the add-on |
+| `src/vi.txt` | All Vietnamese texts |
+| `vendor` | The window library, with better pen support. See `vendor/PATCHES.md` |
+
+The name is only in `src/brand.rs`, `Cargo.toml`, `blender/` and `packaging/`, so it is easy to change.
+
+## License
+
+MIT, see [LICENSE](LICENSE). What it is made with: [LICENSES.txt](LICENSES.txt).

@@ -1583,6 +1583,7 @@ dependencies = [
  "serde_json",
  "tiny-skia",
  "wgpu",
+ "windows-sys 0.61.2",
  "winit",
  "zune-jpeg",
 ]

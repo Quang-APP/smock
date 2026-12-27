@@ -40,6 +40,15 @@ pub struct BlenderPart { pub name: String, pub loops: u32, /// Blender's corner 
 struct Extra { typical: OnceLock<f32>, bvh: OnceLock<Bvh>, frame: OnceLock<(Vec3, Vec3)>, islands: OnceLock<(Vec<u32>, u32)>, pieces: OnceLock<(Vec<u32>, u32)> }
 
 impl Mesh {
+    /// Nothing about it changed that anybody could see.
+    pub fn same(&self, o: &Mesh) -> bool {
+        let (lo, hi) = self.bounds();
+        let near = (hi - lo).max_element() * 1e-5;
+        self.pos.len() == o.pos.len() && self.tri == o.tri && self.part == o.part && self.parts == o.parts
+            && self.pos.iter().zip(o.pos.iter()).all(|(a, b)| a.abs_diff_eq(*b, near))
+            && self.uv.len() == o.uv.len() && self.uv.iter().flatten().zip(o.uv.iter().flatten()).all(|(a, b)| a.abs_diff_eq(*b, 1e-5))
+            && self.normal.iter().flatten().zip(o.normal.iter().flatten()).all(|(a, b)| a.abs_diff_eq(*b, 1e-3))
+    }
     pub fn new(name: String, pos: Vec<Vec3>, tri: Vec<[u32; 3]>, uv: Vec<[Vec2; 3]>, normal: Vec<[Vec3; 3]>, part: Vec<u16>, parts: Vec<String>, from: Source) -> Self {
         Self { name, pos: pos.into(), tri: tri.into(), uv: uv.into(), normal: normal.into(), part: part.into(), parts: parts.into(), from, extra: Arc::default() }
     }

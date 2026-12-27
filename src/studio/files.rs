@@ -233,6 +233,7 @@ impl Studio {
     /// A changed model in place of the old one.
     pub fn adopt(&mut self, m: Mesh) {
         let Some(old) = self.engine.state.mesh.clone() else { return };
+        if m.same(&old) { return; }
         let m = if m.uv_state() == UvState::Good { m } else if m.len() == old.len() && m.pos.len() == old.pos.len() { m.with_uv((*old.uv).clone()) } else { unwrap::patch(&m).unwrap_or_else(|| unwrap::unwrap(&m)) };
         self.replace_mesh(m, "Update model");
     }

@@ -2,6 +2,7 @@
 name = "smock"
 version = "0.1.0"
 edition = "2024"
+rust-version = "1.95"
 description = "Smock: a light painting app for game art"
 license = "MIT"
 default-run = "smock"
@@ -35,6 +36,7 @@ libc = "0.2"
 
 [target.'cfg(windows)'.dependencies]
 wgpu = { version = "30.0", default-features = false, features = ["vulkan", "dx12"] }
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_UI_Controls_Dialogs", "Win32_UI_WindowsAndMessaging"] }
 
 [patch.crates-io]
 winit-wayland = { path = "vendor/winit-wayland" }

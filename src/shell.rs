@@ -110,9 +110,13 @@ impl App {
         { use winit::platform::windows::{CornerPreference, WindowAttributesWindows}; a = a.with_platform_attributes(Box::new(WindowAttributesWindows::default().with_undecorated_shadow(true).with_corner_preference(CornerPreference::Round))); }
         a = a.with_window_icon(icon());
         let win: Arc<dyn Window> = el.create_window(a).map_err(|e| e.to_string())?.into();
-        let inst = Gpu::instance();
-        let surface = inst.create_surface(Handle(win.clone(), el.owned_display_handle())).map_err(|e| e.to_string())?;
-        let gpu = Gpu::new(inst, Some(&surface))?;
+        let mut found = Err(String::new());
+        for w in Gpu::ways() {
+            let inst = Gpu::instance(w);
+            found = inst.create_surface(Handle(win.clone(), el.owned_display_handle())).map_err(|e| e.to_string()).and_then(|s| Ok((Gpu::new(inst, Some(&s))?, s)));
+            if found.is_ok() { break; }
+        }
+        let (gpu, surface) = found?;
         let cap = surface.get_capabilities(&gpu.adapter);
         use wgpu::{CompositeAlphaMode as A, PresentMode as P, TextureFormat as F};
         let format = [F::Bgra8Unorm, F::Rgba8Unorm].into_iter().find(|f| cap.formats.contains(f)).or(cap.formats.first().copied()).ok_or("this screen can't be drawn to")?;

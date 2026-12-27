@@ -18,12 +18,17 @@ pub const RGBA: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
 pub const MASK: wgpu::TextureFormat = wgpu::TextureFormat::R16Float;
 
 impl Gpu {
-    pub fn instance() -> wgpu::Instance {
-        let mut d = wgpu::InstanceDescriptor::new_without_display_handle();
-        d.backends = if cfg!(windows) { wgpu::Backends::DX12 | wgpu::Backends::VULKAN } else { wgpu::Backends::VULKAN };
-        if let Ok(b) = std::env::var("SMOCK_BACKEND") {
-            d.backends = if b.starts_with('d') { wgpu::Backends::DX12 } else { wgpu::Backends::VULKAN };
+    /// The ways to the graphics card, best first. Windows has a second one for when Vulkan is missing.
+    pub fn ways() -> Vec<wgpu::Backends> {
+        let all = [wgpu::Backends::VULKAN, wgpu::Backends::DX12];
+        match std::env::var("SMOCK_BACKEND") {
+            Ok(b) => vec![all[b.starts_with('d') as usize]],
+            Err(_) => all[..1 + cfg!(windows) as usize].to_vec(),
         }
+    }
+    pub fn instance(way: wgpu::Backends) -> wgpu::Instance {
+        let mut d = wgpu::InstanceDescriptor::new_without_display_handle();
+        d.backends = way;
         d.flags = if cfg!(debug_assertions) || std::env::var_os("SMOCK_VALIDATE").is_some() { wgpu::InstanceFlags::VALIDATION } else { wgpu::InstanceFlags::empty() };
         wgpu::Instance::new(d)
     }
@@ -66,7 +71,7 @@ impl Gpu {
     }
 
     /// Without a window: for tests and for tools.
-    pub fn headless() -> Arc<Self> { Self::new(Self::instance(), None).expect("no graphics driver") }
+    pub fn headless() -> Arc<Self> { Self::new(Self::instance(Self::ways()[0]), None).expect("no graphics driver") }
 
     pub fn texture(&self, w: u32, h: u32, layers: u32, mips: u32, samples: u32, format: wgpu::TextureFormat, usage: wgpu::TextureUsages) -> wgpu::Texture {
         self.device.create_texture(&wgpu::TextureDescriptor {
