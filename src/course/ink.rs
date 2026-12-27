@@ -37,8 +37,9 @@ pub fn band(p: &[Pos2], w: &[f32], c: Color32) -> Mesh {
     }
     m
 }
-pub fn stroke(p: &Painter, s: &Stroke, to: &dyn Fn(Vec2) -> Pos2, size: f32, c: Color32) {
+pub fn stroke(p: &Painter, s: &Stroke, to: &dyn Fn(Vec2) -> Pos2, scale: f32, c: Color32) {
     if s.dots.is_empty() { return; }
+    let size = scale * s.fat();
     // A little rounder than what came in, without moving it.
     let mut q = Vec::with_capacity(s.dots.len()); let mut w = Vec::with_capacity(s.dots.len());
     for (i, d) in s.dots.iter().enumerate() { let a = to(d.p); if i > 0 && i + 1 < s.dots.len() && q.last().is_some_and(|l: &Pos2| l.distance(a) < 0.7) { continue; } q.push(a); let n = [i.saturating_sub(1), i, (i + 1).min(s.dots.len() - 1)].iter().map(|j| s.dots[*j].k).sum::<f32>() / 3.0; w.push((size * width(n, s.mouse) * if s.soft { 0.7 } else { 1.0 }).max(0.9)); }
@@ -69,10 +70,11 @@ pub fn dot(p: &Painter, at: Pos2, r: f32, c: Color32) { p.circle_filled(at, r, c
 pub fn cross(p: &Painter, at: Pos2, r: f32, c: Color32) { for d in [egui::vec2(r, r), egui::vec2(r, -r)] { p.line_segment([at - d, at + d], egui::Stroke::new(1.6, c)); } }
 
 /// Strokes as a see-through picture, for the painting side of the app and for games.
-pub fn picture(strokes: &[Stroke], size: f32, side: u32) -> Option<(u32, u32, Vec<u8>)> {
+pub fn picture(strokes: &[Stroke], side: u32) -> Option<(u32, u32, Vec<u8>)> {
     use tiny_skia as sk;
     let all: Vec<Vec2> = strokes.iter().filter(|s| !s.soft).flat_map(|s| s.dots.iter().map(|d| d.p)).collect();
     if all.len() < 2 { return None; }
+    let size = strokes.iter().map(|s| s.fat()).fold(1.0, f32::max);
     let (lo, hi) = super::geo::bounds(all); let (lo, hi) = (lo - Vec2::splat(size * 2.0), hi + Vec2::splat(size * 2.0));
     let k = side as f32 / (hi - lo).max_element();
     let (w, h) = (((hi - lo).x * k).ceil().max(1.0) as u32, ((hi - lo).y * k).ceil().max(1.0) as u32);
@@ -81,7 +83,7 @@ pub fn picture(strokes: &[Stroke], size: f32, side: u32) -> Option<(u32, u32, Ve
     for s in strokes.iter().filter(|s| !s.soft) { for d in s.dots.windows(2) {
         let (a, b) = ((d[0].p - lo) * k, (d[1].p - lo) * k);
         let mut pb = sk::PathBuilder::new(); pb.move_to(a.x, a.y); pb.line_to(b.x + 0.01, b.y); let Some(path) = pb.finish() else { continue };
-        m.stroke_path(&path, &paint, &sk::Stroke { width: size * k * (width(d[0].k, s.mouse) + width(d[1].k, s.mouse)) * 0.5, line_cap: sk::LineCap::Round, ..Default::default() }, sk::Transform::identity(), None);
+        m.stroke_path(&path, &paint, &sk::Stroke { width: s.fat() * k * (width(d[0].k, s.mouse) + width(d[1].k, s.mouse)) * 0.5, line_cap: sk::LineCap::Round, ..Default::default() }, sk::Transform::identity(), None);
     } }
     let px = m.pixels().iter().flat_map(|p| { let c = p.demultiply(); [c.red(), c.green(), c.blue(), c.alpha()] }).collect();
     let _ = (pos2(0., 0.), vec2(0., 0.));

@@ -20,7 +20,6 @@ impl Studio {
                 c.store.save(); self.class = None;
                 let side = w.max(h) + 96;
                 self.new_picture(side, side, false, false);
-                self.add_layer();
                 self.paste(tr("Lines"), w, h, &px);
                 self.go(Tool::Brush);
                 if let Some(l) = self.engine.state.layers.first().map(|l| l.id) { self.pick_layer(l); }

@@ -110,7 +110,7 @@ impl Run {
     fn back(&self, p: Pos2) -> Vec2 { let k = self.scale(); let q = (p - self.rect.center()) / k; Vec2::from_angle(-self.lie.turn).rotate((vec2(q.x, q.y) - self.lie.at) / self.lie.zoom) + PAGE * 0.5 }
     fn judged(&self) -> bool { matches!(self.is(), Step::Drill { .. }) }
     fn over_model(&self, q: Vec2) -> bool { self.page.form.as_ref().is_some_and(|f| f.turn && q.x < 590.0 && (self.phase == Phase::Draw && self.strokes.is_empty())) }
-    pub fn press(&mut self, p: Pos2, kind: u8, k: f32, mouse: bool, t: f64) {
+    pub fn press(&mut self, p: Pos2, kind: u8, k: f32, mouse: bool, t: f64, wide: f32) {
         self.from = p; self.lie_to = None;
         let q = self.back(p);
         if !q.is_finite() { return; }
@@ -120,7 +120,7 @@ impl Run {
         if self.phase != Phase::Draw { return; }
         if kind == 2 || self.rub { self.hold = Hold::Rub; self.rub_at(q); return; }
         self.hold = Hold::Ink; self.begun = t;
-        self.now = Some(Stroke { dots: vec![Dot { p: q, k: if mouse { 0.5 } else { k }, t: 0.0 }], mouse, tries: self.passes.0, soft: false });
+        self.now = Some(Stroke { dots: vec![Dot { p: q, k: if mouse { 0.5 } else { k }, t: 0.0 }], mouse, tries: self.passes.0, soft: false, wide });
     }
     pub fn moved(&mut self, p: Pos2, k: f32, t: f64) {
         let d = p - self.from;
@@ -261,7 +261,7 @@ impl Run {
         if let Some(l) = self.lie_to { let u = 1.0 - (-dt * 14.0).exp(); self.lie = Lie { at: self.lie.at.lerp(l.at, u), zoom: self.lie.zoom + (l.zoom - self.lie.zoom) * u, turn: self.lie.turn + (l.turn - self.lie.turn) * u }; if self.lie.at.length() < 0.3 && (self.lie.zoom - 1.0).abs() < 0.002 && self.lie.turn.abs() < 0.002 || motion::calm() { self.lie = l; self.lie_to = None; } ctx.request_repaint(); }
         let p = ui.painter().with_clip_rect(rest);
         p.rect_filled(rest, 14.0, PAPER);
-        if self.finished { self.end(ui, &p, s); } else { self.paper(ui, &p, s); }
+        if self.finished { self.end(ui, &p, s); } else { self.paper(ui, &p); }
         self.coach(ui, left, s, wish);
         // All strokes are there: a breath to look at them, then the answer.
         if self.phase == Phase::Draw && self.judged() && self.hold == Hold::None && self.since != 0.0 && !self.page.aims.is_empty() && self.owner.iter().all(|o| o.is_some()) {
@@ -292,12 +292,11 @@ impl Run {
         p.add(egui::Shape::mesh(mesh));
     }
 
-    fn paper(&mut self, ui: &Ui, p: &egui::Painter, s: &Store) {
+    fn paper(&mut self, ui: &Ui, p: &egui::Painter) {
         let ctx = ui.ctx().clone();
         let k = self.scale() * self.lie.zoom;
         let me = (self.rect, self.lie);
         let to = move |q: Vec2| { let c = PAGE * 0.5; let z = Vec2::from_angle(me.1.turn).rotate(q - c) * me.1.zoom + me.1.at; me.0.center() + ev(z.x, z.y) * (me.0.width() / PAGE.x) };
-        let size = s.p.width * k;
         if self.lie != FLAT { p.rect_stroke(Rect::from_two_pos(to(Vec2::ZERO), to(PAGE)), 0.0, egui::Stroke::NONE, egui::StrokeKind::Inside); let q = [Vec2::ZERO, vec2(PAGE.x, 0.0), PAGE, vec2(0.0, PAGE.y), Vec2::ZERO]; line(p, &q, &to, 1.2, GREY, 1.0); }
         match self.steps[self.step].clone() {
             Step::Learn { scene, with, .. } => {
@@ -361,8 +360,8 @@ impl Run {
             for [x, y, d] in cells { if d < far { let q = [vec2(x, y), vec2(x + 5.0, y), vec2(x + 5.0, y + 5.0), vec2(x, y + 5.0)].map(&to); let i = m.vertices.len() as u32; for z in q { m.colored_vertex(z, c); } m.add_triangle(i, i + 1, i + 2); m.add_triangle(i, i + 2, i + 3); } }
             p.add(egui::Shape::mesh(m));
         }
-        for (i, st) in self.strokes.iter().enumerate() { let c = if self.phase == Phase::Guess { if self.guess == Some(i) { INK } else { see(INK, 0.55) } } else { see(INK, 1.0 - 0.35 * u) }; stroke(p, st, &to, size, c); }
-        if let Some(st) = &self.now { stroke(p, st, &to, size, INK); if self.mirror { let mut t = st.clone(); for d in &mut t.dots { d.p.x = PAGE.x - d.p.x; } stroke(p, &t, &to, size, INK); } }
+        for (i, st) in self.strokes.iter().enumerate() { let c = if self.phase == Phase::Guess { if self.guess == Some(i) { INK } else { see(INK, 0.55) } } else { see(INK, 1.0 - 0.35 * u) }; stroke(p, st, &to, k, c); }
+        if let Some(st) = &self.now { stroke(p, st, &to, k, INK); if self.mirror { let mut t = st.clone(); for d in &mut t.dots { d.p.x = PAGE.x - d.p.x; } stroke(p, &t, &to, k, INK); } }
         // Tapped points show where they landed.
         if matches!(self.page.aims.first(), Some(Aim::Tap(_))) { for (i, a) in self.page.aims.iter().enumerate() { if let (Aim::Tap(q), Some(o)) = (a, self.owner[i]) { let d = self.strokes[o].dots[0].p; line(p, &[*q, d], &to, 1.5 * k, see(RED, 0.7), 1.0); p.circle_stroke(to(*q), 6.0 * k, egui::Stroke::new(1.4, BLUE)); dot(p, to(d), 3.4 * k, INK); } } }
         if done && let Some(v) = &self.verdict {
@@ -455,11 +454,11 @@ impl Run {
         if self.phase == Phase::Show && !self.moves.is_empty() && !self.finished { let mut v = self.slow; if pick(&mut d, &mut v, &[(false, say2("Normal", "Bình thường")), (true, say2("Slow", "Chậm"))], w) { self.slow = v; } let long = self.demo_long(); let mut c = self.clock.min(long); if slide(&mut d, &mut c, Slide { name: "", min: 0.0, max: long, curve: false, show: &|_| String::new() }, w).changed() { self.clock = c; self.playing = false; z = true; } }
         let _ = z;
         if matches!(step, Step::Free { .. }) && done && !self.finished {
-            let mut take = |f: fn(u32, u32, Vec<u8>) -> Wish| if let Some((a, b, c)) = super::ink::picture(&self.strokes, s.p.width, 1024) { *wish = Some(f(a, b, c)); };
-            if button_w(&mut d, Some(icons::PALETTE), say2("Colour it in Smock", "Tô màu trong Smock"), false, Some(w)).clicked() { take(Wish::Paint); }
+            let mut take = |f: fn(u32, u32, Vec<u8>) -> Wish| if let Some((a, b, c)) = super::ink::picture(&self.strokes, 1024) { *wish = Some(f(a, b, c)); };
+            if button_w(&mut d, Some(icons::PALETTE), say2("Colour it in Smock", "Tô màu trong Smock"), false, Some(w)).clicked() { take(Wish::Paint); go = true; }
             if button_w(&mut d, Some(icons::EXPORT), say2("Save as picture…", "Lưu thành ảnh…"), false, Some(w)).clicked() { take(Wish::Save); }
         }
-        if self.phase == Phase::Draw && !self.finished && !matches!(step, Step::Key { .. }) { d.horizontal(|d| { d.spacing_mut().item_spacing.x = 4.0; if d.add_enabled_ui(!self.strokes.is_empty(), |d| tool(d, icons::UNDO, false, 32.0, &format!("{}\nCtrl+Z", say2("Undo", "Hoàn tác")))).inner.clicked() { self.key(Act::Undo, s); } if self.page.aims.is_empty() { if tool(d, icons::BRUSH, !self.rub, 32.0, &format!("{}\nB", say2("Pen", "Bút"))).clicked() { self.rub = false; } if tool(d, icons::ERASER, self.rub, 32.0, &format!("{}\nE", say2("Eraser", "Tẩy"))).clicked() { self.rub = true; } } if matches!(step, Step::Free { .. }) && tool(d, icons::MIRROR, self.mirror, 32.0, &format!("{}\nH", say2("Symmetry", "Đối xứng"))).clicked() { self.mirror = !self.mirror; } }); }
+        if self.phase == Phase::Draw && !self.finished && !matches!(step, Step::Key { .. }) { d.add_space(4.0); d.allocate_ui_with_layout(ev(w, 32.0), egui::Layout::left_to_right(egui::Align::Center), |d| { d.spacing_mut().item_spacing.x = 4.0; if d.add_enabled_ui(!self.strokes.is_empty(), |d| tool(d, icons::UNDO, false, 32.0, &format!("{}\nCtrl+Z", say2("Undo", "Hoàn tác")))).inner.clicked() { self.key(Act::Undo, s); } if self.page.aims.is_empty() { if tool(d, icons::BRUSH, !self.rub, 32.0, &format!("{}\nB", say2("Pen", "Bút"))).clicked() { self.rub = false; } if tool(d, icons::ERASER, self.rub, 32.0, &format!("{}\nE", say2("Eraser", "Tẩy"))).clicked() { self.rub = true; } } if matches!(step, Step::Free { .. }) && tool(d, icons::MIRROR, self.mirror, 32.0, &format!("{}\nH", say2("Symmetry", "Đối xứng"))).clicked() { self.mirror = !self.mirror; } }); }
         if go { self.next(s); }
     }
     fn end(&mut self, ui: &Ui, p: &egui::Painter, s: &Store) {

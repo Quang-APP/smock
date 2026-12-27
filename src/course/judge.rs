@@ -10,8 +10,10 @@ pub struct Dot { pub p: Vec2, pub k: f32, pub t: f32 }
 #[derive(Clone, PartialEq, Debug, Default, Serialize, Deserialize)]
 pub struct Stroke { pub dots: Vec<Dot>, pub mouse: bool, /// How often the hand went over the place before the pen came down.
     pub tries: u8, /// Light pencil under the drawing.
-    pub soft: bool }
+    #[serde(default)] pub soft: bool, /// Thickness of the pen on the page; nothing means the usual one.
+    #[serde(default)] pub wide: f32 }
 impl Stroke {
+    pub fn fat(&self) -> f32 { if self.wide > 0.0 { self.wide } else { 4.5 } }
     pub fn way(&self) -> Vec<Vec2> { self.dots.iter().map(|d| d.p).collect() }
     pub fn long(&self) -> f32 { self.dots.windows(2).map(|w| w[0].p.distance(w[1].p)).sum() }
     pub fn secs(&self) -> f32 { self.dots.last().map_or(0.0, |d| d.t) - self.dots.first().map_or(0.0, |d| d.t) }
@@ -367,6 +369,12 @@ pub fn figure(parts: &[Part], strokes: &[&Stroke], fixed: bool, band: f32) -> Ve
         // Crossing a little is fine: only a real hole counts.
         let hole = nearest_line(segs[x.0].unwrap(), segs[y.0].unwrap());
         if hole > 9.0 * band + unit * 0.012 { gaps += 1; }
+    } } }
+    // The same where a side runs into a rim.
+    for x in &ends { for i in 0..parts.len() { if let Line::Round(..) = &parts[i].line && parts[i].need == Need::Must && parts[i].of == parts[x.0].of && !mine[i].is_empty() && nearest(&parts[i].line.points(), x.1).0.distance(x.1) < 1.0 {
+        let (p, q) = segs[x.0].unwrap(); let near = if x.2 == p { p } else { q }; let far = if x.2 == p { q } else { p };
+        let hole = mine[i].iter().flat_map(|m| m.p.iter()).map(|m| nearest(&[near.lerp(far, 0.25), near], *m).0.distance(*m)).fold(f32::MAX, f32::min);
+        if hole > 10.0 * band + unit * 0.015 { gaps += 1; }
     } } }
     if gaps > 0 { found.push((0.9 + 0.25 * gaps as f32, Fault::Gap, None)); }
     // A hand that trembles: how far the lines lie from their own smoothed way.

@@ -29,7 +29,7 @@ impl Hand {
             let h = if u > 0.94 { self.hook * (u - 0.94) / 0.06 * (l / 300.0).min(1.5) } else { 0.0 };
             Dot { p: e[i] + a.lerp(b, u) + d * (w + bow * 4.0 * u * (1.0 - u) + h), k: 0.5 + 0.1 * r.bell().clamp(-1.0, 1.0) * 0.3, t }
         }).collect();
-        Stroke { dots, mouse: false, tries: 2, soft: false }
+        Stroke { dots, mouse: false, tries: 2, ..Default::default() }
     }
 }
 

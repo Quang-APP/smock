@@ -33,7 +33,7 @@ impl Class {
     pub fn open(dir: std::path::PathBuf) -> Self { Self { store: Store::open(dir), run: None, page: front::Page::Path, wish: None, paper: None, works: None } }
     pub fn over(&self, p: Pos2) -> bool { self.run.as_ref().is_some_and(|r| r.drawable()) && self.paper.is_some_and(|r| r.contains(p)) }
     /// A button or the pen went down. `kind` 0: draws, 1: moves the page, 2: rubs out.
-    pub fn press(&mut self, p: Pos2, kind: u8, k: f32, mouse: bool, t: f64) { if let Some(r) = &mut self.run { r.press(p, kind, k, mouse, t); } }
+    pub fn press(&mut self, p: Pos2, kind: u8, k: f32, mouse: bool, t: f64) { if let Some(r) = &mut self.run { r.press(p, kind, k, mouse, t, self.store.p.width); } }
     pub fn moved(&mut self, p: Pos2, k: f32, t: f64) { if let Some(r) = &mut self.run { r.moved(p, k, t); } }
     pub fn release(&mut self) { if let Some(r) = &mut self.run { r.release(&self.store); } }
     pub fn hover(&mut self, p: Pos2) { if let Some(r) = &mut self.run { r.hover(p); } }
