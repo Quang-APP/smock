@@ -124,6 +124,7 @@ pub fn pose(b: &Bag, r: &mut Rng) -> (Cam, Mat4) {
 fn form(b: &Bag, r: &mut Rng) -> Form {
     let name = pick(b, &["box"], r);
     let (cam, turn) = pose(b, r);
+    let cam = if matches!(name, "slime" | "ball2") { Cam { yaw: r.to(0.18, 0.72) * r.sign(), pitch: if b.text("pose", "stand") == "high" { r.to(0.4, 0.62) } else { r.to(0.12, 0.42) * r.sign() }, ..cam } } else { cam };
     let model = model(name, r).turned(turn);
     let view = fit(&model, cam, vec2(300.0, 400.0), 230.0);
     let parts = parts(&model, &view);

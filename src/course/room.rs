@@ -113,6 +113,7 @@ impl Run {
     pub fn press(&mut self, p: Pos2, kind: u8, k: f32, mouse: bool, t: f64) {
         self.from = p; self.lie_to = None;
         let q = self.back(p);
+        if !q.is_finite() { return; }
         if kind == 1 || self.space { self.hold = if self.shift { Hold::Turn } else { Hold::Pan }; return; }
         if matches!(self.is(), Step::Learn { .. }) || self.over_model(q) { self.hold = Hold::Model; return; }
         if self.phase == Phase::Guess { self.guess = self.strokes.iter().enumerate().map(|(i, s)| (i, nearest(&s.way(), q).0.distance(q))).filter(|d| d.1 < 60.0).min_by(|a, b| a.1.total_cmp(&b.1)).map(|d| d.0); return; }
@@ -150,7 +151,7 @@ impl Run {
         let i = self.strokes.len() - 1;
         let tap = matches!(self.page.aims[0], Aim::Tap(_));
         let to = if tap { Some(self.tapped).filter(|n| *n < self.page.aims.len()) } else { let st = &self.strokes[i]; (0..self.page.aims.len()).filter(|a| self.owner[*a].is_none()).map(|a| (a, self.page.aims[a].far(st))).filter(|d| d.1 < 1.6).min_by(|a, b| a.1.total_cmp(&b.1)).map(|d| d.0) };
-        let Some(a) = to else { if std::env::var_os("SMOCK_DEBUG").is_some() { println!("      stroke {i} fits nothing: {:?} long {} owners {:?}", self.page.aims.iter().map(|a| a.far(&self.strokes[i])).collect::<Vec<_>>(), self.strokes[i].long(), self.owner); } return };
+        let Some(a) = to else { return };
         self.owner[a] = Some(i);
         self.looks[a] = Some(look(&self.page.aims[a], &self.strokes[i], self.band(s)));
         self.tapped += 1;
@@ -275,8 +276,8 @@ impl Run {
     fn model(&mut self, ctx: &egui::Context, p: &egui::Painter, m: &Model, v: &View, light: &Light, shade: f32, alpha: f32, stamp: u64) {
         // Only the square around the model is worked out, at the size it is shown.
         let half = 330.0f32; let c = v.at;
-        let px = ((half * 2.0 * self.scale() * p.ctx().pixels_per_point()) as usize).clamp(120, 460);
-        if self.drawn != Some((v.cam, stamp)) || self.tex.is_none() {
+        let px = ((half * 2.0 * self.scale() * p.ctx().pixels_per_point()) as usize).clamp(120, if self.playing || self.hold == Hold::Model { 360 } else { 460 });
+        let stamp = stamp * 1000 + px as u64; if self.drawn != Some((v.cam, stamp)) || self.tex.is_none() {
             let k = px as f32 / (half * 2.0);
             let data = super::solid::picture(m, &View { cam: v.cam, at: (v.at - (c - Vec2::splat(half))) * k, size: v.size * k }, light, px, px);
             let img = egui::ColorImage::from_rgba_unmultiplied([px, px], &data);

@@ -13,7 +13,7 @@ ask Do the balls look round, or do the bands cut across like a flat line? | Qu�
 
 lesson ball slime | A ball from any side | Quả cầu từ mọi phía
 goal Show where a ball is looking. | Cho thấy quả cầu đang nhìn về đâu.
-learn spin shape=ball2 swing=1.4 speed=0.6 nod=0.5 | Two bands that cross give the ball a front. Where they meet is its nose. Look up, look down: the bands open and close. | Hai sợi dây cắt nhau cho quả cầu một mặt trước. Chỗ cắt là cái mũi. Ngước lên, cúi xuống thì dây mở ra khép lại.
+learn spin shape=ball2 swing=0.9 speed=0.6 nod=0.5 pitch=0.1 | Two bands that cross give the ball a front. Where they meet is its nose. Look up, look down: the bands open and close. | Hai sợi dây cắt nhau cho quả cầu một mặt trước. Chỗ cắt là cái mũi. Ngước lên, cúi xuống thì dây mở ra khép lại.
 drill form shape=ball2 help=over demo=1 pose=stand | The round first, then the two bands. | Vẽ vòng tròn trước, rồi tới hai sợi dây.
 drill form shape=ball2 turn=1 rounds=2 | The model is on the left. Turn it as you like, then draw it on the right. | Mẫu ở bên trái. Xoay tùy ý, rồi vẽ ở bên phải.
 drill form shape=ball2 back=1 rounds=2 pose=high | Seen from above now. | Giờ nhìn từ trên xuống.
@@ -22,7 +22,7 @@ ask Can you tell where each one looks? | Nhìn có biết mỗi quả đang nhì
 
 lesson slime slime | A face on a ball | Khuôn mặt trên quả cầu
 goal Put a face on a round form so that it sits there. | Đặt khuôn mặt lên khối tròn sao cho nó dính vào khối.
-learn spin shape=slime swing=1.2 speed=0.55 nod=0.4 | The eyes ride on the band. When the head turns away, the far eye gets narrower and comes closer to the edge. This is how every game character's face works. | Hai mắt nằm trên sợi dây. Khi đầu quay đi, mắt ở xa hẹp lại và sát mép hơn. Mặt nhân vật game nào cũng theo cách này.
+learn spin shape=slime swing=0.95 speed=0.55 nod=0.4 pitch=0.1 | The eyes ride on the band. When the head turns away, the far eye gets narrower and comes closer to the edge. This is how every game character's face works. | Hai mắt nằm trên sợi dây. Khi đầu quay đi, mắt ở xa hẹp lại và sát mép hơn. Mặt nhân vật game nào cũng theo cách này.
 drill form shape=slime help=over demo=1 | Ball, bands, eyes, mouth. | Khối cầu, dây, mắt, miệng.
 drill form shape=slime turn=1 rounds=2 back=1 | Turn it, then draw it. Bands before the face. | Xoay rồi vẽ. Dây trước, mặt sau.
 free form=slime | Your own slime with three moods: happy, angry, asleep. All looking somewhere else. | Slime của bạn với ba tâm trạng: vui, giận, ngủ. Mỗi con nhìn một hướng.
@@ -40,7 +40,7 @@ ask Are the four edges of one direction close to parallel? | Các cạnh cùng h
 
 lesson box axle | The box: edges come together | Cái hộp: cạnh chụm dần
 goal Draw a box that stands right in space. | Vẽ cái hộp đứng đúng trong không gian.
-learn spin families=1 extend=1 swing=0.55 speed=0.45 dist=3.6 fov=0.95 size=200 | Make the edges longer and you see it: lines that go away from you run towards one point. That's why the back of a box is a little smaller than the front. | Kéo dài các cạnh ra là thấy ngay: những đường đi ra xa đều chạy về một điểm. Vì vậy mặt sau của hộp nhỏ hơn mặt trước một chút.
+learn spin families=1 extend=1 swing=0.55 speed=0.45 dist=4 size=140 | Make the edges longer and you see it: lines that go away from you run towards one point. That's why the back of a box is a little smaller than the front. | Kéo dài các cạnh ra là thấy ngay: những đường đi ra xa đều chạy về một điểm. Vì vậy mặt sau của hộp nhỏ hơn mặt trước một chút.
 drill form help=over demo=1 | Feel how the far ends come together. | Để ý hai đầu ở xa chụm lại thế nào.
 drill form help=dots | Only the corners now. | Giờ chỉ còn các góc.
 drill form turn=1 rounds=3 back=1 | Turn the box, look, then draw it beside. If two edges spread apart going away, that's the thing to fix. | Xoay hộp, nhìn kỹ, rồi vẽ bên cạnh. Nếu hai cạnh đi ra xa mà loe ra thì đó là chỗ cần sửa.

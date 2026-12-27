@@ -310,7 +310,7 @@ pub fn figure(parts: &[Part], strokes: &[&Stroke], fixed: bool, band: f32) -> Ve
     for p in &pieces { if let Some((i, c)) = now.iter().map(|l| cost(l, p, unit)).enumerate().min_by(|a, b| a.1.total_cmp(&b.1)) && c < unit * 0.16 { mine[i].push(p); } }
     let mut found: Vec<(f32, Fault, Option<usize>)> = vec![];
     let cover = |i: usize| -> f32 { let e = even(&now[i].points(), 24); (0..24).filter(|j| { let (q, d) = (e[*j], (e[(j + 1).min(23)] - e[(*j).max(1) - 1]).normalize_or_zero()); mine[i].iter().any(|p| nearest(&p.p, q).0.distance(q) < unit * 0.1) || pieces.iter().any(|p| { let (n, u) = nearest(&p.p, q); if n.distance(q) > unit * 0.06 { return false; } let k = ((u * (p.p.len() - 1) as f32) as usize).min(p.p.len().max(2) - 2); (p.p[(k + 1).min(p.p.len() - 1)] - p.p[k]).normalize_or_zero().perp_dot(d).abs() < 0.42 }) }).count() as f32 / 24.0 };
-    let missing: Vec<usize> = must.iter().copied().filter(|i| long(&now[*i].points()) > unit * 0.07 && cover(*i) < 0.45).collect();
+    let missing: Vec<usize> = must.iter().copied().filter(|i| long(&now[*i].points()) > unit * 0.09 && cover(*i) < 0.38).collect();
     if missing.len() * 5 > must.len() * 2 { let mut v = none(if missing.len() * 10 > must.len() * 7 { Fault::Unread } else { Fault::Missing(missing.len() as u32) }, 2.5, right); if let Some(Fault::Missing(_)) = v.fault { v.wrong = missing.iter().map(|i| moved(&parts[*i].line, &level_sim)).collect(); } return v; }
     if !missing.is_empty() { found.push((1.3 + 0.35 * missing.len() as f32, Fault::Missing(missing.len() as u32), None)); }
     // Straight lines as they were drawn: from end to end.
@@ -369,6 +369,9 @@ pub fn figure(parts: &[Part], strokes: &[&Stroke], fixed: bool, band: f32) -> Ve
         if hole > 9.0 * band + unit * 0.012 { gaps += 1; }
     } } }
     if gaps > 0 { found.push((0.9 + 0.25 * gaps as f32, Fault::Gap, None)); }
+    // A hand that trembles: how far the lines lie from their own smoothed way.
+    let mut shake: Vec<f32> = strokes.iter().filter(|s| s.long() > 90.0).map(|s| { let w = s.way(); let e = even(&w, ((s.long() / 3.0) as usize).clamp(24, 900)); let k = 5; let n = e.len(); let r = (k..n - k).map(|i| (e[i] - e[i - k..=i + k].iter().copied().sum::<Vec2>() / (2 * k + 1) as f32).length_squared()).sum::<f32>() / (n - 2 * k) as f32; r.sqrt() }).collect();
+    if !shake.is_empty() { shake.sort_by(f32::total_cmp); let pace = strokes.iter().map(|s| s.long()).sum::<f32>() / strokes.iter().map(|s| s.secs()).sum::<f32>().max(0.05); found.push((shake[shake.len() / 2] / (1.15 * band), if pace < SLOW { Fault::Slow } else { Fault::Shaky }, None)); }
     let bad: Vec<_> = found.iter().filter(|f| f.0 > 1.0).collect();
     let top = found.iter().map(|f| f.0).fold(0.0, f32::max);
     // The mean of the three worst says more about a drawing than one slip.

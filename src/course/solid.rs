@@ -258,7 +258,7 @@ impl Solid {
 pub struct Light { pub dir: Vec3, pub fill: f32, /// 0: smooth. Otherwise that many even steps.
     pub steps: u8, /// A shadow on the ground at this height.
     pub floor: Option<f32> }
-impl Default for Light { fn default() -> Self { Self { dir: vec3(-0.5, 0.9, 0.62), fill: 0.46, steps: 0, floor: None } } }
+impl Default for Light { fn default() -> Self { Self { dir: vec3(-0.5, 0.9, 0.62), fill: 0.54, steps: 0, floor: None } } }
 
 /// A picture of the model, on nothing. Drawn on the processor; it is small and only drawn when something moved.
 pub fn picture(m: &Model, v: &View, light: &Light, w: usize, h: usize) -> Vec<u8> {
@@ -267,7 +267,7 @@ pub fn picture(m: &Model, v: &View, light: &Light, w: usize, h: usize) -> Vec<u8
     let mut z = vec![f32::MAX; ww * hh];
     let mut col = vec![[0f32; 3]; ww * hh];
     // For drawing from, the light stands behind the left shoulder, wherever one looks from.
-    let l = if light.floor.is_none() && light.steps == 0 { let (r, u, f) = v.cam.axes(); (u * 0.85 - r * 0.55 - f * 0.4).normalize() } else { light.dir.normalize() };
+    let l = if light.floor.is_none() && light.steps == 0 { let (r, u, f) = v.cam.axes(); (u * 0.72 - r * 0.42 - f * 0.62).normalize() } else { light.dir.normalize() };
     let eye = v.cam.eye();
     let shade = |n: Vec3, p: Vec3, tone: [f32; 3]| {
         let n = if n.dot(eye - p) < 0.0 { -n } else { n };
@@ -283,7 +283,7 @@ pub fn picture(m: &Model, v: &View, light: &Light, w: usize, h: usize) -> Vec<u8
         if area.abs() < 1e-6 { return; }
         let (lo, hi) = bounds(s.iter().map(|s| s.truncate()));
         let (x0, x1, y0, y1) = (lo.x.floor().max(0.0) as usize, (hi.x.ceil().max(0.0) as usize).min(ww), lo.y.floor().max(0.0) as usize, (hi.y.ceil().max(0.0) as usize).min(hh));
-        for y in y0..y1 { for x in x0..x1 {
+        for y in y0..y1 { let (x0, x1) = span(&[s[0].truncate(), s[1].truncate(), s[2].truncate()], y as f32 + 0.5, x0, x1); for x in x0..x1 {
             let p = vec2(x as f32 + 0.5, y as f32 + 0.5);
             let b = [0, 1, 2].map(|i| { let (a, c) = (s[(i + 1) % 3].truncate(), s[(i + 2) % 3].truncate()); (c - a).perp_dot(p - a) / area });
             if b.iter().any(|b| *b < -1e-4) { continue; }
@@ -311,7 +311,7 @@ pub fn picture(m: &Model, v: &View, light: &Light, w: usize, h: usize) -> Vec<u8
         let area = (s[1].0 - s[0].0).perp_dot(s[2].0 - s[0].0);
         if area.abs() < 1e-6 { continue; }
         let (lo, hi) = bounds(s.iter().map(|s| s.0));
-        for y in lo.y.floor().max(0.0) as usize..(hi.y.ceil().max(0.0) as usize).min(hh) { for x in lo.x.floor().max(0.0) as usize..(hi.x.ceil().max(0.0) as usize).min(ww) {
+        for y in lo.y.floor().max(0.0) as usize..(hi.y.ceil().max(0.0) as usize).min(hh) { let (x0, x1) = span(&[s[0].0, s[1].0, s[2].0], y as f32 + 0.5, lo.x.floor().max(0.0) as usize, (hi.x.ceil().max(0.0) as usize).min(ww)); for x in x0..x1 {
             let i = y * ww + x;
             if dark[i] || z[i] < f32::MAX { continue; }
             let p = vec2(x as f32 + 0.5, y as f32 + 0.5);
@@ -329,6 +329,13 @@ pub fn picture(m: &Model, v: &View, light: &Light, w: usize, h: usize) -> Vec<u8
         out[o + 3] = (a * 255.0) as u8;
     } }
     out
+}
+/// The part of a row that a triangle covers.
+fn span(t: &[Vec2; 3], y: f32, lo: usize, hi: usize) -> (usize, usize) {
+    let (mut a, mut b) = (f32::MAX, f32::MIN);
+    for i in 0..3 { let (p, q) = (t[i], t[(i + 1) % 3]); if (p.y - y) * (q.y - y) <= 0.0 { let x = if (q.y - p.y).abs() < 1e-6 { a = a.min(p.x.min(q.x)); b = b.max(p.x.max(q.x)); continue } else { p.x + (q.x - p.x) * (y - p.y) / (q.y - p.y) }; a = a.min(x); b = b.max(x); } }
+    if a > b { return (0, 0); }
+    (((a - 1.0).max(0.0) as usize).max(lo), ((b + 2.0).max(0.0) as usize).min(hi))
 }
 const SHADOW: [f32; 3] = [0.16, 0.15, 0.18];
 const SHADOW_A: f32 = 0.55;
