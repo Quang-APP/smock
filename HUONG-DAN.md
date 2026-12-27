@@ -37,7 +37,11 @@ Không dùng nút Blender cũng được: xuất .glb từ Blender, mở trong S
 4. **Practice** nhắc lại những thứ sắp quên. **Progress** cho xem mình tiến bộ tới đâu.
 5. Bài tự vẽ nào thích thì bấm nút tô màu để mang nét sang Smock tô tiếp.
 
-Hiện có chặng 1 (nét) và chặng 2 (hình khối), 37 bài. Thấy app chấm quá khó hay quá dễ thì nói mình chỉnh.
+Đủ 7 chặng, 134 bài: nét, hình khối, phối cảnh, sáng tối, màu, nhân vật, rồi đồ họa cho game. Bài nào học rồi ở bản cũ thì bản này vẫn nhớ.
+
+Từ chặng 4 trong bài có thêm đồ để tô: `G` đổ màu, `S` hòa màu, `I` hút màu. Ở bài phối cảnh, `P` bật tắt đường lưới.
+
+Thấy app chấm quá khó hay quá dễ thì nói mình chỉnh.
 
 ## Ảnh tham khảo cạnh tranh
 
@@ -86,7 +90,7 @@ Bấm nút trên của bút, chuột phải, hoặc phím `C`. Chọn màu xong 
 
 ## Mã nguồn và GitHub
 
-Giải nén `smock-0.3.0-source.zip` vào chỗ bạn muốn giữ lâu dài, rồi:
+Giải nén `smock-0.4.0-source.zip` vào chỗ bạn muốn giữ lâu dài, rồi:
 
 ```sh
 ./up.sh
