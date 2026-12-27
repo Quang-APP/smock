@@ -256,8 +256,33 @@ fn keys(ui: &mut Ui, width: f32) {
 fn tr_key(k: &str) -> &str { crate::i18n::find(k) }
 
 fn blender(ui: &mut Ui, st: &mut Studio, width: f32) -> Then {
-    let _ = (width, st);
+    let t = theme();
     head(ui, "Blender");
-    note(ui, tr("The one-click link is not in this build yet. For now, export a .glb from Blender and open it here."));
+    let on = st.link.linked();
+    let found: Vec<String> = { let id = Id::unique("blenders"); ui.data_mut(|d| d.get_temp_mut_or_insert_with(id, || (std::time::Instant::now(), crate::link::blenders().into_iter().map(|b| b.0).collect::<Vec<_>>())).1.clone()) };
+    let step = |ui: &mut Ui, n: &str, done: bool, name: &str, text: &str| {
+        let w = width - 38.0;
+        let g = ui.painter().layout(text.into(), font(12.0), t.dim, w - 8.0);
+        let (r, _) = ui.allocate_exact_size(vec2(width, g.size().y + 26.0), Sense::hover());
+        let c = pos2(r.left() + 13.0, r.top() + 13.0);
+        ui.painter().circle_filled(c, 12.0, if done { t.good } else { t.raised });
+        if done { CHECK.paint(ui.painter(), c, 14.0, false, t.panel); } else { ui.painter().text(c, Align2::CENTER_CENTER, n, bold(12.0), t.text); }
+        ui.painter().text(pos2(r.left() + 38.0, r.top() + 11.0), Align2::LEFT_CENTER, name, bold(13.5), t.text);
+        ui.painter().galley(pos2(r.left() + 38.0, r.top() + 22.0), g, t.dim);
+    };
+    let added = st.set.blender && !found.is_empty();
+    let where_ = if found.is_empty() { tr("No Blender found yet. Open Blender once, then come back here.").to_string() } else if added { format!("{} {}. {}", tr("Added to Blender"), found.join(", "), tr("Restart Blender if it is open.")) } else { format!("{} {}.", tr("Found Blender"), found.join(", ")) };
+    step(ui, "1", added, tr("Add the button, once"), &where_);
+    ui.horizontal(|ui| {
+        ui.add_space(38.0);
+        ui.spacing_mut().item_spacing.x = 8.0;
+        if !added { if ui.add_enabled_ui(!found.is_empty(), |ui| button(ui, Some(PLUS), tr("Add to Blender"), true)).inner.clicked() { if crate::link::add_button().is_empty() { st.fail(tr("Could not write into Blender's folder")); } else { st.set.blender = true; } } }
+        else if button(ui, None, tr("Remove"), false).clicked() { crate::link::remove_button(); st.set.blender = false; }
+        if button(ui, Some(SAVE), tr("Save as a file…"), false).on_hover_text(tr("For adding it by hand: drag the file into Blender")).clicked() { st.choose(Want::Addon, None); }
+    });
+    ui.add_space(8.0);
+    step(ui, "2", on, tr("Press Paint in Smock"), tr("Select your character in Blender. The button is at the top right of the 3D view."));
+    ui.add_space(8.0);
+    step(ui, "3", on && st.link.id.is_some(), tr("Paint"), tr("Your strokes appear in Blender as you paint. When you change the shape there, it changes here too, and the paint stays on."));
     if foot(ui, false, tr("Done"), true).0 { Close } else { Keep }
 }

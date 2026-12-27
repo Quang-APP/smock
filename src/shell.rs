@@ -132,6 +132,8 @@ impl App {
         let proxy = el.create_proxy();
         let st = Studio::new(gpu, format, set.clone(), Arc::new(move || proxy.wake_up()));
         ui::options::use_gpu(&st);
+        // A newer app brings a newer button, and a newer Blender gets one too.
+        if set.blender { std::thread::spawn(crate::link::add_button); }
         let look = (set.dark, set.calm);
         let mut a = Self {
             surface, conf, st, ctx, paint, jobs: vec![], screen: egui_wgpu::ScreenDescriptor { size_in_pixels: [1, 1], pixels_per_point: 1.0 }, input: egui::RawInput::default(), bar: Win::default(), shelf: Shelf::default(), start,

@@ -70,7 +70,7 @@ pub enum Dialog {
 pub enum Next { Quit, Home, Open(PathBuf), New { w: u32, h: u32, crisp: bool, tiling: bool }, Pick(Want), Link }
 /// What a file is chosen for.
 #[derive(Clone, PartialEq, Debug)]
-pub enum Want { Open, Save, Folder, Picture, Sticker, Pattern, Model }
+pub enum Want { Open, Save, Folder, Picture, Sticker, Pattern, Model, Addon }
 
 /// What threads send back.
 pub enum News {

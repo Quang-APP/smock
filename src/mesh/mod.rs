@@ -203,17 +203,23 @@ impl Mesh {
         let n = 256usize;
         let mut hit = vec![0u8; n * n];
         let (mut out, mut area) = (0usize, 0.0f64);
+        // Faces without any place of their own, as after pulling out a new part: nothing can be painted on them.
+        let (mut flat, mut all) = (0.0f32, 0.0f32);
         for t in 0..self.len() {
             let u = self.uv[t];
             if u.iter().any(|p| !(-0.001..=1.001).contains(&p.x) || !(-0.001..=1.001).contains(&p.y)) { out += 1; }
-            area += (u[1] - u[0]).perp_dot(u[2] - u[0]).abs() as f64 * 0.5;
+            let a = (u[1] - u[0]).perp_dot(u[2] - u[0]).abs();
+            area += a as f64 * 0.5;
+            let real = { let [a, b, c] = self.corners(t); (b - a).cross(c - a).length() };
+            all += real;
+            if a < 1e-8 { flat += real; }
             raster(u.map(|p| p * n as f32), 0, n as i32, n as i32, |x, y| { let h = &mut hit[y as usize * n + x as usize]; *h = h.saturating_add(1); });
         }
         let used = hit.iter().filter(|h| **h > 0).count();
         let twice = hit.iter().filter(|h| **h > 1).count();
         if area < 1e-6 || used < 3 { return UvState::Missing; }
         if out * 50 > self.len() { return UvState::Outside; }
-        if twice * 12 > used { return UvState::Overlapping; }
+        if twice * 12 > used || flat > all * 0.002 { return UvState::Overlapping; }
         UvState::Good
     }
 

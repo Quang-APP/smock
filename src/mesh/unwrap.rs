@@ -486,3 +486,73 @@ fn try_pack(f: &[&[[Vec2; 3]]], size: &[Vec2], order: &[usize], s: f32) -> Optio
     }
     Some(out)
 }
+
+/// Finds a place only for the faces that have none: parts that were pulled out or doubled after the
+/// painting began. Everything else stays where it is, so its paint is not touched at all.
+/// Answers nothing when that can't be done well; then all of it has to be unfolded.
+pub fn patch(m: &Mesh) -> Option<Mesh> {
+    const N: usize = 256;
+    let real = |t: usize| { let [a, b, c] = m.corners(t); (b - a).cross(c - a).length() };
+    let flat = |t: usize| { let u = m.uv[t]; (u[1] - u[0]).perp_dot(u[2] - u[0]).abs() < 1e-8 };
+    if m.uv.iter().flatten().any(|p| !(-0.001..=1.001).contains(&p.x) || !(-0.001..=1.001).contains(&p.y)) { return None; }
+    let (ids, n) = m.islands();
+    let mut groups = vec![vec![]; *n as usize];
+    let mut need = vec![];
+    for t in 0..m.len() { if flat(t) { need.push(t); } else { groups[ids[t] as usize].push(t); } }
+    groups.sort_by_key(|g| g.first().copied().unwrap_or(usize::MAX));
+    let mut taken = vec![false; N * N];
+    for g in groups.iter().filter(|g| !g.is_empty()) {
+        let mut mine = vec![];
+        for &t in g { raster(m.uv[t].map(|p| p * N as f32), 0, N as i32, N as i32, |x, y| mine.push(y as usize * N + x as usize)); }
+        mine.sort_unstable();
+        let all = mine.len();
+        let twice = mine.windows(2).filter(|w| w[0] == w[1]).count();
+        mine.dedup();
+        // A piece that lies on top of itself can't be helped here.
+        if twice * 8 > all && all > 40 { return None; }
+        let on_others = mine.iter().filter(|i| taken[**i]).count();
+        if on_others * 4 > mine.len() && on_others > 2 { need.extend(g); } else { for i in mine { taken[i] = true; } }
+    }
+    if need.is_empty() { return None; }
+    let (mut part, mut all) = (0.0, 0.0);
+    for t in 0..m.len() { all += real(t); }
+    for &t in &need { part += real(t); }
+    if part > all * 0.6 { return None; }
+    // A little room around everything.
+    let old = taken.clone();
+    for y in 0..N { for x in 0..N { if old[y * N + x] { for (a, b) in [(-1i32, 0i32), (1, 0), (0, -1), (0, 1)] { let (a, b) = (x as i32 + a, y as i32 + b); if a >= 0 && b >= 0 && a < N as i32 && b < N as i32 { taken[b as usize * N + a as usize] = true; } } } } }
+    let pick = |v: &dyn Fn(usize) -> bool| -> Vec<usize> { (0..m.len()).filter(|t| v(*t)).collect() };
+    let sub = |l: &[usize]| Mesh::new(String::new(), (*m.pos).clone(), l.iter().map(|t| m.tri[*t]).collect(), l.iter().map(|t| m.uv[*t]).collect(), l.iter().map(|t| m.normal[*t]).collect(), l.iter().map(|t| m.part[*t]).collect(), (*m.parts).clone(), Source::None);
+    let mut lost = vec![false; m.len()];
+    for t in &need { lost[*t] = true; }
+    let rest = sub(&pick(&|t| !lost[t]));
+    let new = unwrap(&sub(&need));
+    let k = rest.typical(Vec2::ONE) / new.typical(Vec2::ONE).max(1e-9);
+    let (ids, n) = new.islands();
+    if *n > 300 { return None; }
+    let mut boxes = vec![(Vec2::MAX, Vec2::MIN); *n as usize];
+    for t in 0..new.len() { let b = &mut boxes[ids[t] as usize]; for p in new.uv[t] { b.0 = b.0.min(p); b.1 = b.1.max(p); } }
+    let mut order: Vec<usize> = (0..boxes.len()).collect();
+    order.sort_by(|a, b| { let s = |i: &usize| (boxes[*i].1 - boxes[*i].0).max_element(); s(b).total_cmp(&s(a)) });
+    'size: for shrink in [1.0, 0.8, 0.62, 0.45, 0.3] {
+        let s = k * shrink;
+        let mut full = taken.clone();
+        let mut at = vec![Vec2::ZERO; boxes.len()];
+        for &i in &order {
+            let size = (boxes[i].1 - boxes[i].0) * s * N as f32;
+            let (w, h) = (size.x.ceil() as usize + 2, size.y.ceil() as usize + 2);
+            if w > N || h > N { continue 'size; }
+            // Sums over everything above and left tell at once whether a box is free.
+            let mut sum = vec![0u32; (N + 1) * (N + 1)];
+            for y in 0..N { let mut row = 0; for x in 0..N { row += full[y * N + x] as u32; sum[(y + 1) * (N + 1) + x + 1] = sum[y * (N + 1) + x + 1] + row; } }
+            let free = |x: usize, y: usize| { let q = |x: usize, y: usize| sum[y * (N + 1) + x]; q(x + w, y + h) + q(x, y) == q(x + w, y) + q(x, y + h) };
+            let Some((x, y)) = (0..=N - h).flat_map(|y| (0..=N - w).map(move |x| (x, y))).find(|(x, y)| free(*x, *y)) else { continue 'size };
+            for yy in y..y + h { full[yy * N + x..yy * N + x + w].fill(true); }
+            at[i] = (Vec2::new(x as f32, y as f32) + 1.0) / N as f32;
+        }
+        let mut uv = (*m.uv).clone();
+        for (i, t) in need.iter().enumerate() { let b = ids[i] as usize; uv[*t] = new.uv[i].map(|p| ((p - boxes[b].0) * s + at[b]).clamp(Vec2::ZERO, Vec2::ONE)); }
+        return Some(m.with_uv(uv));
+    }
+    None
+}

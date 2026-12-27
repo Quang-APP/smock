@@ -128,8 +128,10 @@ impl Studio {
             Want::Sticker => (tr("Choose a sticker"), false, vec![pics()]),
             Want::Pattern => (tr("Choose a pattern"), false, vec![pics()]),
             Want::Model => (tr("Choose a model"), false, vec![models()]),
+            Want::Addon => (tr("Save"), true, vec![("Blender".into(), vec!["zip"])]),
         };
-        let name = self.doc.as_ref().map_or(String::new(), |d| if want == Want::Folder { format!("{}.png", d.name) } else { format!("{}.{}", d.name, crate::brand::EXT) });
+        let name = self.doc.as_ref().map_or(String::new(), |d| if want == Want::Addon { String::new() } else if want == Want::Folder { format!("{}.png", d.name) } else { format!("{}.{}", d.name, crate::brand::EXT) });
+        let name = if want == Want::Addon { "smock_link.zip".to_string() } else { name };
         let ask = Ask { title: title.into(), save, kinds, name, dir: near };
         let (tell, wake) = (self.tell.clone(), self.wake.clone());
         std::thread::spawn(move || { let p = desk::choose(&ask); let _ = tell.send(News::Chosen(want, p, next)); wake(); });
@@ -140,6 +142,7 @@ impl Studio {
             Want::Open => self.open(&p),
             Want::Model => if self.has_model() { self.new_model(&p) } else { self.open(&p) },
             Want::Save => { let p = if p.extension().is_some_and(|e| e == crate::brand::EXT) { p } else { p.with_extension(crate::brand::EXT) }; self.write(p, next); }
+            Want::Addon => match std::fs::write(&p, crate::link::addon_file()) { Ok(()) => self.toast(tr("Saved. Drag it into Blender"), false, Some((tr("Show in folder"), Act::Reveal(p)))), Err(e) => self.fail(format!("{}: {e}", tr("Could not save"))) },
             Want::Folder => if let Some(Dialog::Export(e)) = &mut self.dialog { if let Some(d) = p.parent() { e.dir = d.into(); } if let Some(n) = p.file_stem() { e.name = n.to_string_lossy().into_owned(); } }
             Want::Picture | Want::Sticker | Want::Pattern => match std::fs::read(&p).map_err(|e| e.to_string()).and_then(|d| self.picture_of(&p, &d)) {
                 Ok(pic) => match want { Want::Picture => self.paste(&pic.name.clone(), pic.w, pic.h, &pic.px), w => self.keep_picture(pic, w == Want::Sticker) },
@@ -229,7 +232,7 @@ impl Studio {
     /// A changed model in place of the old one.
     pub fn adopt(&mut self, m: Mesh) {
         let Some(old) = self.engine.state.mesh.clone() else { return };
-        let m = if m.uv_state() == UvState::Good { m } else if m.len() == old.len() && m.pos.len() == old.pos.len() { m.with_uv((*old.uv).clone()) } else { unwrap::unwrap(&m) };
+        let m = if m.uv_state() == UvState::Good { m } else if m.len() == old.len() && m.pos.len() == old.pos.len() { m.with_uv((*old.uv).clone()) } else { unwrap::patch(&m).unwrap_or_else(|| unwrap::unwrap(&m)) };
         self.replace_mesh(m, "Update model");
     }
 

@@ -361,3 +361,55 @@ impl Studio {
         self.link.put(Out::Loads(g, i, loads));
     }
 }
+
+// ---- getting the button into Blender ----
+
+const ADDON: [(&str, &str); 2] = [("__init__.py", include_str!("../blender/smock_link/__init__.py")), ("blender_manifest.toml", include_str!("../blender/smock_link/blender_manifest.toml"))];
+
+/// Every Blender this person has opened so far: its version and where its settings are.
+pub fn blenders() -> Vec<(String, PathBuf)> {
+    let var = |n: &str| std::env::var_os(n).filter(|v| !v.is_empty()).map(PathBuf::from);
+    let home = var("HOME");
+    let roots = if cfg!(windows) { vec![var("APPDATA").map(|p| p.join("Blender Foundation").join("Blender"))] }
+        else { vec![var("XDG_CONFIG_HOME").or_else(|| home.clone().map(|h| h.join(".config"))).map(|p| p.join("blender")), home.map(|h| h.join(".var/app/org.blender.Blender/config/blender"))] };
+    let mut out: Vec<(String, PathBuf)> = roots.into_iter().flatten().filter_map(|r| std::fs::read_dir(r).ok()).flat_map(|d| d.flatten()).filter_map(|e| {
+        let n = e.file_name().to_string_lossy().into_owned();
+        let v: Vec<u32> = n.split('.').filter_map(|x| x.parse().ok()).collect();
+        (v.len() == 2 && v[0] >= 4 && e.path().is_dir()).then(|| (n, e.path()))
+    }).collect();
+    out.sort();
+    out
+}
+/// Puts the button into each of them. Blender loads what lies in this folder by itself, so there is
+/// nothing to switch on. Answers the versions that have it now.
+pub fn add_button() -> Vec<String> {
+    blenders().into_iter().filter(|(_, d)| {
+        let d = d.join("scripts").join("startup").join("smock_link");
+        let code = ADDON[0].1;
+        if std::fs::read_to_string(d.join(ADDON[0].0)).is_ok_and(|c| c == code) { return true; }
+        std::fs::create_dir_all(&d).and_then(|_| std::fs::write(d.join("part"), code)).and_then(|_| std::fs::rename(d.join("part"), d.join(ADDON[0].0))).is_ok()
+    }).map(|(v, _)| v).collect()
+}
+pub fn remove_button() { for (_, d) in blenders() { let _ = std::fs::remove_dir_all(d.join("scripts").join("startup").join("smock_link")); } }
+
+/// The add-on as one file, for putting it in by hand.
+pub fn addon_file() -> Vec<u8> {
+    fn crc(d: &[u8]) -> u32 { !d.iter().fold(!0u32, |c, b| (0..8).fold(c ^ *b as u32, |c, _| if c & 1 != 0 { c >> 1 ^ 0xEDB8_8320 } else { c >> 1 })) }
+    let (mut out, mut list) = (vec![], vec![]);
+    for (n, text) in ADDON {
+        let (n, d) = (format!("smock_link/{n}"), text.as_bytes());
+        let mut h = vec![];
+        for v in [20u16, 0x0800, 0, 0, 0x5B9B] { h.extend(v.to_le_bytes()); }
+        for v in [crc(d), d.len() as u32, d.len() as u32] { h.extend(v.to_le_bytes()); }
+        h.extend((n.len() as u16).to_le_bytes()); h.extend(0u16.to_le_bytes());
+        list.extend(0x0201_4B50u32.to_le_bytes()); list.extend(20u16.to_le_bytes()); list.extend(&h);
+        list.extend([0; 10]); list.extend((out.len() as u32).to_le_bytes()); list.extend(n.as_bytes());
+        out.extend(0x0403_4B50u32.to_le_bytes()); out.extend(h); out.extend(n.as_bytes()); out.extend(d);
+    }
+    let at = out.len() as u32;
+    out.extend(&list);
+    out.extend(0x0605_4B50u32.to_le_bytes()); out.extend([0; 4]);
+    for _ in 0..2 { out.extend((ADDON.len() as u16).to_le_bytes()); }
+    out.extend((list.len() as u32).to_le_bytes()); out.extend(at.to_le_bytes()); out.extend([0; 2]);
+    out
+}

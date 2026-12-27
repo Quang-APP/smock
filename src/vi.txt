@@ -1138,5 +1138,44 @@ Image
 Larger interface
 Giao diện lớn hơn
 
-The one-click link is not in this build yet. For now, export a .glb from Blender and open it here.
-Bản này chưa có nút nối thẳng. Tạm thời bạn xuất .glb từ Blender rồi mở ở đây nhé.
+No Blender found yet. Open Blender once, then come back here.
+Chưa thấy Blender. Bạn mở Blender một lần rồi quay lại đây nhé.
+
+Added to Blender
+Đã thêm vào Blender
+
+Restart Blender if it is open.
+Nếu Blender đang mở thì tắt đi mở lại.
+
+Found Blender
+Đã tìm thấy Blender
+
+Add the button, once
+Thêm nút, chỉ một lần
+
+Add to Blender
+Thêm vào Blender
+
+Could not write into Blender's folder
+Không ghi được vào thư mục của Blender
+
+Remove
+Gỡ ra
+
+Save as a file…
+Lưu thành file…
+
+For adding it by hand: drag the file into Blender
+Để tự cài bằng tay: kéo file vào Blender
+
+Press Paint in Smock
+Bấm Vẽ trong Smock
+
+Select your character in Blender. The button is at the top right of the 3D view.
+Chọn nhân vật trong Blender. Nút nằm ở góc trên bên phải khung 3D.
+
+Your strokes appear in Blender as you paint. When you change the shape there, it changes here too, and the paint stays on.
+Vẽ tới đâu, Blender hiện tới đó. Bạn sửa hình bên đó thì bên này đổi theo, nét vẽ vẫn giữ.
+
+Saved. Drag it into Blender
+Đã lưu. Kéo file này vào Blender

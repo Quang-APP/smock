@@ -6,7 +6,7 @@ bl_info = {
     "version": (0, 1, 0),
     "blender": (4, 0, 0),
     "location": "3D View > Header, and the N sidebar > Smock",
-    "description": "Paint on the chosen model in Smock and see the strokes here at once",
+    "description": "Paint on your model in Smock and watch it appear here",
     "category": "Paint",
 }
 
@@ -21,6 +21,7 @@ import threading
 import time
 import uuid
 
+import bmesh
 import bpy
 import numpy as np
 from bpy.app.handlers import persistent
@@ -194,7 +195,17 @@ def read_mesh(ob):
     """What the app needs to know of a mesh: places, corners, triangles, directions, the UV layout."""
     me = ob.data
     if ob.mode == "EDIT":
-        ob.update_from_editmode()
+        # What is being edited lives elsewhere; a copy has all of it, the UV layout too.
+        copy = bpy.data.meshes.new(".smock")
+        try:
+            bmesh.from_edit_mesh(me).to_mesh(copy)
+            return arrays(copy)
+        finally:
+            bpy.data.meshes.remove(copy)
+    return arrays(me)
+
+
+def arrays(me):
     me.calc_loop_triangles()
     nv, nl, nt = len(me.vertices), len(me.loops), len(me.loop_triangles)
     co = np.empty(nv * 3, np.float32)
@@ -204,7 +215,7 @@ def read_mesh(ob):
     tris = np.empty(nt * 3, np.int32)
     me.loop_triangles.foreach_get("loops", tris)
     normals = np.empty(nl * 3, np.float32)
-    if hasattr(me, "corner_normals"):
+    if bpy.app.version >= (4, 1, 0):
         me.corner_normals.foreach_get("vector", normals)
     else:
         me.calc_normals_split()
@@ -360,13 +371,15 @@ def take_tiles(head, data):
     kind, (w, h) = head["map"], head["size"]
     px = state.pixels.get(kind)
     if px is None or px.shape[:2] != (h, w):
-        px = state.pixels[kind] = np.zeros((h, w, 4), np.uint8)
-        px[..., 3] = 255
+        # As Blender takes them: numbers from 0 to 1, the lowest row first. Very large ones are kept small.
+        px = state.pixels[kind] = np.zeros((h, w, 4), np.float32 if w * h <= 2048 * 2048 else np.uint8)
+        px[..., 3] = 255 if px.dtype == np.uint8 else 1.0
     at = 0
     data = np.frombuffer(data, np.uint8)
     for x, y, tw, th in head["rects"]:
         n = tw * th * 4
-        px[y:y + th, x:x + tw] = data[at:at + n].reshape(th, tw, 4)
+        part = data[at:at + n].reshape(th, tw, 4)[::-1]
+        px[h - y - th:h - y, x:x + tw] = part if px.dtype == np.uint8 else part * np.float32(1.0 / 255.0)
         at += n
     state.fresh[kind] = head.get("t")
     state.stats = {"crisp": head.get("crisp", False)}
@@ -383,7 +396,7 @@ def show():
         px = state.pixels[kind]
         h, w = px.shape[:2]
         img = image_for(kind, w, h, obs[0].name)
-        img.pixels.foreach_set((px[::-1].astype(np.float32) * (1.0 / 255.0)).ravel())
+        img.pixels.foreach_set((px if px.dtype == np.float32 else px * np.float32(1.0 / 255.0)).ravel())
         img.update()
         t = state.fresh.pop(kind)
         if t:
@@ -399,6 +412,12 @@ def show():
                 a.tag_redraw()
 
 
+def corners(ob):
+    if ob.mode == "EDIT":
+        return sum(len(f.verts) for f in bmesh.from_edit_mesh(ob.data).faces)
+    return len(ob.data.loops)
+
+
 def take_layout(head, data):
     """The app unfolded the model: its layout becomes the model's UV map."""
     uv = np.frombuffer(data, np.float32)
@@ -406,18 +425,24 @@ def take_layout(head, data):
     for item in head["objects"]:
         n = item["loops"] * 2
         ob = bpy.data.objects.get(item["name"])
-        if ob and ob.type == "MESH" and len(ob.data.loops) == item["loops"]:
-            back = ob.mode == "EDIT"
-            if back:
-                if bpy.context.view_layer.objects.active is not ob:
-                    bpy.context.view_layer.objects.active = ob
-                bpy.ops.object.mode_set(mode="OBJECT")
+        if ob and ob.type == "MESH" and corners(ob) == item["loops"]:
             me = ob.data
-            layer = me.uv_layers.active or me.uv_layers.new(name="UVMap")
-            layer.data.foreach_set("uv", uv[at:at + n])
-            me.update()
-            if back:
-                bpy.ops.object.mode_set(mode="EDIT")
+            if ob.mode == "EDIT":
+                # Straight into what is being edited: nobody is thrown out of Edit Mode for this.
+                bm = bmesh.from_edit_mesh(me)
+                bm.faces.ensure_lookup_table()
+                lay = bm.loops.layers.uv.active or bm.loops.layers.uv.new("UVMap")
+                flat = uv[at:at + n].reshape(-1, 2).tolist()
+                i = 0
+                for f in bm.faces:
+                    for loop in f.loops:
+                        loop[lay].uv = flat[i]
+                        i += 1
+                bmesh.update_edit_mesh(me, loop_triangles=False, destructive=False)
+            else:
+                layer = me.uv_layers.active or me.uv_layers.new(name="UVMap")
+                layer.data.foreach_set("uv", uv[at:at + n])
+                me.update()
             state.sent[ob.name] = mark(ob, read_mesh(ob))
         at += n
 
@@ -502,6 +527,15 @@ def keep(*_):
     for img in bpy.data.images:
         if img.get("smock") and img.is_dirty:
             img.pack()
+
+
+@persistent
+def undone(*_):
+    """Blender's own undo knows nothing of the paint: show it again as it is."""
+    if state.line and state.objects:
+        for kind in state.pixels:
+            state.fresh.setdefault(kind, None)
+        state.dirty_at = time.perf_counter() + 0.05
 
 
 @persistent
@@ -628,17 +662,33 @@ class SmockPreferences(bpy.types.AddonPreferences):
 CLASSES = (SMOCK_OT_paint, SMOCK_OT_stop, SMOCK_PT_panel, SmockPreferences)
 
 
+ours = False
+
+
 def register():
+    """Does nothing when the button is there already: the app can add it by itself, and so can this file."""
+    global ours
+    if hasattr(bpy.types, "SMOCK_OT_paint"):
+        return
+    ours = True
     for c in CLASSES:
         bpy.utils.register_class(c)
     bpy.types.VIEW3D_HT_header.append(button)
     bpy.app.handlers.depsgraph_update_post.append(changed)
     bpy.app.handlers.save_pre.append(keep)
     bpy.app.handlers.load_pre.append(loaded)
+    bpy.app.handlers.undo_post.append(undone)
+    bpy.app.handlers.redo_post.append(undone)
 
 
 def unregister():
+    global ours
+    if not ours:
+        return
+    ours = False
     stop()
+    bpy.app.handlers.redo_post.remove(undone)
+    bpy.app.handlers.undo_post.remove(undone)
     bpy.app.handlers.load_pre.remove(loaded)
     bpy.app.handlers.save_pre.remove(keep)
     bpy.app.handlers.depsgraph_update_post.remove(changed)
