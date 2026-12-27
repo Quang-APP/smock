@@ -180,7 +180,7 @@ impl Studio {
         self.begin(name.clone(), Some(p.into()), x.crisp);
         self.redraw_kinds();
         self.engine.edits += 1;
-        self.set.seen(p, &name, self.doc.as_ref().and_then(|d| d.link.clone()));
+        self.set.seen(p, &name, x.link.clone());
         let time = x.model.as_deref().and_then(changed);
         // The model may have been changed in Blender while this was closed.
         let newer = match (&time, std::fs::metadata(p).and_then(|m| m.modified()).ok()) { (Some(a), Some(b)) => *a > b, _ => false };

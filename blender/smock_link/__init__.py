@@ -410,6 +410,8 @@ def show():
         img = image_for(kind, w, h, title(obs))
         img.pixels.foreach_set((px if px.dtype == np.float32 else px * np.float32(1.0 / 255.0)).ravel())
         img.update()
+        # Without this the rendered views keep the picture they had already finished.
+        img.update_tag()
         t = state.fresh.pop(kind)
         if t:
             state.line.send({"op": "shown", "t": t})

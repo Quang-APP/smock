@@ -32,7 +32,7 @@ fn main() {
     let mesh = e.state.mesh.clone().unwrap();
     let px = cam.pixel(area);
     let aim = |p: Vec2| { let (o, d) = cam.ray(area, p); mesh.ray(o, d).map(|(t, k)| (t, o + d * k, k * px)) };
-    let mut stroke = |e: &mut Engine, b: Brush, c: Ink, pts: &[(f32, f32)], mirror: bool| {
+    let stroke = |e: &mut Engine, b: Brush, c: Ink, pts: &[(f32, f32)], mirror: bool| {
         e.mirror.x = mirror;
         let t = std::time::Instant::now();
         e.stroke_begin(b, c, Mode::Paint, None);
