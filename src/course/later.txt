@@ -1,0 +1,49 @@
+stage Perspective | Phối cảnh
+aim Put things into a room, onto a street, into a world. | Đặt đồ vật vào phòng, ra phố, vào cả một thế giới.
+soon Eye level | Tầm mắt
+soon One vanishing point | Một điểm tụ
+soon A room | Căn phòng
+soon Two vanishing points | Hai điểm tụ
+soon Houses and streets | Nhà và phố
+soon Stairs and roofs | Cầu thang và mái
+soon Even spacing into the distance | Chia đều theo chiều sâu
+soon Wheels and vehicles | Bánh xe và xe cộ
+soon Looking up and down | Nhìn lên, nhìn xuống
+soon A place of your own | Một nơi của riêng bạn
+stage Light and shadow | Sáng tối
+aim Show where the light comes from and how solid things are. | Cho thấy ánh sáng từ đâu tới và vật chắc tới mức nào.
+soon Light, middle, dark | Sáng, vừa, tối
+soon Light on boxes and balls | Ánh sáng trên hộp và cầu
+soon Soft and hard edges | Mép mềm và mép cứng
+soon Cast shadows | Bóng đổ
+soon Reflected light | Ánh sáng dội lại
+soon Metal, cloth, skin, glass | Kim loại, vải, da, thủy tinh
+soon A mood in greys | Không khí chỉ bằng màu xám
+stage Colour | Màu
+aim Choose colours that belong together and give a scene its mood. | Chọn màu hợp nhau và tạo không khí cho cảnh.
+soon Light or dark comes first | Độ sáng quan trọng trước màu
+soon Warm and cold | Nóng và lạnh
+soon Small palettes | Bảng ít màu
+soon Coloured light | Ánh sáng có màu
+soon Morning, noon, night | Sáng, trưa, đêm
+soon A small scene of your own | Một cảnh nhỏ của bạn
+stage Characters | Nhân vật
+aim Draw people and creatures that stand, move and feel. | Vẽ người và sinh vật biết đứng, biết cử động, có cảm xúc.
+soon Proportions | Tỉ lệ cơ thể
+soon The line of a pose | Đường của dáng
+soon Body from forms | Thân từ hình khối
+soon Balance and weight | Thăng bằng và sức nặng
+soon Head from every side | Cái đầu từ mọi phía
+soon Faces and feelings | Khuôn mặt và cảm xúc
+soon Hands and feet | Tay và chân
+soon Hair and clothes | Tóc và quần áo
+soon Small, big-headed characters | Nhân vật đầu to, thân nhỏ
+soon A character of your own | Nhân vật của riêng bạn
+stage Art for games | Vẽ cho game
+aim Take your drawing all the way into Godot. | Đưa bài vẽ của bạn tới tận trong Godot.
+soon A shape to recognise from afar | Hình dáng nhận ra từ xa
+soon Front, side and back | Mặt trước, bên và sau
+soon Painting a low-poly model | Tô model low-poly
+soon Icons and items | Icon và vật phẩm
+soon One style for everything | Một phong cách cho tất cả
+soon Your character, running in Godot | Nhân vật của bạn chạy trong Godot

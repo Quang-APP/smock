@@ -1,4 +1,5 @@
 //! What the app does, without its window: the open picture, the tools and everything the buttons call.
+pub mod class;
 pub mod files;
 pub mod hand;
 pub mod layers;
@@ -128,6 +129,8 @@ pub struct Studio {
     pub rescues: Vec<files::Rescue>,
     pub link: crate::link::Link,
     pub quit: bool,
+    /// The drawing course, while it is open.
+    pub class: Option<Box<crate::course::Class>>,
     pub zen: bool,
     pub light: f32,
     pub wire: bool,
@@ -149,7 +152,7 @@ impl Studio {
             engine: Engine::new(gpu.clone(), 1, 1), view: View::new(&gpu, format), gpu, doc: None, tool: Tool::Brush, before_tool: None,
             sheet: Sheet::default(), cam: Camera::default(), sheet_to: None, cam_to: None, sheet_area: None, space_area: None, scale: 1.0, hand: hand::Hand::default(),
             pattern: None, spare: (false, None), frame: None, shape: None, nodes: false, node: None, armed: None, stickers: vec![], patterns: vec![], toasts: vec![], dialog: None, jobs: vec![], news, tell: tell.clone(), wake: wake.clone(),
-            kept: Default::default(), rescues: files::Rescue::left_over(), link: crate::link::Link::new(tell, wake), quit: false, zen: false, light: 0.0, wire: false, owners: None, again: None, thumbs: Default::default(), watch: Instant::now(), waiting: vec![], stir: false, set,
+            kept: Default::default(), rescues: files::Rescue::left_over(), link: crate::link::Link::new(tell, wake), quit: false, class: None, zen: false, light: 0.0, wire: false, owners: None, again: None, thumbs: Default::default(), watch: Instant::now(), waiting: vec![], stir: false, set,
         };
         s.load_library();
         s

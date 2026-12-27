@@ -39,6 +39,7 @@ pub fn show(ui: &mut Ui, st: &mut Studio, shelf: &mut Shelf) {
                 if wide(ui, third, 3, PIXELS, tr("Pixel art"), tr("Sharp pixels, small canvas")).clicked() { do_ = Some(Box::new(|s| s.dialog = Some(Dialog::New { w: 32, h: 32, crisp: true, tiling: false }))); }
                 if wide(ui, third, 4, TILE, tr("Seamless pattern"), tr("Walls, floors, cloth")).clicked() { do_ = Some(Box::new(|s| s.dialog = Some(Dialog::New { w: 512, h: 512, crisp: false, tiling: true }))); }
             });
+            if wide(ui, w, 5, SCRIBBLE, tr("Learn to draw"), tr("Short lessons with a pen, from the first line to your own game art")).clicked() { do_ = Some(Box::new(|s| s.class_open())); }
             ui.add_space(10.0);
             ui.horizontal(|ui| {
                 ui.label(egui::RichText::new(tr("Recent")).font(bold(16.0)));

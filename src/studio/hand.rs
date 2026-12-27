@@ -124,6 +124,7 @@ impl Studio {
     /// A button or the pen went down over the picture. `p`: pressure, 1 for a mouse.
     pub fn press(&mut self, at: Vec2, b: Button, p: f32, t: f64) {
         self.hand.at = Some(at);
+        if self.class.is_some() { return self.class_press(at, b, p, t); }
         self.hand.last = at;
         self.hand.quiet_since = Instant::now();
         (self.cam_to, self.sheet_to) = (None, None);
@@ -338,6 +339,7 @@ impl Studio {
 
     pub fn moved(&mut self, at: Vec2, p: f32, t: f64) {
         self.hand.at = Some(at);
+        if let Some(c) = &mut self.class { let (k, p) = (self.scale, if self.hand.pen { p.clamp(0.0, 1.0).powf(self.set.press) } else { p }); c.moved(egui::pos2(at.x / k, at.y / k), p, t); return; }
         self.hand.pressure = p;
         let by = at - self.hand.last;
         self.hand.last = at;
@@ -405,6 +407,7 @@ impl Studio {
 
     pub fn release(&mut self, at: Vec2) {
         self.hand.quiet_since = Instant::now();
+        if let Some(c) = &mut self.class { c.release(); return; }
         match std::mem::take(&mut self.hand.drag) {
             Drag::Stroke { model, tool, .. } => {
                 self.flush();

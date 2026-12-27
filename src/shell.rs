@@ -323,6 +323,7 @@ impl App {
     /// Whether a point lies on something of the interface.
     fn bar_over(&self, at: Vec2) -> bool { !self.over_picture(at) }
     fn over_picture(&self, at: Vec2) -> bool {
+        if let Some(c) = &self.st.class { let p = egui::pos2(at.x / self.ppp(), at.y / self.ppp()); return self.st.dialog.is_none() && c.over(p) && self.ctx.layer_id_at(p).is_none_or(|l| l.order == egui::Order::Background); }
         if self.st.doc.is_none() || self.st.dialog.is_some() { return false; }
         if !self.st.over_sheet(at) && !self.st.over_space(at) { return false; }
         let k = self.ppp();
@@ -339,7 +340,7 @@ impl App {
             WindowEvent::SurfaceResized(_) | WindowEvent::ScaleFactorChanged { .. } | WindowEvent::ThemeChanged(_) => self.touch(),
             WindowEvent::CloseRequested => { self.st.next(Next::Quit); self.touch(); }
             WindowEvent::Focused(on) => {
-                if !on { self.catch_up(); if self.painting.take().is_some() { self.st.release(self.at); } self.pressed.clear(); self.st.hand.space = false; self.mods = ModifiersState::empty(); self.st.hand.mods = Mods::default(); self.input.events.push(egui::Event::PointerGone); }
+                if !on { self.catch_up(); if self.painting.take().is_some() { self.st.release(self.at); } self.pressed.clear(); self.st.hand.space = false; if let Some(c) = &mut self.st.class { c.hold(false, false); } self.mods = ModifiersState::empty(); self.st.hand.mods = Mods::default(); self.input.events.push(egui::Event::PointerGone); }
                 self.input.events.push(egui::Event::WindowFocused(on));
                 self.st.watch = Instant::now() - Duration::from_secs(5);
                 self.touch();
@@ -373,7 +374,8 @@ impl App {
             }
             WindowEvent::MouseWheel { delta, .. } => {
                 let (d, fine) = match delta { MouseScrollDelta::LineDelta(x, y) => (vec2(x, y), false), MouseScrollDelta::PixelDelta(p) => (vec2(p.x as f32, p.y as f32), true), _ => return };
-                if self.over_picture(self.at) && !self.popup_open() { self.st.wheel(self.at, d, fine); }
+                if let Some(c) = self.st.class.as_mut().filter(|c| c.over(egui::pos2(self.at.x / self.st.scale, self.at.y / self.st.scale))) { c.wheel(egui::pos2(self.at.x / self.st.scale, self.at.y / self.st.scale), if fine { d.y / 40.0 } else { d.y }); }
+                else if self.over_picture(self.at) && !self.popup_open() { self.st.wheel(self.at, d, fine); }
                 else { let k = self.ppp(); self.input.events.push(egui::Event::MouseWheel { unit: if fine { egui::MouseWheelUnit::Point } else { egui::MouseWheelUnit::Line }, delta: if fine { egui::vec2(d.x / k, d.y / k) } else { egui::vec2(d.x, d.y) }, phase: egui::TouchPhase::Move, source: if fine { egui::MouseWheelSource::Trackpad } else { egui::MouseWheelSource::Wheel }, modifiers: self.egui_mods() }); }
                 self.touch();
             }
@@ -413,17 +415,18 @@ impl App {
         let k = p.unwrap_or(if self.painting.is_some() { 1.0 } else { 0.0 });
         let t = self.tick();
         if self.painting.is_some() || self.st.hand.sizing.is_some() {
-            if self.st.hand.one_step() && !self.st.engine.stroking() { self.dragged = Some((to, k, t)); self.touch(); return; }
+            if self.st.class.is_none() && self.st.hand.one_step() && !self.st.engine.stroking() { self.dragged = Some((to, k, t)); self.touch(); return; }
             self.st.moved(to, k, t);
             if self.st.engine.stroking() { if let Some(s) = &mut self.stats { s.touch.get_or_insert_with(Instant::now); } self.win.request_redraw(); } else { self.touch(); }
             return;
         }
         self.st.hand.pressure = k;
         self.st.hand.at = Some(to);
+        if let Some(c) = &mut self.st.class { c.hover(egui::pos2(to.x / self.st.scale, to.y / self.st.scale)); }
         // Over the picture the interface sleeps, unless it was hovered a moment ago or shows handles.
         let over = self.over_picture(to);
         self.input.events.push(egui::Event::PointerMoved(self.pos()));
-        if over && self.over_picture(old) && self.pressed.is_empty() && self.st.paints() && !self.popup_open() && self.again.is_none() {
+        if over && self.st.class.is_none() && self.over_picture(old) && self.pressed.is_empty() && self.st.paints() && !self.popup_open() && self.again.is_none() {
             let c = ui::canvas::cursor(&self.st);
             self.point(c);
             // One event is enough for it to know where the pointer is, when it wakes.
@@ -489,6 +492,7 @@ impl App {
         }
         if e.logical_key == Key::Named(NamedKey::F11) && down && !e.repeat { self.full_screen(); return; }
         if self.st.dialog.is_some() { self.touch(); return; }
+        if self.st.class.is_some() && self.st.doc.is_none() && !(ctrl && matches!(e.key_without_modifiers.as_ref(), Key::Character("q" | "w" | ","))) { class_key(&mut self.st, &e, ctrl, shift); self.touch(); return; }
         let s = &mut self.st;
         if e.physical_key == PhysicalKey::Code(KeyCode::Space) { if s.doc.is_some() { s.hand.space = down; } return; }
         if !down { return; }
@@ -567,6 +571,21 @@ impl App {
     }
 }
 
+/// The same keys as on the painting side, for the course.
+fn class_key(s: &mut Studio, e: &KeyEvent, ctrl: bool, shift: bool) {
+    use crate::course::Act as A;
+    let down = e.state == ElementState::Pressed;
+    let Some(c) = &mut s.class else { return };
+    if e.physical_key == PhysicalKey::Code(KeyCode::Space) || matches!(e.logical_key, Key::Named(NamedKey::Shift)) { let space = if e.physical_key == PhysicalKey::Code(KeyCode::Space) { down } else { s.hand.space }; s.hand.space = space; c.hold(space, if matches!(e.logical_key, Key::Named(NamedKey::Shift)) { down } else { shift }); return; }
+    if !down { return; }
+    let base = e.key_without_modifiers.clone();
+    let act = match base.as_ref() {
+        Key::Character(k) => match (k.to_lowercase().as_str(), ctrl) { ("z", true) => A::Undo, ("0", false) => A::Fit, ("]" | ".", false) => A::Bigger, ("[" | ",", false) => A::Smaller, ("b", false) => A::Brush, ("e", false) => A::Eraser, ("h", false) if !e.repeat => A::Mirror, _ => return },
+        Key::Named(NamedKey::Enter) if !e.repeat => A::Next, Key::Named(NamedKey::Escape) if !e.repeat => A::Back,
+        _ => return,
+    };
+    c.key(act);
+}
 fn middle(s: &Studio) -> Vec2 { s.hand.at.or_else(|| s.sheet_area.or(s.space_area).map(|a| vec2(a[0] + a[2] * 0.5, a[1] + a[3] * 0.5))).unwrap_or_default() }
 fn at(p: PhysicalPosition<f64>) -> Vec2 { vec2(p.x as f32, p.y as f32) }
 fn norm(f: Force) -> f32 { f.normalized(None) as f32 }

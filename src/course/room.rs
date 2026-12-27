@@ -1,0 +1,485 @@
+//! A lesson as it runs: words on the left, the page on the right.
+use super::{Act, Wish, art, drills::{self, PAGE, Page}, geo::*, ink::*, judge::*, plan::*, say2, scenes, solid::*, store::{Store, Work}};
+use crate::ui::{icons, motion, theme::*, widgets::*};
+use egui::{Align2, Color32, Pos2, Rect, Ui, pos2, vec2 as ev};
+use glam::{Vec2, vec2};
+
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Phase { Show, Draw, Guess, Done }
+pub enum Over { Home, Lesson(usize) }
+#[derive(Clone, Copy, PartialEq)]
+enum Hold { None, Ink, Pan, Turn, Model, Rub }
+/// One stroke of the demonstration.
+struct Move { way: Vec<Vec2>, soft: bool, say: &'static str, begin: f32, hover: f32, draw: f32 }
+/// How the page lies on the screen.
+#[derive(Clone, Copy, PartialEq)]
+struct Lie { at: Vec2, zoom: f32, turn: f32 }
+const FLAT: Lie = Lie { at: Vec2::ZERO, zoom: 1.0, turn: 0.0 };
+
+pub struct Run {
+    pub id: usize, steps: Vec<Step>, pub step: usize, pub phase: Phase, pub page: Page, seed: u64, round: usize, rounds: usize,
+    pub strokes: Vec<Stroke>, owner: Vec<Option<usize>>, pub looks: Vec<Option<Look>>, pub verdict: Option<Verdict>, before: Option<f32>, redo: bool, extra: bool,
+    moves: Vec<Move>, clock: f32, last: f64, playing: bool, slow: bool,
+    guess: Option<usize>, tapped: usize,
+    pub rect: Rect, lie: Lie, lie_to: Option<Lie>, hold: Hold, from: Pos2, now: Option<Stroke>, begun: f64, pub space: bool, pub shift: bool,
+    passes: (u8, Option<Vec2>), rub: bool, mirror: bool, did: Vec<Act>, turn: Vec2,
+    tex: Option<egui::TextureHandle>, drawn: Option<(Cam, u64)>, pub over: Option<Over>, went: usize, finished: bool, since: f64, tick: f64, asked: Vec<Option<bool>>, first_miss: Vec<f32>, pub practice: Option<String>, light: Light,
+}
+
+pub fn skill(kind: &str, w: &Bag) -> String { skill_of(kind, w) }
+fn skill_of(kind: &str, w: &Bag) -> String { match kind { "form" => format!("form-{}", w.text("shape", "box").split(',').next().unwrap()), "round" => if w.text("shape", "circle") == "circle" { "circle".into() } else { "oval".into() }, "loose" => "line".into(), k => k.into() } }
+/// A drill that trains a skill, for warming up and for coming back to it.
+pub fn drill_for(skill: &str) -> Option<Step> { plan().lessons.iter().flat_map(|l| &l.steps).filter(|s| matches!(s, Step::Drill { kind, with, .. } if skill_of(kind, with) == skill)).max_by_key(|s| if let Step::Drill { with, .. } = s { drills::help(with) as u32 * 2 + with.on("back") as u32 } else { 0 }).cloned() }
+pub fn name_of(skill: &str) -> &'static str {
+    match skill { "tap" => say2("Hitting a point", "Chấm trúng điểm"), "trail" => say2("Following a path", "Đi theo đường"), "line" => say2("Straight lines", "Nét thẳng"), "hatch" => say2("Even hatching", "Nét song song"), "curve" => say2("Curves", "Nét cong"), "circle" => say2("Circles", "Hình tròn"), "oval" => say2("Ellipses", "Elip"), "weight" => say2("Light and heavy", "Nét đậm nhạt"), "angle" => say2("Seeing angles", "Nhìn góc"), "flat" => say2("Copying shapes", "Chép hình phẳng"), "close" => say2("Closed shapes", "Khép hình"), "belts" => say2("Lines around a form", "Đường vòng quanh khối"),
+        s if s.contains("ball") || s.contains("slime") => say2("Balls", "Khối cầu"), s if s.contains("drum") || s.contains("coin") || s.contains("pipe") => say2("Cylinders", "Hình trụ"), s if s.contains("cone") || s.contains("bucket") || s.contains("cup") => say2("Cones and buckets", "Nón và khối vát"), s if s.contains("box") || s.contains("cube") || s.contains("long") || s.contains("tall") || s.contains("slab") => say2("Boxes", "Hình hộp"), _ => say2("Joined forms", "Khối ghép") }
+}
+
+impl Run {
+    pub fn lesson(i: usize, s: &Store) -> Self {
+        let l = &plan().lessons[i];
+        let mut steps = l.steps.clone();
+        // What was learnt before comes back at the start: a shortcut to press, a skill to repeat.
+        if i > 0 && !steps.is_empty() {
+            let mine: Vec<String> = l.steps.iter().filter_map(|s| if let Step::Drill { kind, with, .. } = s { Some(skill_of(kind, with)) } else { None }).collect();
+            let seen: Vec<String> = s.p.skills.keys().filter(|k| !mine.contains(k)).cloned().collect();
+            let due = s.due_skills().into_iter().find(|k| !mine.contains(k)).or_else(|| (!seen.is_empty()).then(|| seen[i * 7 % seen.len()].clone())).unwrap_or("line".into());
+            if let Some(mut d) = drill_for(&due) { if let Step::Drill { text, .. } = &mut d { *text = Two("Warm up. Something you already know.", "Khởi động. Cái này bạn đã học rồi."); } steps.insert(0, d); }
+            for k in s.due_keys().into_iter().take(2) { let k: &'static str = KEYS.iter().find(|q| q.0 == k).map_or("undo", |q| q.0); steps.insert(0, Step::Key { key: k, text: Two("Do you still know it?", "Bạn còn nhớ không?") }); }
+        }
+        let lead = steps.len() - l.steps.len();
+        let at = s.p.at.get(l.id).copied().filter(|a| *a > 0 && *a < l.steps.len()).map_or(0, |a| a + lead);
+        let mut r = Self::blank(i, steps); r.went = lead; r.step = at; r.start(s); r
+    }
+    pub fn practise(skill: &str, s: &Store) -> Option<Self> { let mut r = Self::blank(usize::MAX, vec![drill_for(skill)?]); r.practice = Some(skill.into()); r.start(s); Some(r) }
+    fn blank(id: usize, steps: Vec<Step>) -> Self { Self { id, steps, step: 0, phase: Phase::Draw, page: Page::default(), seed: std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(7, |d| d.as_nanos() as u64), round: 0, rounds: 1, strokes: vec![], owner: vec![], looks: vec![], verdict: None, before: None, redo: false, extra: false, moves: vec![], clock: 0.0, last: 0.0, playing: true, slow: false, guess: None, tapped: 0, rect: Rect::NOTHING, lie: FLAT, lie_to: None, hold: Hold::None, from: Pos2::ZERO, now: None, begun: 0.0, space: false, shift: false, passes: (0, None), rub: false, mirror: false, did: vec![], turn: Vec2::ZERO, tex: None, drawn: None, over: None, went: 0, finished: false, since: 0.0, tick: 0.0, asked: vec![], first_miss: vec![], practice: None, light: Light::default() } }
+    pub fn seeded(mut self, seed: u64, s: &Store) -> Self { self.seed = seed; self.start(s); self }
+    pub fn go(&mut self, step: usize, s: &Store) { self.step = step.min(self.steps.len() - 1); self.start(s); }
+    pub fn count(&self) -> usize { self.steps.len() }
+    pub fn is(&self) -> &Step { &self.steps[self.step] }
+    /// Begins the step at hand.
+    fn start(&mut self, s: &Store) {
+        (self.round, self.verdict, self.before, self.redo, self.extra, self.clock, self.playing, self.turn, self.mirror, self.rub) = (0, None, None, false, false, 0.0, true, Vec2::ZERO, false, false);
+        self.did.clear(); self.strokes.clear(); self.moves.clear(); self.asked.clear(); self.since = 0.0;
+        if self.lie != FLAT { self.lie_to = Some(FLAT); }
+        self.page = Page::default(); self.owner.clear(); self.looks.clear();
+        match self.steps[self.step].clone() {
+            Step::Drill { kind, with, .. } => { self.rounds = with.num("rounds", if with.on("back") { 2.0 } else { 1.0 }) as usize; if self.practice.is_some() { self.rounds = usize::MAX; } self.fresh(kind, &with); if with.on("demo") { self.demo(kind, &with); self.phase = Phase::Show; } }
+            Step::Key { key, .. } => { self.phase = Phase::Draw; if key == "undo" { let mut r = Rng::new(self.seed); for i in 0..3 { let y = 330.0 + i as f32 * 70.0; self.strokes.push(super::sim::SURE.draw(&[vec2(420.0, y), vec2(780.0, y)], &mut r)); } } }
+            Step::Free { ask, .. } => { self.phase = Phase::Draw; self.asked = vec![None; ask.len()]; }
+            _ => self.phase = Phase::Show,
+        }
+        let _ = s;
+    }
+    fn fresh(&mut self, kind: &str, w: &Bag) { self.seed = self.seed.wrapping_add(0x51_7c_c1); let mut r = Rng::new(self.seed); self.page = drills::page(kind, w, &mut r); self.clear(); self.phase = Phase::Draw; self.verdict = None; self.redo = false; self.drawn = None; }
+    fn clear(&mut self) { self.strokes.clear(); self.owner = vec![None; self.page.aims.len()]; self.looks = vec![None; self.page.aims.len()]; self.guess = None; self.tapped = 0; self.passes = (0, None); }
+    fn demo(&mut self, kind: &str, w: &Bag) {
+        let mut m: Vec<(Vec<Vec2>, bool, &'static str)> = vec![];
+        let over = drills::help(w) == 0;
+        if let Some(f) = &self.page.form {
+            let d = if over { Vec2::ZERO } else { f.to };
+            let (mut segs, mut rounds) = (0, 0);
+            let one_box = f.model.solids.len() == 1 && matches!(f.model.solids[0].shape, Shape::Box(_));
+            for i in drills::order(f) {
+                let p = &f.parts[i];
+                let say = match (&p.line, p.need) {
+                    (_, Need::Extra) => say2("The middle line first, light", "Đường tâm trước, thật nhẹ"),
+                    (Line::Seg(..), Need::Must) if one_box => { segs += 1; match segs { 1 => say2("The upright edge nearest to you", "Cạnh đứng gần bạn nhất"), 2..=3 => say2("The other upright edges, a little shorter", "Hai cạnh đứng còn lại, ngắn hơn một chút"), _ => say2("Edges that go away come closer together", "Các cạnh đi ra xa chụm dần lại") } }
+                    (Line::Round(..), Need::Must) if p.of == u16::MAX => say2("The line around it follows the form", "Đường vòng ôm theo khối"),
+                    (Line::Round(..), Need::Must) => { rounds += 1; if matches!(f.model.solids.get(p.of as usize).map(|s| &s.shape), Some(Shape::Ball(_))) { say2("A round, two turns", "Vòng tròn, đi hai vòng") } else if rounds == 1 { say2("A rim, square to the middle line", "Một vành, vuông góc với đường tâm") } else { say2("The other rim, same direction", "Vành kia, cùng hướng") } }
+                    (Line::Seg(..), Need::Must) => say2("Join them; the sides just touch the rims", "Nối lại, hai bên vừa chạm vành"),
+                    (_, Need::Behind) => say2("What is hidden, light: it proves the form is right", "Phần bị khuất, nét nhẹ: để kiểm lại khối"),
+                    _ => say2("Follow the form", "Đi theo khối"),
+                };
+                m.push((p.line.points().iter().map(|q| *q + d).collect(), p.need != Need::Must, say));
+            }
+        } else {
+            let n = if kind == "close" { 6 } else { w.num("shown", 3.0) as usize };
+            for a in self.page.aims.iter().take(n) { let (v, say) = match a { Aim::Round(e, _) => (e.arc(-1.9, -1.9 + 2.0 * std::f32::consts::TAU), say2("Hover around, then two rounds without lifting", "Lướt vòng quanh, rồi vẽ hai vòng không nhấc bút")), Aim::Curve(v) | Aim::Trail(v, _) => (v.clone(), say2("Hover the whole swing, then one go", "Lướt cả cú vung, rồi kéo một hơi")), Aim::Angle(a, b, _) => (vec![*a, *b], say2("Look at the slope, then draw", "Nhìn độ nghiêng rồi mới kéo")), Aim::Weight(_, _, k) => (a.points(), match k { 0 => say2("Light, then heavier", "Nhẹ rồi đậm dần"), 1 => say2("Heavy, then lighter", "Đậm rồi nhẹ dần"), 2 => say2("Light, heavy, light", "Nhẹ, đậm, rồi nhẹ"), _ => say2("Barely touching", "Chỉ chạm nhẹ") }), a => (a.points(), say2("Hover twice, then one stroke", "Lướt thử hai lần, rồi một nét")) }; m.push((v, false, say)); }
+        }
+        let mut t = 0.4;
+        self.moves = m.into_iter().map(|(way, soft, say)| { let l = long(&way); let draw = (l / 780.0).clamp(0.3, 1.7); let hover = if soft { 0.35 } else { (l / 620.0).clamp(0.5, 1.5) }; let o = Move { way, soft, say, begin: t, hover, draw }; t += hover + draw + 0.45; o }).collect();
+    }
+    fn demo_long(&self) -> f32 { self.moves.last().map_or(0.0, |m| m.begin + m.hover + m.draw + 1.2) }
+
+    // ---- the hand ----
+
+    pub fn drawable(&self) -> bool { self.phase == Phase::Draw || self.phase == Phase::Guess || matches!(self.is(), Step::Learn { .. }) || self.page.form.is_some() }
+    fn scale(&self) -> f32 { self.rect.width() / PAGE.x }
+    fn to(&self, p: Vec2) -> Pos2 { let c = PAGE * 0.5; let q = Vec2::from_angle(self.lie.turn).rotate(p - c) * self.lie.zoom + self.lie.at; let k = self.scale(); self.rect.center() + ev(q.x, q.y) * k }
+    fn back(&self, p: Pos2) -> Vec2 { let k = self.scale(); let q = (p - self.rect.center()) / k; Vec2::from_angle(-self.lie.turn).rotate((vec2(q.x, q.y) - self.lie.at) / self.lie.zoom) + PAGE * 0.5 }
+    fn judged(&self) -> bool { matches!(self.is(), Step::Drill { .. }) }
+    fn over_model(&self, q: Vec2) -> bool { self.page.form.as_ref().is_some_and(|f| f.turn && q.x < 590.0 && (self.phase == Phase::Draw && self.strokes.is_empty())) }
+    pub fn press(&mut self, p: Pos2, kind: u8, k: f32, mouse: bool, t: f64) {
+        self.from = p; self.lie_to = None;
+        let q = self.back(p);
+        if kind == 1 || self.space { self.hold = if self.shift { Hold::Turn } else { Hold::Pan }; return; }
+        if matches!(self.is(), Step::Learn { .. }) || self.over_model(q) { self.hold = Hold::Model; return; }
+        if self.phase == Phase::Guess { self.guess = self.strokes.iter().enumerate().map(|(i, s)| (i, nearest(&s.way(), q).0.distance(q))).filter(|d| d.1 < 60.0).min_by(|a, b| a.1.total_cmp(&b.1)).map(|d| d.0); return; }
+        if self.phase != Phase::Draw { return; }
+        if kind == 2 || self.rub { self.hold = Hold::Rub; self.rub_at(q); return; }
+        self.hold = Hold::Ink; self.begun = t;
+        self.now = Some(Stroke { dots: vec![Dot { p: q, k: if mouse { 0.5 } else { k }, t: 0.0 }], mouse, tries: self.passes.0, soft: false });
+    }
+    pub fn moved(&mut self, p: Pos2, k: f32, t: f64) {
+        let d = p - self.from;
+        match self.hold {
+            Hold::Ink => { let q = self.back(p); if let Some(s) = &mut self.now { let t = (t - self.begun) as f32; if s.dots.last().is_some_and(|l| l.p.distance(q) > 0.05) { let k = if s.mouse { 0.5 } else { k }; s.dots.push(Dot { p: q, k, t: t.max(s.dots.last().unwrap().t) }); } } }
+            Hold::Rub => { let q = self.back(p); self.rub_at(q); }
+            Hold::Pan => { let k = self.scale(); self.lie.at += vec2(d.x, d.y) / k; self.from = p; if d.length() > 0.0 { self.act(Act::Pan); } }
+            Hold::Turn => { let c = self.rect.center(); let (a, b) = (self.from - c, p - c); self.lie.turn += b.angle() - a.angle(); self.from = p; self.act(Act::Turn); }
+            Hold::Model => { self.turn += vec2(d.x, d.y); self.from = p; if let Some(f) = &mut self.page.form && f.turn { let c = Cam { yaw: f.view.cam.yaw - d.x * 0.01, pitch: (f.view.cam.pitch + d.y * 0.008).clamp(-1.2, 1.2), ..f.view.cam }; f.view = drills::fit(&f.model, c, vec2(300.0, 400.0), 230.0); f.parts = drills::parts(&f.model, &f.view); } }
+            Hold::None => {}
+        }
+    }
+    pub fn release(&mut self, s: &Store) {
+        let h = std::mem::replace(&mut self.hold, Hold::None);
+        if h != Hold::Ink { return; }
+        let Some(st) = self.now.take() else { return };
+        self.passes = (0, None);
+        // A slip of the pen that is no stroke.
+        if st.long() < 6.0 && !matches!(self.page.aims.first(), Some(Aim::Tap(_))) { return; }
+        let twin = self.mirror.then(|| { let mut t = st.clone(); for d in &mut t.dots { d.p.x = PAGE.x - d.p.x; } t });
+        self.strokes.push(st);
+        if let Some(t) = twin { self.strokes.push(t); }
+        if self.judged() { self.place(s); }
+    }
+    /// Finds what the newest stroke was meant for.
+    fn place(&mut self, s: &Store) {
+        if self.page.aims.is_empty() { return; }
+        let i = self.strokes.len() - 1;
+        let tap = matches!(self.page.aims[0], Aim::Tap(_));
+        let to = if tap { Some(self.tapped).filter(|n| *n < self.page.aims.len()) } else { let st = &self.strokes[i]; (0..self.page.aims.len()).filter(|a| self.owner[*a].is_none()).map(|a| (a, self.page.aims[a].far(st))).filter(|d| d.1 < 1.6).min_by(|a, b| a.1.total_cmp(&b.1)).map(|d| d.0) };
+        let Some(a) = to else { return };
+        self.owner[a] = Some(i);
+        self.looks[a] = Some(look(&self.page.aims[a], &self.strokes[i], self.band(s)));
+        self.tapped += 1;
+        if self.owner.iter().all(|o| o.is_some()) { self.since = -1.0; }
+    }
+    fn band(&self, s: &Store) -> f32 { if let Step::Drill { kind, with, .. } = self.is() { s.band(&skill_of(kind, with)) * with.num("band", 1.0) } else { 1.0 } }
+    fn rub_at(&mut self, q: Vec2) { if !self.page.aims.is_empty() { return; } let r = 14.0 / self.lie.zoom; self.strokes.retain(|s| nearest(&s.way(), q).0.distance(q) > r); self.act(Act::Eraser); }
+    pub fn hover(&mut self, p: Pos2) {
+        // Going back and forth above the page before the pen comes down.
+        if self.phase != Phase::Draw { return; }
+        let q = self.back(p);
+        match self.passes.1 { None => self.passes.1 = Some(q), Some(o) if o.distance(q) > 130.0 => self.passes = (self.passes.0.saturating_add(1), Some(q)), _ => {} }
+    }
+    pub fn wheel(&mut self, p: Pos2, d: f32) { let q = self.back(p); self.lie_to = None; self.lie.zoom = (self.lie.zoom * (1.0 + d * 0.12)).clamp(0.5, 5.0); let n = self.to(q); let k = self.scale(); let m = p - n; self.lie.at += vec2(m.x, m.y) / k; self.act(Act::Zoom); }
+    fn act(&mut self, a: Act) { if !self.did.contains(&a) { self.did.push(a); } }
+    pub fn key(&mut self, a: Act, s: &mut Store) {
+        match a {
+            Act::Undo => { if self.phase == Phase::Draw && self.strokes.pop().is_some() { if self.mirror && matches!(self.is(), Step::Free { .. }) { self.strokes.pop(); } let n = self.strokes.len(); for (o, l) in self.owner.iter_mut().zip(&mut self.looks) { if *o == Some(n) { *o = None; *l = None; self.tapped = self.tapped.saturating_sub(1); } } } }
+            Act::Fit => self.lie_to = Some(FLAT),
+            Act::Bigger => s.p.width = (s.p.width * 1.2).min(24.0), Act::Smaller => s.p.width = (s.p.width / 1.2).max(2.0),
+            Act::Brush => self.rub = false, Act::Eraser => self.rub = true, Act::Mirror => self.mirror = !self.mirror,
+            Act::Back => { self.over = Some(Over::Home); return; }
+            Act::Next => { self.next(s); return; }
+            _ => {}
+        }
+        self.act(a);
+    }
+
+    // ---- going on ----
+
+    /// What the main button does.
+    pub fn next(&mut self, s: &mut Store) {
+        if self.finished { let n = self.id + 1; self.over = Some(if n < plan().lessons.len() && !plan().lessons[n].steps.is_empty() { Over::Lesson(n) } else { Over::Home }); return; }
+        match (self.steps[self.step].clone(), self.phase) {
+            (Step::Drill { .. }, Phase::Show) => { self.phase = Phase::Draw; self.since = 0.0; }
+            (Step::Drill { with, .. }, Phase::Draw) => { if self.ready() { if with.on("guess") && !self.page.aims.is_empty() && self.strokes.len() > 2 { self.phase = Phase::Guess; } else { self.judge(s); } } }
+            (Step::Drill { .. }, Phase::Guess) => self.judge(s),
+            (Step::Drill { kind, with, .. }, Phase::Done) => {
+                self.round += 1;
+                if self.round < self.rounds { self.fresh(kind, &with); } else if !self.extra && self.verdict.as_ref().is_some_and(|v| v.level == Level::Off) && self.practice.is_none() { self.extra = true; self.fresh(kind, &with); } else { self.on(s); }
+            }
+            (Step::Key { key, .. }, _) => { if self.pressed(key) { s.key(key, true); self.on(s); } else { self.on(s); s.key(key, false); } }
+            (Step::Free { .. }, Phase::Draw) if self.strokes.len() > 1 => { self.phase = Phase::Done; let l = self.lesson_id(); s.keep(Work { lesson: l, step: self.own(), kind: "free".into(), day: super::store::today(), miss: 0.0, strokes: self.strokes.clone() }); s.p.free += 1; }
+            _ => self.on(s),
+        }
+    }
+    fn lesson_id(&self) -> String { plan().lessons.get(self.id).map_or("practice".into(), |l| l.id.into()) }
+    fn own(&self) -> usize { self.step.saturating_sub(self.went) }
+    fn on(&mut self, s: &mut Store) {
+        if self.step + 1 < self.steps.len() { self.step += 1; self.start(s); if self.step >= self.went { let (l, o) = (self.lesson_id(), self.own()); s.p.at.insert(l, o); } s.save(); }
+        else if self.practice.is_some() { self.over = Some(Over::Home); }
+        else { self.finished = true; let l = self.lesson_id(); s.p.at.remove(&l); s.p.done.insert(l, super::store::today()); s.save(); }
+    }
+    pub fn ready(&self) -> bool { if self.page.aims.is_empty() { !self.strokes.is_empty() } else { self.owner.iter().filter(|o| o.is_some()).count() * 2 > self.owner.len() } }
+    fn judge(&mut self, s: &mut Store) {
+        let Step::Drill { kind, with, .. } = self.steps[self.step].clone() else { return };
+        let band = self.band(s);
+        let mut v = if let Some(f) = &self.page.form {
+            let over = drills::help(&with) == 0;
+            let refs: Vec<&Stroke> = self.strokes.iter().collect();
+            let parts: Vec<Part> = f.parts.iter().map(|p| Part { need: if with.on("through") && p.need == Need::Behind && long(&p.line.points()) > 30.0 { Need::Must } else { p.need }, ..p.clone() }).collect();
+            figure(&parts, &refs, over, band)
+        } else {
+            for a in 0..self.looks.len() { if self.looks[a].is_none() { self.looks[a] = Some(Look { miss: 2.2, fault: None }); } }
+            let mut v = sum(&self.looks);
+            // Quick and far off, without having tried it in the air: that is worth a word.
+            v.right = self.page.aims.iter().enumerate().filter(|(i, _)| !self.looks[*i].as_ref().is_some_and(|l| l.good()) || drills::help(&with) > 0).filter_map(|(_, a)| match a { Aim::Tap(_) | Aim::Loose(..) | Aim::Trail(..) => None, Aim::Round(e, false) => Some(Line::Round(*e, 0.0, std::f32::consts::TAU)), Aim::Round(..) => None, a => Some(Line::Path(a.points())) }).collect();
+            v.wrong = self.looks.iter().zip(&self.owner).filter(|(l, o)| o.is_some() && l.as_ref().is_some_and(|l| l.miss > 1.0)).filter_map(|(_, o)| Some(Line::Path(self.strokes[(*o)?].way()))).collect();
+            v
+        };
+        if kind == "close" && v.level == Level::Good { let r: Vec<&Stroke> = self.strokes.iter().collect(); if self.page.pour.first().is_some_and(|p| pour(&r, *p, PAGE).1) { v.level = Level::Near; v.fault = Some(Fault::Gap); } }
+        let k = skill_of(kind, &with);
+        self.before = s.p.skills.get(&k).and_then(|s| { let v = &s.past; (v.len() > 2).then(|| v[..3.min(v.len())].iter().map(|p| p.1).sum::<f32>() / 3.0f32.min(v.len() as f32)) });
+        if !self.redo { s.note(&k, v.miss, v.level); self.first_miss.push(v.miss); }
+        let l = self.lesson_id();
+        s.keep(Work { lesson: l, step: self.own(), kind: k, day: super::store::today(), miss: v.miss, strokes: self.strokes.clone() });
+        self.verdict = Some(v); self.phase = Phase::Done; self.clock = 0.0;
+        s.save();
+    }
+    /// The same thing once more: only what went wrong.
+    pub fn again(&mut self) {
+        let keep: Vec<usize> = self.verdict.as_ref().map_or(vec![], |v| v.again.clone());
+        if !keep.is_empty() { self.page.aims = keep.iter().map(|i| self.page.aims[*i].clone()).collect(); if !matches!(self.page.aims[0], Aim::Round(..) | Aim::Angle(..)) { self.page.grey.clear(); } }
+        self.clear(); self.verdict = None; self.phase = Phase::Draw; self.redo = true; self.since = 0.0;
+    }
+    fn pressed(&self, key: &str) -> bool { KEYS.iter().find(|k| k.0 == key).is_some_and(|k| k.2.iter().all(|a| self.did.contains(a))) }
+
+    // ---- on the screen ----
+
+    pub fn show(&mut self, ui: &mut Ui, area: Rect, s: &mut Store, wish: &mut Option<Wish>) -> Option<Rect> {
+        let t = theme();
+        let ctx = ui.ctx().clone();
+        let time = ctx.input(|i| i.time);
+        let dt = if self.last == 0.0 { 0.0 } else { (time - self.last).clamp(0.0, 0.1) as f32 };
+        self.last = time;
+        // Minutes at work today; a break doesn't count.
+        if time - self.tick < 45.0 { *s.p.days.entry(super::store::today()).or_default() += (time - self.tick).max(0.0) as f32 / 60.0; } self.tick = time;
+        if self.playing || self.phase == Phase::Done { self.clock += dt * if self.slow && self.phase == Phase::Show { 0.5 } else { 1.0 }; }
+        let side = (area.width() * 0.25).clamp(248.0, 330.0);
+        let left = Rect::from_min_max(area.min, pos2(area.left() + side, area.bottom()));
+        let rest = Rect::from_min_max(pos2(left.right(), area.top()), area.max).shrink(14.0);
+        ui.painter().rect_filled(area, egui::CornerRadius { nw: 0, ne: 0, sw: 12, se: 12 }, t.table);
+        ui.painter().rect_filled(left, egui::CornerRadius { nw: 0, ne: 0, sw: 12, se: 0 }, t.panel);
+        // The page fills its place; what lies outside the drill's 3 by 2 stays paper.
+        let k = (rest.width() / PAGE.x).min(rest.height() / PAGE.y);
+        self.rect = Rect::from_center_size(rest.center(), ev(PAGE.x * k, PAGE.y * k));
+        if let Some(l) = self.lie_to { let u = 1.0 - (-dt * 14.0).exp(); self.lie = Lie { at: self.lie.at.lerp(l.at, u), zoom: self.lie.zoom + (l.zoom - self.lie.zoom) * u, turn: self.lie.turn + (l.turn - self.lie.turn) * u }; if self.lie.at.length() < 0.3 && (self.lie.zoom - 1.0).abs() < 0.002 && self.lie.turn.abs() < 0.002 || motion::calm() { self.lie = l; self.lie_to = None; } ctx.request_repaint(); }
+        let p = ui.painter().with_clip_rect(rest);
+        p.rect_filled(rest, 14.0, PAPER);
+        if self.finished { self.end(ui, &p, s); } else { self.paper(ui, &p, s); }
+        self.coach(ui, left, s, wish);
+        // All strokes are there: a breath to look at them, then the answer.
+        if self.phase == Phase::Draw && self.judged() && self.hold == Hold::None && self.since != 0.0 && !self.page.aims.is_empty() && self.owner.iter().all(|o| o.is_some()) {
+            if self.since < 0.0 { self.since = time; }
+            if time - self.since > 0.75 { self.since = 0.0; self.next(s); }
+            ctx.request_repaint();
+        }
+        if self.playing && self.phase == Phase::Show || self.phase == Phase::Done && self.clock < 2.4 || self.hold != Hold::None { ctx.request_repaint(); }
+        Some(rest)
+    }
+
+    fn model(&mut self, ctx: &egui::Context, p: &egui::Painter, m: &Model, v: &View, light: &Light, shade: f32, alpha: f32, stamp: u64) {
+        // Only the square around the model is worked out, at the size it is shown.
+        let half = 330.0f32; let c = v.at;
+        let px = ((half * 2.0 * self.scale() * p.ctx().pixels_per_point()) as usize).clamp(120, 460);
+        if self.drawn != Some((v.cam, stamp)) || self.tex.is_none() {
+            let k = px as f32 / (half * 2.0);
+            let data = super::solid::picture(m, &View { cam: v.cam, at: (v.at - (c - Vec2::splat(half))) * k, size: v.size * k }, light, px, px);
+            let img = egui::ColorImage::from_rgba_unmultiplied([px, px], &data);
+            match &mut self.tex { Some(t) => t.set(img, egui::TextureOptions::LINEAR), None => self.tex = Some(ctx.load_texture("form", img, egui::TextureOptions::LINEAR)) }
+            self.drawn = Some((v.cam, stamp));
+        }
+        let _ = shade;
+        let q = [vec2(-half, -half), vec2(half, -half), vec2(half, half), vec2(-half, half)].map(|d| self.to(c + d));
+        let mut mesh = egui::Mesh::with_texture(self.tex.as_ref().unwrap().id());
+        for (q, uv) in q.iter().zip([pos2(0., 0.), pos2(1., 0.), pos2(1., 1.), pos2(0., 1.)]) { mesh.vertices.push(egui::epaint::Vertex { pos: *q, uv, color: Color32::from_white_alpha((alpha.clamp(0.0, 1.0) * 255.0) as u8) }); }
+        mesh.indices = vec![0, 1, 2, 0, 2, 3];
+        p.add(egui::Shape::mesh(mesh));
+    }
+
+    fn paper(&mut self, ui: &Ui, p: &egui::Painter, s: &Store) {
+        let ctx = ui.ctx().clone();
+        let k = self.scale() * self.lie.zoom;
+        let me = (self.rect, self.lie);
+        let to = move |q: Vec2| { let c = PAGE * 0.5; let z = Vec2::from_angle(me.1.turn).rotate(q - c) * me.1.zoom + me.1.at; me.0.center() + ev(z.x, z.y) * (me.0.width() / PAGE.x) };
+        let size = s.p.width * k;
+        if self.lie != FLAT { p.rect_stroke(Rect::from_two_pos(to(Vec2::ZERO), to(PAGE)), 0.0, egui::Stroke::NONE, egui::StrokeKind::Inside); let q = [Vec2::ZERO, vec2(PAGE.x, 0.0), PAGE, vec2(0.0, PAGE.y), Vec2::ZERO]; line(p, &q, &to, 1.2, GREY, 1.0); }
+        match self.steps[self.step].clone() {
+            Step::Learn { scene, with, .. } => {
+                let (t, turn) = (self.clock, self.turn);
+                let me_ = self as *mut Run; let _ = me_;
+                let mut wants: Vec<(Model, View, Light, f32)> = vec![];
+                // The shaded form lies under its lines, so it is asked for first.
+                { let quiet = ctx.layer_painter(egui::LayerId::background()).with_clip_rect(Rect::NOTHING); let mut st = scenes::Stage { p: &quiet, to: &to, k, t, turn, model: &mut |m, v, l, a| wants.push((m.clone(), *v, *l, a)) }; scenes::draw(scene, &with, &mut st); }
+                for (m, v, l, a) in wants { self.model(&ctx, p, &m, &v, &l, a, a, self.step as u64 * 7 + 1); }
+                let long = { let mut st = scenes::Stage { p, to: &to, k, t, turn, model: &mut |_, _, _, _| {} }; scenes::draw(scene, &with, &mut st) };
+                // Rests at the end; a picture that moves forever only distracts.
+                if self.clock > long { self.clock = long; self.playing = false; }
+            }
+            Step::Drill { kind, with, .. } => {
+                let h = drills::help(&with);
+                let show = self.phase == Phase::Show;
+                for g in &self.page.grey { if g.len() == 2 { dashed(p, g, &to, 1.3, GREY); } else { line(p, g, &to, if kind == "angle" { 5.0 * k } else { 2.6 * k }, if kind == "angle" { INK } else { Color32::from_rgb(150, 146, 138) }, 1.0); } }
+                if let Some(f) = self.page.form.clone() {
+                    let a = if h == 0 && !show { 0.85 } else { 1.0 };
+                    if !f.model.solids.is_empty() { self.model(&ctx, p, &f.model, &f.view, &self.light.clone(), 1.0, a, self.seed); }
+                    let own = h != 0;
+                    for q in &f.parts { if q.need == Need::Must { line(p, &q.line.points(), &to, if f.model.solids.is_empty() { 5.0 } else { 2.6 } * k, see(INK, if own { if f.model.solids.is_empty() { 1.0 } else { 0.62 } } else { 0.3 }), 1.0); } }
+                    if own { p.line_segment([to(vec2(600.0, 60.0)), to(vec2(600.0, 740.0))], egui::Stroke::new(1.0, see(GREY, 0.6))); }
+                    if h == 0 && !show && self.phase == Phase::Draw { for q in &f.parts { if q.need != Need::Behind { line(p, &q.line.points(), &to, 3.2 * k, see(BLUE, 0.55), 1.0); } } }
+                    if h == 1 && self.phase == Phase::Draw { for q in &f.parts { if let (Line::Seg(a, b), Need::Must) = (&q.line, q.need) { for z in [a, b] { dot(p, to(*z + f.to), 4.5 * k, BLUE); } } else if let (Line::Round(e, ..), Need::Must) = (&q.line, q.need) { for z in 0..4 { dot(p, to(e.at(z as f32 * 1.5708) + f.to), 4.5 * k, BLUE); } } } }
+                }
+                // What is still to be drawn.
+                if self.phase != Phase::Done { for (i, a) in self.page.aims.iter().enumerate() {
+                    if self.owner[i].is_some() && !show { continue; }
+                    let fade = if show { 0.4 } else { 1.0 };
+                    match a {
+                        Aim::Tap(q) => if i == self.tapped { let b = 0.5 + 0.5 * ((ui.input(|i| i.time) * 4.0).sin() as f32); p.circle_stroke(to(*q), (15.0 + 5.0 * b) * k, egui::Stroke::new(2.0, BLUE)); dot(p, to(*q), 5.0 * k, BLUE); ctx.request_repaint(); },
+                        Aim::Trail(v, w) => { line(p, v, &to, w * 2.0 * k, see(BLUE, 0.2), 1.0); dot(p, to(v[0]), 7.0 * k, BLUE); }
+                        Aim::Line(a, b) | Aim::Loose(a, b) => { if h == 0 { line(p, &[*a, *b], &to, 4.0 * k, see(BLUE, 0.5 * fade), 1.0); } if matches!(self.page.aims[i], Aim::Line(..)) { for z in [a, b] { dot(p, to(*z), 6.0 * k, see(BLUE, fade)); } } else if h != 0 { let d = (*b - *a).normalize() * 26.0; line(p, &[*a, *a + d], &to, 3.4 * k, see(BLUE, 0.8 * fade), 1.0); line(p, &[*b - d, *b], &to, 3.4 * k, see(BLUE, 0.35 * fade), 1.0); } }
+                        Aim::Curve(v) => { if h == 0 { line(p, v, &to, 4.0 * k, see(BLUE, 0.5 * fade), 1.0); } let n = v.len() - 1; for z in if h < 2 { vec![0, n / 2, n] } else { vec![0, n / 4, n / 2, n * 3 / 4, n] } { dot(p, to(v[z]), 6.0 * k, see(BLUE, fade)); } }
+                        Aim::Round(e, any) => { if h == 0 { line(p, &e.all(), &to, 4.0 * k, see(BLUE, 0.5 * fade), 1.0); } else if !*any { for z in 0..4 { dot(p, to(e.at(z as f32 * 1.5708)), 5.5 * k, see(BLUE, fade)); } } else { dot(p, to(e.c), 5.5 * k, see(BLUE, fade)); } }
+                        Aim::Weight(a, b, kind) => { let n = 30; let q: Vec<Pos2> = (0..=n).map(|j| to(a.lerp(*b, j as f32 / n as f32) - vec2(0.0, if h == 0 { 0.0 } else { 34.0 }))).collect(); let w: Vec<f32> = (0..=n).map(|j| { let u = j as f32 / n as f32; (match kind { 0 => u, 1 => 1.0 - u, 2 => (u * std::f32::consts::PI).sin(), _ => 0.12 } * 9.0 + 1.2) * k }).collect(); p.add(egui::Shape::mesh(band(&q, &w, see(BLUE, 0.5 * fade)))); for z in [a, b] { dot(p, to(*z), 5.0 * k, see(BLUE, fade)); } }
+                        Aim::Angle(a, _, _) => dot(p, to(*a), 6.0 * k, see(BLUE, fade)),
+                    }
+                } }
+                if show { self.play(p, &to, k); }
+            }
+            Step::Key { key, text } => {
+                let done = self.pressed(key);
+                let g = |i: usize| -> Vec2 { vec2(300.0 + (i % 4) as f32 * 200.0, 250.0 + (i / 4) as f32 * 300.0) };
+                if key != "undo" { for i in 0..8 { let (v, _) = art::drawing(["leaf", "crystal", "fish", "coins", "flame", "circle", "slime", "oval"][i]); for l in v { let q: Vec<Vec2> = l.iter().map(|z| g(i) + (*z - vec2(50.0, 50.0)) * 1.3).collect(); line(p, &q, &to, 2.4 * k, see(INK, 0.35), 1.0); } } }
+                let _ = (done, text);
+            }
+            Step::Free { with, .. } => {
+                if let Some(n) = with.get("base") { let (v, m) = art::drawing(n); for (i, l) in v.iter().enumerate() { let q: Vec<Vec2> = l.iter().map(|z| (*z - vec2(50.0, 50.0)) * 2.0 + vec2(150.0, 170.0)).collect(); line(p, &q, &to, 2.4 * k, if i < m { see(BLUE, 0.5) } else { see(INK, 0.6) }, 1.0); } }
+                if let Some(n) = with.get("form") { let m = drills::model(n, &mut Rng::new(5)); let c = Cam { yaw: 0.62 + self.turn.x * 0.0, pitch: 0.42, ..Cam::default() }; let v = drills::fit(&m, c, vec2(190.0, 210.0), 125.0); let l = self.light; self.small(&ctx, p, &m, &v, &l); for q in m.parts(&v) { if q.need == Need::Must { line(p, &q.line.points(), &to, 2.0 * k, see(INK, 0.6), 1.0); } } }
+                if self.mirror { dashed(p, &[vec2(600.0, 20.0), vec2(600.0, 780.0)], &to, 1.4, see(BLUE, 0.8)); }
+            }
+        }
+        // The hand's own strokes.
+        let done = self.phase == Phase::Done && self.judged();
+        let u = if done { motion::soft(self.clock / 0.7) } else { 0.0 };
+        if done && let Some(v) = &self.verdict && !self.page.pour.is_empty() && self.clock > 0.8 {
+            let _ = v; let r: Vec<&Stroke> = self.strokes.iter().collect(); let (cells, leak) = pour(&r, self.page.pour[0], PAGE);
+            let far = (self.clock - 0.8) * if leak { 130.0 } else { 90.0 }; let mut m = egui::Mesh::default(); let c = see(if leak { RED } else { BLUE }, 0.32);
+            for [x, y, d] in cells { if d < far { let q = [vec2(x, y), vec2(x + 5.0, y), vec2(x + 5.0, y + 5.0), vec2(x, y + 5.0)].map(&to); let i = m.vertices.len() as u32; for z in q { m.colored_vertex(z, c); } m.add_triangle(i, i + 1, i + 2); m.add_triangle(i, i + 2, i + 3); } }
+            p.add(egui::Shape::mesh(m));
+        }
+        for (i, st) in self.strokes.iter().enumerate() { let c = if self.phase == Phase::Guess { if self.guess == Some(i) { INK } else { see(INK, 0.55) } } else { see(INK, 1.0 - 0.35 * u) }; stroke(p, st, &to, size, c); }
+        if let Some(st) = &self.now { stroke(p, st, &to, size, INK); if self.mirror { let mut t = st.clone(); for d in &mut t.dots { d.p.x = PAGE.x - d.p.x; } stroke(p, &t, &to, size, INK); } }
+        // Tapped points show where they landed.
+        if matches!(self.page.aims.first(), Some(Aim::Tap(_))) { for (i, a) in self.page.aims.iter().enumerate() { if let (Aim::Tap(q), Some(o)) = (a, self.owner[i]) { let d = self.strokes[o].dots[0].p; line(p, &[*q, d], &to, 1.5 * k, see(RED, 0.7), 1.0); p.circle_stroke(to(*q), 6.0 * k, egui::Stroke::new(1.4, BLUE)); dot(p, to(d), 3.4 * k, INK); } } }
+        if done && let Some(v) = &self.verdict {
+            for l in &v.wrong { line(p, &l.points(), &to, 5.2 * k, see(RED, 0.92), motion::soft((self.clock - 0.5) / 0.6)); }
+            for l in &v.right { line(p, &l.points(), &to, 2.8 * k, see(BLUE, 0.9), motion::soft((self.clock - 0.15) / 0.8)); }
+            if let Some(g) = self.guess && let Some(b) = self.best() { let way = self.strokes[b].way(); let m = to(way[way.len() / 2]); let ok = g == b; let r = 15.0; p.circle_filled(m, r, if ok { Color32::from_rgb(42, 130, 66) } else { BLUE }); icons::CHECK.paint(p, m, 17.0, true, Color32::WHITE); }
+        }
+    }
+    /// A small model in the corner of a free page.
+    fn small(&mut self, ctx: &egui::Context, p: &egui::Painter, m: &Model, v: &View, l: &Light) { self.model(ctx, p, m, v, l, 1.0, 1.0, 99); }
+    fn best(&self) -> Option<usize> { self.looks.iter().zip(&self.owner).filter_map(|(l, o)| Some((l.as_ref()?.miss, (*o)?))).min_by(|a, b| a.0.total_cmp(&b.0)).map(|b| b.1) }
+    fn play(&mut self, p: &egui::Painter, to: &dyn Fn(Vec2) -> Pos2, k: f32) {
+        let t = self.clock;
+        let mut hand_at: Option<(Vec2, f32)> = None;
+        for (i, m) in self.moves.iter().enumerate() {
+            let z = t - m.begin;
+            if z < 0.0 { if hand_at.is_none() && i == 0 { hand_at = Some((m.way[0], 1.0)); } break; }
+            let e = |u: f32| { let v = even(&m.way, 121); let k = u.clamp(0.0, 1.0) * 120.0; v[k as usize].lerp(v[(k as usize + 1).min(120)], k.fract()) };
+            if z < m.hover { let from = if i > 0 { *self.moves[i - 1].way.last().unwrap() } else { m.way[0] }; let c = (m.hover * 0.28).min(0.3); hand_at = Some((if z < c { from.lerp(m.way[0], scenes::hand(z / c)) } else { let u = (z - c) / (m.hover - c); e(scenes::hand(if u < 0.5 { u * 2.0 } else { 2.0 - u * 2.0 }) * if m.soft { 0.0 } else { 1.0 }) }, 1.0)); if !m.soft { dashed(p, &m.way, to, 1.4, see(BLUE, 0.7)); } }
+            else { let u = scenes::hand((z - m.hover) / m.draw); line(p, &m.way, to, if m.soft { 2.6 } else { 5.4 } * k, if m.soft { see(BLUE, 0.75) } else { INK }, u); if u < 1.0 || i + 1 == self.moves.len() { hand_at = Some((e(u), if u >= 1.0 { 1.0 } else { 0.0 })); } }
+        }
+        if let Some((q, up)) = hand_at { pen(p, to(q), up, 1.0); }
+        if t > self.demo_long() { self.playing = false; }
+    }
+
+    /// The words beside the page.
+    fn coach(&mut self, ui: &mut Ui, r: Rect, s: &mut Store, wish: &mut Option<Wish>) {
+        let t = theme();
+        let step = self.steps[self.step].clone();
+        let mut u = ui.new_child(egui::UiBuilder::new().id_salt("coach").max_rect(r.shrink2(ev(20.0, 18.0))).layout(egui::Layout::top_down(egui::Align::Min)));
+        u.spacing_mut().item_spacing = ev(8.0, 10.0);
+        // Where one is in the lesson.
+        let n = self.steps.len(); let w = u.available_width();
+        if self.practice.is_none() { let (b, _) = u.allocate_exact_size(ev(w, 4.0), egui::Sense::hover()); let g = 3.0; let z = (w - g * (n as f32 - 1.0)) / n as f32; for i in 0..n { let k = motion::ease(u.ctx(), egui::Id::unique(("step", self.id, i)), i < self.step || self.finished, 0.3); let q = Rect::from_min_size(pos2(b.left() + i as f32 * (z + g), b.top()), ev(z, 4.0)); u.painter().rect_filled(q, 2.0, if i == self.step && !self.finished { t.dim } else { t.raised.lerp_to_gamma(t.on, k) }); } }
+        u.horizontal(|u| { if small(u, icons::LEFT, false, say2("All lessons\nEsc", "Tất cả bài học\nEsc")).clicked() { self.over = Some(Over::Home); } let l = plan().lessons.get(self.id).map_or(name_of(self.practice.as_deref().unwrap_or("line")), |l| l.name.s()); u.label(egui::RichText::new(l).font(font(12.5)).color(t.dim)); });
+        u.add_space(6.0);
+        let id = egui::Id::unique(("words", self.id, self.step, self.phase as u8, self.finished, self.round));
+        let k = motion::enter(u.ctx(), id, 0.0, 0.28); u.set_opacity(k);
+        let head = |u: &mut Ui, x: &str| { u.label(egui::RichText::new(x).font(bold(19.0))); };
+        let body = |u: &mut Ui, x: &str| { u.add(egui::Label::new(egui::RichText::new(x).font(font(14.5)).color(t.text.lerp_to_gamma(t.dim, 0.25)).line_height(Some(21.0)))); };
+        if self.finished { let l = &plan().lessons[self.id]; head(&mut u, say2("Lesson done", "Xong bài này")); body(&mut u, l.goal.s()); if let (Some(a), Some(b)) = (self.first_miss.first(), self.first_miss.last()) && self.first_miss.len() > 1 && *b < a * 0.9 { body(&mut u, &format!("{} {:.0}%.", say2("From the first page to the last, your misses went down by", "Từ trang đầu tới trang cuối, chỗ lệch giảm"), (1.0 - b / a.max(0.01)) * 100.0)); } }
+        else { match &step {
+            Step::Learn { text, .. } => { head(&mut u, say2("See how it works", "Hiểu trước đã")); body(&mut u, text.s()); }
+            Step::Key { key, text } => {
+                let q = KEYS.iter().find(|q| q.0 == *key).unwrap();
+                head(&mut u, q.3.s()); body(&mut u, text.s()); u.add_space(4.0);
+                let known = s.p.keys.get(*key).is_some_and(|k| k.sure > 0); let done = self.pressed(key);
+                // Someone who has learnt it is asked first and told only when it takes long.
+                let tell = !known || done || self.clock > 6.0; self.clock += u.input(|i| i.stable_dt).min(0.1); if !tell { u.ctx().request_repaint_after_secs(0.3); }
+                if tell { u.horizontal(|u| for (i, c) in q.1.split(['+', '/']).enumerate() { if i > 0 { u.label(egui::RichText::new(if q.1.contains('/') { say2("then", "rồi") } else { "+" }).color(t.dim)); } cap(u, match c { "drag" => say2("drag", "kéo"), "wheel" => say2("wheel", "con lăn"), c => c }, done); }); }
+                if done { u.add_space(4.0); u.horizontal(|u| { let (r, _) = u.allocate_exact_size(ev(18.0, 18.0), egui::Sense::hover()); icons::CHECK.paint(u.painter(), r.center(), 17.0, true, t.good); u.label(egui::RichText::new(say2("That's it. It works the same when you paint.", "Đúng rồi. Lúc tô màu cũng dùng y vậy.")).color(t.good)); }); }
+            }
+            Step::Free { text, ask, .. } => {
+                if self.phase == Phase::Draw { head(&mut u, say2("Your own drawing", "Vẽ của bạn")); body(&mut u, text.s()); note(&mut u, say2("Nobody judges this one.", "Phần này không ai chấm.")); }
+                else { head(&mut u, say2("Look at it yourself", "Tự soi lại")); body(&mut u, say2("Lean back and look at it small. Then answer honestly:", "Ngả người ra nhìn từ xa. Rồi tự trả lời:")); let mut a = self.asked.clone(); for (i, q) in ask.iter().enumerate() { u.add_space(2.0); u.label(egui::RichText::new(q.s()).font(font(14.0))); let mut v = a[i]; if pick(&mut u, &mut v, &[(Some(true), say2("Yes", "Có")), (Some(false), say2("Not yet", "Chưa"))], 150.0) { a[i] = v; } } self.asked = a; if self.asked.contains(&Some(false)) { note(&mut u, say2("Good that you see it. Seeing it is the first half of fixing it.", "Thấy ra là tốt. Nhìn ra chỗ sai là được một nửa rồi.")); } }
+            }
+            Step::Drill { kind, with, text } => match self.phase {
+                Phase::Show => { head(&mut u, say2("Watch", "Xem mẫu")); let m = self.moves.iter().rev().find(|m| m.begin <= self.clock).or(self.moves.first()); body(&mut u, m.map_or("", |m| m.say)); }
+                Phase::Draw | Phase::Guess if self.phase == Phase::Draw => {
+                    head(&mut u, if self.redo { say2("Once more, only these", "Vẽ lại đúng mấy nét này") } else { match drills::help(with) { 0 => say2("Draw over the blue", "Vẽ đè lên nét xanh"), 1 => say2("From mark to mark", "Đi theo các mốc"), _ => say2("On your own", "Tự vẽ") } });
+                    if self.extra { note(&mut u, say2("One more page for this, it's worth it.", "Thêm một trang cho phần này, đáng công lắm.")); }
+                    body(&mut u, text.s());
+                    if self.page.form.as_ref().is_some_and(|f| f.turn) && self.strokes.is_empty() { note(&mut u, say2("You can turn the model first: drag it.", "Bạn có thể xoay mẫu trước: kéo nó.")); }
+                    if !self.page.aims.is_empty() { u.add_space(2.0); let d = self.owner.iter().filter(|o| o.is_some()).count(); u.label(egui::RichText::new(format!("{d} / {}", self.owner.len())).font(bold(15.0)).color(t.dim)); }
+                    if *kind == "weight" && self.strokes.iter().any(|s| s.mouse) { note(&mut u, say2("This needs the pen: a mouse has no pressure.", "Bài này cần bút: chuột không có lực nhấn.")); }
+                }
+                Phase::Guess => { head(&mut u, say2("You first", "Bạn chấm trước")); body(&mut u, say2("Which one is your best? Tap it.", "Nét nào của bạn tốt nhất? Bấm vào nét đó.")); }
+                _ => if let Some(v) = self.verdict.clone() {
+                    let (a, c) = match v.level { Level::Good => (say2("Good", "Đạt"), t.good), Level::Near => (say2("Nearly there", "Gần được rồi"), t.text), Level::Off => if v.fault == Some(Fault::Unread) { (say2("Compare it", "Tự so nhé"), t.text) } else { (say2("Not yet", "Chưa được"), t.bad) } };
+                    u.label(egui::RichText::new(a).font(bold(24.0)).color(c));
+                    if v.all > 1 { u.label(egui::RichText::new(format!("{} {} / {}", if self.page.form.is_some() { say2("Lines that are right:", "Số nét đúng:") } else { say2("Good strokes:", "Số nét đạt:") }, v.good, v.all)).font(font(13.5)).color(t.dim)); }
+                    if let Some(f) = v.fault { let (x, y) = words(f); u.add_space(4.0); let g = egui::Frame::new().fill(t.raised).corner_radius(12).inner_margin(14); g.show(&mut u, |u| { u.set_width(u.available_width()); u.label(egui::RichText::new(x).font(bold(14.5))); u.add_space(2.0); u.add(egui::Label::new(egui::RichText::new(y).font(font(14.0)).line_height(Some(20.0)))); }); }
+                    if let (Some(g), Some(b)) = (self.guess, self.best()) { note(&mut u, if g == b { say2("You picked the same one as I did. Your eye is right.", "Bạn chọn trùng với mình. Mắt bạn nhìn đúng rồi.") } else { say2("I measured the marked one as the steadiest.", "Mình đo thì nét được đánh dấu là đều nhất.") }); }
+                    if let Some(b) = self.before && v.miss < b * 0.75 && v.level != Level::Off { note(&mut u, &format!("{} {:.0}%.", say2("Compared with your first days, your misses are smaller by", "So với những lần đầu, chỗ lệch đã giảm"), (1.0 - v.miss / b) * 100.0)); }
+                    if !v.right.is_empty() || !v.wrong.is_empty() { u.add_space(2.0); u.horizontal(|u| { for (c, x) in [(BLUE, say2("how it should be", "đúng ra là")), (RED, say2("look here", "xem chỗ này"))] { let (r, _) = u.allocate_exact_size(ev(16.0, 14.0), egui::Sense::hover()); u.painter().hline(r.x_range(), r.center().y, egui::Stroke::new(3.0, c)); u.label(egui::RichText::new(x).font(font(12.0)).color(t.dim)); } }); }
+                },
+            },
+        } }
+        // Buttons stay at the bottom.
+        let mut d = ui.new_child(egui::UiBuilder::new().id_salt("go").max_rect(r.shrink2(ev(20.0, 18.0))).layout(egui::Layout::bottom_up(egui::Align::Min)));
+        d.spacing_mut().item_spacing = ev(8.0, 8.0); let w = d.available_width();
+        let done = self.phase == Phase::Done;
+        let bad = done && self.judged() && !self.redo && self.verdict.as_ref().is_some_and(|v| v.level != Level::Good && v.fault != Some(Fault::Unread));
+        let (name, on) = if self.finished { (if self.id + 1 < plan().lessons.len() && !plan().lessons[self.id + 1].steps.is_empty() { say2("Next lesson", "Bài tiếp theo") } else { say2("Finish", "Kết thúc") }, true) } else { match (&step, self.phase) { (Step::Drill { .. }, Phase::Show) => (say2("My turn", "Tới lượt mình"), true), (Step::Drill { .. }, Phase::Draw) => (say2("Check it", "Xem kết quả"), self.ready()), (Step::Drill { .. }, Phase::Guess) => (say2("Show me", "Cho mình xem"), true), (Step::Key { key, .. }, _) if !self.pressed(key) => (say2("Skip", "Bỏ qua"), true), (Step::Free { .. }, Phase::Draw) => (say2("I'm done", "Vẽ xong"), self.strokes.len() > 1), _ => (say2("Next", "Tiếp"), true) } };
+        let mut go = false;
+        d.add_enabled_ui(on, |d| if button_w(d, None, name, !bad, Some(w)).on_hover_text("Enter").clicked() { go = true; });
+        if bad && button_w(&mut d, Some(icons::RESET), say2("Draw it once more", "Vẽ lại một lần"), true, Some(w)).clicked() { self.again(); return; }
+        let mut z = self.phase == Phase::Show && !self.finished;
+        if z && button_w(&mut d, Some(icons::RESET), say2("Play again", "Xem lại"), false, Some(w)).clicked() { self.clock = 0.0; self.playing = true; }
+        if self.phase == Phase::Show && !self.moves.is_empty() && !self.finished { let mut v = self.slow; if pick(&mut d, &mut v, &[(false, say2("Normal", "Bình thường")), (true, say2("Slow", "Chậm"))], w) { self.slow = v; } let long = self.demo_long(); let mut c = self.clock.min(long); if slide(&mut d, &mut c, Slide { name: "", min: 0.0, max: long, curve: false, show: &|_| String::new() }, w).changed() { self.clock = c; self.playing = false; z = true; } }
+        let _ = z;
+        if matches!(step, Step::Free { .. }) && done && !self.finished {
+            let mut take = |f: fn(u32, u32, Vec<u8>) -> Wish| if let Some((a, b, c)) = super::ink::picture(&self.strokes, s.p.width, 1024) { *wish = Some(f(a, b, c)); };
+            if button_w(&mut d, Some(icons::PALETTE), say2("Colour it in Smock", "Tô màu trong Smock"), false, Some(w)).clicked() { take(Wish::Paint); }
+            if button_w(&mut d, Some(icons::EXPORT), say2("Save as picture…", "Lưu thành ảnh…"), false, Some(w)).clicked() { take(Wish::Save); }
+        }
+        if self.phase == Phase::Draw && !self.finished && !matches!(step, Step::Key { .. }) { d.horizontal(|d| { d.spacing_mut().item_spacing.x = 4.0; if d.add_enabled_ui(!self.strokes.is_empty(), |d| tool(d, icons::UNDO, false, 32.0, &format!("{}\nCtrl+Z", say2("Undo", "Hoàn tác")))).inner.clicked() { self.key(Act::Undo, s); } if self.page.aims.is_empty() { if tool(d, icons::BRUSH, !self.rub, 32.0, &format!("{}\nB", say2("Pen", "Bút"))).clicked() { self.rub = false; } if tool(d, icons::ERASER, self.rub, 32.0, &format!("{}\nE", say2("Eraser", "Tẩy"))).clicked() { self.rub = true; } } if matches!(step, Step::Free { .. }) && tool(d, icons::MIRROR, self.mirror, 32.0, &format!("{}\nH", say2("Symmetry", "Đối xứng"))).clicked() { self.mirror = !self.mirror; } }); }
+        if go { self.next(s); }
+    }
+    fn end(&mut self, ui: &Ui, p: &egui::Painter, s: &Store) {
+        let me = self.rect; let k = self.scale(); let c = me.center();
+        let n = plan().lessons.iter().filter(|l| s.p.done.contains_key(l.id)).count(); let all = plan().lessons.iter().filter(|l| !l.steps.is_empty()).count();
+        let u = motion::enter(ui.ctx(), egui::Id::unique(("end", self.id)), 0.1, 1.4);
+        let (v, h) = art::drawing(plan().lessons[self.id].art); let to = |q: Vec2| c + ev(q.x - 50.0, q.y - 56.0) * 4.2 * k; let m = v.len() as f32;
+        for (i, l) in v.iter().enumerate() { line(p, l, &to, 4.0 * k, if i < h { see(BLUE, 0.6) } else { INK }, motion::soft(u * m - i as f32 * 0.8)); }
+        p.text(c + ev(0.0, 270.0 * k), Align2::CENTER_CENTER, format!("{n} / {all}"), bold(26.0 * k.max(0.7)), INK);
+    }
+}
+fn cap(ui: &mut Ui, x: &str, done: bool) { let t = theme(); let g = ui.painter().layout_no_wrap(x.into(), bold(15.0), t.text); let (r, _) = ui.allocate_exact_size(ev(g.size().x + 24.0, 38.0), egui::Sense::hover()); let d = if done { 3.0 } else { 0.0 }; ui.painter().rect_filled(r, 9.0, t.line); ui.painter().rect_filled(Rect::from_min_max(r.min + ev(0.0, d), r.max - ev(0.0, 3.0 - d)), 9.0, if done { t.good.gamma_multiply(0.35) } else { t.hover }); ui.painter().galley(r.center() - g.size() * 0.5 + ev(0.0, d - 1.5), g, t.text); }
+
+/// The shortcuts that are learnt here: name, what to press, what that does, what it is for.
+pub const KEYS: &[(&str, &str, &[Act], Two)] = &[
+    ("undo", "Ctrl+Z", &[Act::Undo], Two("Take back a stroke", "Bỏ nét vừa vẽ")),
+    ("pan", "Space+drag", &[Act::Pan], Two("Move the page", "Dời trang giấy")),
+    ("turn", "Shift+Space+drag", &[Act::Turn], Two("Turn the page", "Xoay trang giấy")),
+    ("zoom", "wheel", &[Act::Zoom], Two("Closer and farther", "Phóng to, thu nhỏ")),
+    ("fit", "0", &[Act::Fit], Two("See the whole page again", "Về nhìn cả trang")),
+    ("size", "[/]", &[Act::Smaller, Act::Bigger], Two("Thinner and thicker pen", "Bút nhỏ hơn, to hơn")),
+    ("eraser", "E/B", &[Act::Eraser, Act::Brush], Two("Eraser and back to the pen", "Tẩy rồi quay lại bút")),
+    ("mirror", "H", &[Act::Mirror], Two("Both sides at once", "Vẽ đối xứng hai bên")),
+];

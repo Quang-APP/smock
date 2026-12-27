@@ -44,7 +44,8 @@ pub fn show(ui: &mut Ui, st: &mut Studio, win: &mut Win, shelf: &mut Shelf) {
         let mut u = ui.new_child(egui::UiBuilder::new().id_salt("bar").max_rect(r));
         bar::show(&mut u, st, win);
     }
-    if st.doc.is_none() {
+    if st.class.is_some() && st.doc.is_none() { st.class_show(ui, rest); }
+    else if st.doc.is_none() {
         let k = motion::enter(&ctx, Id::unique("home"), 0.0, 0.3);
         let mut u = ui.new_child(egui::UiBuilder::new().id_salt("home").max_rect(rest));
         let t = theme();

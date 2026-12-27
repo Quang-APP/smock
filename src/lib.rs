@@ -1,4 +1,5 @@
 pub mod brand;
+pub mod course;
 pub mod crew;
 pub mod desk;
 pub mod engine;

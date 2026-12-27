@@ -111,6 +111,7 @@ fn outline(p: &egui::Painter, st: &Studio, s: &crate::vector::Shape, at: impl Fn
 
 /// The pointer's shape over the picture. `None`: the brush's ring stands for it.
 pub fn cursor(st: &Studio) -> Option<winit::cursor::CursorIcon> {
+    if st.class.is_some() { return Some(winit::cursor::CursorIcon::Crosshair); }
     use crate::studio::{SelKind, ShapeKind};
     use winit::cursor::CursorIcon as C;
     let Some(at) = st.hand.at else { return Some(C::Default) };
