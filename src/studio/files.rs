@@ -64,6 +64,7 @@ impl Studio {
         self.link.stop();
         if crisp { self.set.kind = stock::PIXEL; self.tool = Tool::Brush; } else if self.set.kind == stock::PIXEL { self.set.kind = 0; }
         if self.tool == Tool::Move { self.tool = Tool::Brush; }
+        self.swap_pattern();
     }
     pub fn new_picture(&mut self, w: u32, h: u32, crisp: bool, tiling: bool) {
         let max = self.gpu.max_size.min(16384);

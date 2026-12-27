@@ -70,11 +70,11 @@ fn over(ui: &mut Ui, st: &mut Studio, area: Rect, k: f32) {
     }
     // The points of a curve.
     if st.tool == Tool::Shape && st.nodes && let Some(s) = st.shape_now() && let Geo::Path { nodes, .. } = &s.geo {
-        for n in nodes {
+        for (i, n) in nodes.iter().enumerate() {
             let q = Vec2::from(n.p);
             let o = at(st.from_sheet(q));
             for v in [n.a, n.b] { if v != [0.0; 2] { let e = at(st.from_sheet(q + Vec2::from(v))); sheet.line_segment([o, e], Stroke::new(1.0, Color32::from_gray(170))); knob(&sheet, e, 3.0, true, hot(e)); } }
-            knob(&sheet, o, 4.0, false, hot(o));
+            knob(&sheet, o, if st.node == Some(i) { 5.0 } else { 4.0 }, false, hot(o) || st.node == Some(i));
         }
     } else if matches!(st.tool, Tool::Move | Tool::Sticker | Tool::Shape) && !matches!(st.hand.drag, Drag::New { .. } | Drag::StickerNew { .. }) && let Some(f) = st.box_now() {
         let q = |x: f32, y: f32| at(st.from_sheet(f.at(glam::vec2(x, y))));

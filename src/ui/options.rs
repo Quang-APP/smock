@@ -246,7 +246,7 @@ fn shape(ui: &mut Ui, st: &mut Studio) {
     let (r, _) = ui.allocate_exact_size(vec2(7.0, 32.0), Sense::hover());
     ui.painter().vline(r.center().x, r.shrink(7.0).y_range(), Stroke::new(1.0, theme().line));
     let now = st.shape_now().cloned();
-    if now.is_none() && st.set.shape == ShapeKind::Edit { if st.shapes_now().is_some_and(|v| !v.is_empty()) { let more = tool(ui, DOTS, false, 32.0, tr("More")); popup(&more, 230.0, |ui| if item(ui, Some(STICKER), tr("Turn layer into a sticker"), "").clicked() { st.shapes_to_sticker(); ui.close(); }); } note(ui, tr("Click a shape to select it. Double-click to edit its points")); ui.add_space(6.0); return; }
+    if now.is_none() && st.set.shape == ShapeKind::Edit { if st.shapes_now().is_some_and(|v| !v.is_empty()) { let more = tool(ui, DOTS, false, 32.0, tr("More")); popup(&more, 230.0, |ui| if item(ui, Some(STICKER), tr("Use layer as a sticker"), "").clicked() { st.shapes_to_sticker(); ui.close(); }); } note(ui, tr("Click a shape to select it. Double-click to edit its points")); ui.add_space(6.0); return; }
     // Fill, line, and how wide the line is: of the chosen shape, or of the next one.
     let (mut fill, mut line, mut width) = now.as_ref().map_or((st.set.shape_fill.then_some(st.set.color), st.set.shape_line.then_some(st.set.other), st.set.shape_width), |s| (s.fill, s.line, s.width));
     let open = now.as_ref().is_some_and(|s| matches!(s.geo, Geo::Path { closed: false, .. }));
@@ -267,7 +267,7 @@ fn shape(ui: &mut Ui, st: &mut Studio) {
         if let Some(Geo::Poly { inner, .. }) = kind && inner < 0.999 { let mut v = inner; if slide(ui, &mut v, Slide { name: tr("Depth"), min: 0.1, max: 0.99, curve: false, show: &|v| percent(1.0 - v) }, 96.0).changed() { set(st, "Depth", &|g| if let Geo::Poly { inner, .. } = g { *inner = v; }); } }
     }
     if let Some(s) = &now {
-        if matches!(s.geo, Geo::Path { .. }) && tool(ui, NODES, st.nodes, 32.0, tr("Edit points")).clicked() { st.nodes = !st.nodes; }
+        if tool(ui, NODES, st.nodes, 32.0, &format!("{}\n{}", tr("Edit points"), tr("Double-click the line to add a point, or a point to make it round or sharp. Delete removes it"))).clicked() { st.edit_points(!st.nodes); }
         let more = tool(ui, DOTS, false, 32.0, tr("More"));
         popup(&more, 230.0, |ui| {
             let mut a = s.alpha;
@@ -276,7 +276,7 @@ fn shape(ui: &mut Ui, st: &mut Studio) {
             if item(ui, Some(LAYERS), tr("Send backward"), "").clicked() { st.shape_up(false); }
             if item(ui, Some(COPY), tr("Duplicate"), "Ctrl+C").clicked() { let mut c = s.clone(); let f = glam::Vec2::splat(st.size().max_element() * 0.02); c.place(glam::Vec2::from(c.c) + f, c.half.into(), c.angle); st.add_shape(c); st.set.shape = ShapeKind::Edit; ui.close(); }
             if item(ui, Some(MIRROR_V), tr("Flip horizontal"), "").clicked() { st.flip(true); }
-            if item(ui, Some(STICKER), tr("Turn layer into a sticker"), "").clicked() { st.shapes_to_sticker(); ui.close(); }
+            if item(ui, Some(STICKER), tr("Use layer as a sticker"), "").clicked() { st.shapes_to_sticker(); ui.close(); }
             rule(ui);
             if item(ui, Some(TRASH), tr("Delete"), "Del").clicked() { st.drop_shape(); ui.close(); }
         });

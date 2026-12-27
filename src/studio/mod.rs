@@ -106,10 +106,14 @@ pub struct Studio {
     pub scale: f32,
     pub hand: hand::Hand,
     pub pattern: Option<Pattern>,
+    /// The fill tool keeps a pattern of its own: whether it is in use now, and the one put aside.
+    spare: (bool, Option<Pattern>),
     /// The box around the part that was taken up.
     pub frame: Option<Frame>,
     pub shape: Option<usize>,
     pub nodes: bool,
+    /// The point of it that was pressed last.
+    pub node: Option<usize>,
     /// The sticker to put down with the next press.
     pub armed: Option<(Picture, bool)>,
     pub stickers: Vec<(String, Picture)>,
@@ -144,7 +148,7 @@ impl Studio {
         let mut s = Self {
             engine: Engine::new(gpu.clone(), 1, 1), view: View::new(&gpu, format), gpu, doc: None, tool: Tool::Brush, before_tool: None,
             sheet: Sheet::default(), cam: Camera::default(), sheet_to: None, cam_to: None, sheet_area: None, space_area: None, scale: 1.0, hand: hand::Hand::default(),
-            pattern: None, frame: None, shape: None, nodes: false, armed: None, stickers: vec![], patterns: vec![], toasts: vec![], dialog: None, jobs: vec![], news, tell: tell.clone(), wake: wake.clone(),
+            pattern: None, spare: (false, None), frame: None, shape: None, nodes: false, node: None, armed: None, stickers: vec![], patterns: vec![], toasts: vec![], dialog: None, jobs: vec![], news, tell: tell.clone(), wake: wake.clone(),
             kept: Default::default(), rescues: files::Rescue::left_over(), link: crate::link::Link::new(tell, wake), quit: false, zen: false, light: 0.0, wire: false, owners: None, again: None, thumbs: Default::default(), watch: Instant::now(), waiting: vec![], stir: false, set,
         };
         s.load_library();
@@ -214,11 +218,13 @@ impl Studio {
         if self.tool == t { return; }
         self.settle_down();
         self.tool = t;
+        self.swap_pattern();
         self.nodes = false;
         if t != Tool::Shape { self.shape = None; }
         if t != Tool::Sticker { self.armed = None; }
         if t == Tool::Move { self.take_up(); }
     }
+    fn swap_pattern(&mut self) { let f = self.tool == Tool::Fill; if f != self.spare.0 { self.spare.0 = f; std::mem::swap(&mut self.pattern, &mut self.spare.1); } }
     /// Puts down what is being moved, ends a curve under way.
     pub fn settle_down(&mut self) {
         self.end_curve();

@@ -1012,8 +1012,8 @@ Tam giác
 Try your pen here
 Vẽ thử vào đây
 
-Turn layer into a sticker
-Biến layer thành sticker
+Use layer as a sticker
+Dùng layer làm sticker
 
 Undo
 Hoàn tác
@@ -1185,3 +1185,6 @@ Depth
 
 Vector shapes
 Hình vector
+
+Double-click the line to add a point, or a point to make it round or sharp. Delete removes it
+Nhấp đúp lên đường để thêm điểm, nhấp đúp vào điểm để bo tròn hoặc làm nhọn. Delete để xóa điểm

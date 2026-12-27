@@ -258,11 +258,13 @@ impl Studio {
         let q = snap(p, self.crisp());
         match self.set.shape {
             ShapeKind::Edit => {
+                let was_node = self.node.take();
                 if self.nodes && let Some(s) = self.shape_now() && let Geo::Path { nodes, .. } = &s.geo {
                     let near = |a: Vec2| self.from_sheet(a).distance(at) < 10.0 * self.scale;
                     for (i, n) in nodes.iter().enumerate() { for (part, v) in [(1u8, n.a), (2, n.b)] { if v != [0.0; 2] && near(Vec2::from(n.p) + Vec2::from(v)) { self.hand.drag = Drag::Node { i, part, again: false, off: Vec2::from(n.p) + Vec2::from(v) - p }; return; } } }
-                    if let Some(i) = nodes.iter().position(|n| near(n.p.into())) { self.hand.drag = Drag::Node { i, part: 0, again: false, off: Vec2::from(nodes[i].p) - p }; return; }
+                    if let Some(i) = nodes.iter().position(|n| near(n.p.into())) { let q = Vec2::from(nodes[i].p); self.node = Some(i); if double && was_node == Some(i) { let k = self.shape.unwrap(); self.shapes("Round point", false, |v| v[k].round_point(i)); return; } self.hand.drag = Drag::Node { i, part: 0, again: false, off: q - p }; return; }
                 }
+                if self.nodes && double && let Some(k) = self.shape && let Some(mut s) = self.shape_now().cloned() && let Some(i) = s.add_point(p, slack * 1.4) { self.shapes("Add point", false, |v| v[k] = s); self.node = Some(i); return; }
                 if !self.nodes && let Some(f) = self.box_now() && let Some(g) = self.grip(&f, at) && g != Grip::Inside { self.hand.drag = Drag::Box { grip: g, from: f, at: p, again: false }; return; }
                 // The one on top, in this layer or in another one with shapes.
                 let hit = |l: &Layer| if let Kind::Vector(v) = &l.kind && l.visible { v.iter().rposition(|s| s.hit(p, slack)) } else { None };
@@ -270,7 +272,7 @@ impl Studio {
                 let found = here.map(|i| (self.engine.state.active, i)).or_else(|| self.engine.state.layers.iter().rev().find_map(|l| Some((l.id, hit(l)?))));
                 let was = self.shape;
                 match found { Some((id, i)) => { self.engine.state.active = id; self.shape = Some(i); if was != self.shape { self.nodes = false; } if let Some(s) = self.shape_now() && let Some(c) = s.fill.or(s.line) { self.set.color = c; } } None => { self.shape = None; self.nodes = false; } }
-                if double && self.shape_now().is_some_and(|s| matches!(s.geo, Geo::Path { .. })) { self.nodes = !self.nodes; return; }
+                if double && self.shape.is_some() { self.edit_points(!self.nodes); return; }
                 if let Some(f) = self.box_now() { self.hand.drag = Drag::Box { grip: Grip::Inside, from: f, at: p, again: false }; }
             }
             ShapeKind::Curve => {
@@ -282,7 +284,11 @@ impl Studio {
                 self.hand.drag = Drag::Handle;
             }
             ShapeKind::Free => self.hand.drag = Drag::Free(vec![p]),
-            _ => { self.shape = None; self.hand.drag = Drag::New { at: q, to: q }; }
+            _ => {
+                // The corners of the shape just drawn still work; so does a double click on a shape.
+                if let Some(f) = self.box_now() && let Some(g @ Grip::Side(_)) = self.grip(&f, at) { self.hand.drag = Drag::Box { grip: g, from: f, at: p, again: false }; return; }
+                if double && self.shape.is_some() { self.edit_points(true); return; }
+                self.hand.drag = Drag::New { at: q, to: q }; }
         }
     }
     pub fn end_curve(&mut self) { self.close_curve(false) }
@@ -400,7 +406,7 @@ impl Studio {
             }
             Drag::Rect(a, b, how) => if a.distance(b) < 3.0 * self.scale { if how == How::New { self.select(None); } } else { let v = [a, vec2(b.x, a.y), b, vec2(a.x, b.y)]; self.around(&v, how); },
             Drag::Lasso(v, how) => if v.len() < 4 { if how == How::New { self.select(None); } } else { self.around(&v, how); },
-            Drag::New { at, to } => if at.distance(to) * self.sheet.zoom > 3.0 * self.scale { let s = self.pulled(at, to); self.add_shape(s); self.used(self.set.color); },
+            Drag::New { at, to } => if at.distance(to) * self.sheet.zoom > 3.0 * self.scale { let s = self.pulled(at, to); self.add_shape(s); self.used(self.set.color); } else { let p = at; let slack = 6.0 * self.scale / self.sheet.zoom; self.shape = self.shapes_now().and_then(|v| v.iter().rposition(|s| s.hit(p, slack))); },
             Drag::Free(v) => if v.len() > 2 {
                 let err = 2.2 * self.scale / self.sheet.zoom;
                 let closed = v[0].distance(*v.last().unwrap()) * self.sheet.zoom < 14.0 * self.scale && v.len() > 12;

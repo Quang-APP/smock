@@ -100,6 +100,62 @@ impl Shape {
         b.finish()
     }
 
+    /// Makes it a free curve with points to pull at. It looks the same.
+    pub fn loosen(&mut self) {
+        if matches!(self.geo, Geo::Path { .. }) { return; }
+        let Some(path) = self.outline() else { return };
+        let mut v: Vec<Node> = vec![];
+        let v2 = |p: sk::Point| vec2(p.x, p.y);
+        for s in path.segments() { match s {
+            sk::PathSegment::MoveTo(p) | sk::PathSegment::LineTo(p) => v.push(Node { p: v2(p).into(), a: [0.0; 2], b: [0.0; 2] }),
+            sk::PathSegment::CubicTo(a, b, p) => { if let Some(l) = v.last_mut() { l.b = (v2(a) - Vec2::from(l.p)).into(); } v.push(Node { p: v2(p).into(), a: (v2(b) - v2(p)).into(), b: [0.0; 2] }); }
+            _ => {}
+        } }
+        // The last point may lie on the first.
+        if v.len() > 2 && Vec2::from(v[0].p).distance(Vec2::from(v[v.len() - 1].p)) < 0.01 { let l = v.pop().unwrap(); v[0].a = l.a; }
+        self.geo = Geo::Path { nodes: v, closed: true };
+        self.fit();
+    }
+    /// Puts a new point on the curve near `p`, without changing how it looks. Answers which one it is.
+    pub fn add_point(&mut self, p: Vec2, reach: f32) -> Option<usize> {
+        let Geo::Path { nodes, closed } = &mut self.geo else { return None };
+        let n = nodes.len();
+        let mut best = (reach, 0, 0.0);
+        let four = |a: &Node, c: &Node| { let (p, q) = (Vec2::from(a.p), Vec2::from(c.p)); [p, p + Vec2::from(a.b), q + Vec2::from(c.a), q] };
+        let at = |k: [Vec2; 4], t: f32| { let u = 1.0 - t; k[0] * (u * u * u) + k[1] * (3.0 * u * u * t) + k[2] * (3.0 * u * t * t) + k[3] * (t * t * t) };
+        for i in 1..n + *closed as usize {
+            let k = four(&nodes[i - 1], &nodes[i % n]);
+            for j in 1..64 { let t = j as f32 / 64.0; let d = at(k, t).distance(p); if d < best.0 { best = (d, i, t); } }
+        }
+        let (_, i, t) = best;
+        if i == 0 { return None; }
+        let k = four(&nodes[i - 1], &nodes[i % n]);
+        if nodes[i - 1].b == [0.0; 2] && nodes[i % n].a == [0.0; 2] { nodes.insert(i, Node { p: k[0].lerp(k[3], t).into(), a: [0.0; 2], b: [0.0; 2] }); return Some(i); }
+        let (a, b, c) = (k[0].lerp(k[1], t), k[1].lerp(k[2], t), k[2].lerp(k[3], t));
+        let (d, e) = (a.lerp(b, t), b.lerp(c, t));
+        let m = d.lerp(e, t);
+        nodes[i - 1].b = (a - k[0]).into();
+        nodes[i % n].a = (c - k[3]).into();
+        nodes.insert(i, Node { p: m.into(), a: (d - m).into(), b: (e - m).into() });
+        Some(i)
+    }
+    /// A corner becomes round, a round point becomes a corner.
+    pub fn round_point(&mut self, i: usize) {
+        let Geo::Path { nodes, closed } = &mut self.geo else { return };
+        let n = nodes.len();
+        if i >= n || n < 2 { return; }
+        if nodes[i].a != [0.0; 2] || nodes[i].b != [0.0; 2] { (nodes[i].a, nodes[i].b) = ([0.0; 2], [0.0; 2]); }
+        else {
+            let near = |k: Option<usize>| k.map(|k| Vec2::from(nodes[k].p));
+            let p = Vec2::from(nodes[i].p);
+            let (l, r) = (near(if i > 0 { Some(i - 1) } else { closed.then_some(n - 1) }), near(if i + 1 < n { Some(i + 1) } else { closed.then_some(0) }));
+            let d = (r.unwrap_or(p) - l.unwrap_or(p)).normalize_or_zero();
+            let (a, b) = (l.map_or(0.0, |l| l.distance(p)) / 3.0, r.map_or(0.0, |r| r.distance(p)) / 3.0);
+            (nodes[i].a, nodes[i].b) = ((-d * a).into(), (d * b).into());
+        }
+        self.fit();
+    }
+
     /// Fits the box around the points of a free curve.
     pub fn fit(&mut self) {
         if !matches!(self.geo, Geo::Path { .. }) { return; }
@@ -281,4 +337,28 @@ fn fit(p: &[Vec2], t1: Vec2, t2: Vec2, err: f32, out: &mut Vec<Node>, deep: u32)
     let t = (p[split - 1] - p[split + 1]).normalize_or(Vec2::X);
     fit(&p[..=split], t1, t, err, out, deep + 1);
     fit(&p[split..], -t, t2, err, out, deep + 1);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn star() -> Shape { let mut s = Shape::new(Geo::Poly { sides: 5, inner: 0.45 }, Some([1.0, 0.0, 0.0]), None, 4.0); (s.c, s.half) = ([300.0, 200.0], [100.0, 80.0]); s }
+    #[test] fn hits() { let s = star(); assert!(s.hit(vec2(300.0, 200.0), 2.0)); assert!(!s.hit(vec2(210.0, 270.0), 2.0)); }
+    #[test] fn points_keep_the_look() {
+        for g in [Geo::Rect { round: 0.0 }, Geo::Rect { round: 20.0 }, Geo::Ellipse, Geo::Poly { sides: 5, inner: 0.4 }] {
+            let mut s = star(); s.geo = g; s.angle = 0.4;
+            let pic = |s: &Shape| { let mut m = sk::Pixmap::new(600, 400).unwrap(); s.draw(&mut m.as_mut(), sk::Transform::identity()); m };
+            let was = pic(&s);
+            s.loosen();
+            let far = |a: &sk::Pixmap, b: &sk::Pixmap| a.data().iter().zip(b.data()).filter(|(a, b)| a.abs_diff(**b) > 24).count();
+            assert!(far(&was, &pic(&s)) < 40);
+            let Geo::Path { nodes, .. } = &s.geo else { panic!() };
+            let (n, p) = (nodes.len(), Vec2::from(nodes[0].p).lerp(Vec2::from(nodes[1].p), 0.5));
+            assert!(s.add_point(p, 60.0).is_some());
+            assert!(far(&was, &pic(&s)) < 60);
+            let Geo::Path { nodes, .. } = &s.geo else { panic!() };
+            assert_eq!(nodes.len(), n + 1);
+            s.round_point(1); s.round_point(1);
+        }
+    }
 }

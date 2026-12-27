@@ -1,5 +1,6 @@
 //! Layers, shapes and what else changes the picture without a brush.
 use super::*;
+use crate::vector::Geo;
 use crate::{engine::pool::Cel, mesh::{bake, transfer, unwrap}, vector::{self, Shape}};
 use glam::Vec3;
 
@@ -199,11 +200,25 @@ impl Studio {
         let j = if up { (i + 1).min(n - 1) } else { i.saturating_sub(1) };
         if i != j { self.shapes("Shape order", false, |v| v.swap(i, j)); self.shape = Some(j); }
     }
+    /// Into the points of the shape, or out of them. Any shape can be loosened into points.
+    pub fn edit_points(&mut self, on: bool) {
+        let Some(i) = self.shape else { return };
+        (self.nodes, self.node) = (on, None);
+        if !on { return; }
+        self.set.shape = ShapeKind::Edit;
+        if !matches!(self.shape_now().unwrap().geo, Geo::Path { .. }) { self.shapes("Edit points", false, |v| v[i].loosen()); }
+    }
+    pub fn delete_point(&mut self) -> bool {
+        let (Some(i), Some(k), true) = (self.shape, self.node.take(), self.nodes) else { return false };
+        if !matches!(self.shape_now().map(|s| &s.geo), Some(Geo::Path { nodes, .. }) if nodes.len() > 2 && k < nodes.len()) { return false; }
+        self.shapes("Delete point", false, |v| { if let Geo::Path { nodes, .. } = &mut v[i].geo { nodes.remove(k); } v[i].fit(); });
+        true
+    }
     /// The shapes of this layer as a sticker for the model.
     pub fn shapes_to_sticker(&mut self) {
         let Some(v) = self.shapes_now().cloned() else { return };
         let name = self.engine.state.layer().unwrap().name.clone();
-        if let Some((w, h, px)) = vector::picture(&v, 1024) { self.keep_picture(Picture { name, w, h, px: Rc::new(px), id: crate::io::new_id() }, true); self.say(tr("Click to place your sticker")); }
+        if let Some((w, h, px)) = vector::picture(&v, 1024) { self.keep_picture(Picture { name, w, h, px: Rc::new(px), id: crate::io::new_id() }, true); let id = self.engine.state.active; self.layer(id, "Show or hide", |l| l.visible = false); self.say(tr("Click to place your sticker")); }
     }
 
     // ---- stickers ----
@@ -219,7 +234,8 @@ impl Studio {
     }
     pub fn add_sticker(&mut self, pic: Picture, place: Place, crisp: bool) {
         let name = tr_name(&pic.name);
-        let mirror = self.engine.mirror.x;
+        // Two of them unless they would lie on top of each other.
+        let mirror = self.engine.mirror.x && match &place { Place::Model { at, w, .. } => at[0].abs() > *w, Place::Flat { x, w, .. } => (x - self.engine.state.w as f32 * 0.5).abs() > *w };
         self.engine.change("Sticker", |s| { s.add(name).kind = Kind::Sticker(Rc::new(Sticker { picture: pic, place, mirror, crisp })); });
         let id = self.engine.state.active;
         self.engine.draw_sticker(id);
@@ -272,7 +288,7 @@ impl Studio {
     pub fn select_not(&mut self) { let px = self.engine.picked().iter().map(|v| 255 - v).collect::<Vec<_>>(); let none = self.engine.state.sel.is_none(); let (w, h) = (self.engine.state.w, self.engine.state.h); self.select(if none { Selection::new(w, h, vec![255; px.len()]) } else { Selection::new(w, h, px) }); }
     pub fn delete_part(&mut self) {
         if self.engine.lifted() { self.engine.drop_lift(true); self.frame = None; }
-        if self.tool == Tool::Shape && self.shape.is_some() { self.drop_shape(); return; }
+        if self.tool == Tool::Shape && self.shape.is_some() { if self.nodes { self.delete_point(); return; } self.drop_shape(); return; }
         if self.sticker_now().is_some() { let id = self.engine.state.active; if self.engine.state.layers.len() > 1 { self.engine.change("Delete sticker", |s| s.remove(id)); } return; }
         if !matches!(self.engine.state.layer().map(|l| &l.kind), Some(Kind::Paint)) { return; }
         let m = self.engine.picked();
