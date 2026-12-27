@@ -5,7 +5,8 @@ use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
-pub struct Recent { pub path: PathBuf, pub name: String }
+pub struct Recent { pub path: PathBuf, pub name: String, /// The model in Blender it belongs to.
+    #[serde(default)] pub link: Option<String> }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
 pub enum PenButton { View, Pick, Erase }
@@ -44,7 +45,6 @@ pub struct Settings {
     pub material_open: bool,
     pub window: Option<[u32; 2]>,
     pub large: bool,
-    pub blender: Option<PathBuf>,
 }
 impl Default for Settings {
     fn default() -> Self {
@@ -54,7 +54,7 @@ impl Default for Settings {
             eraser: Brush { size: 40.0, thin: 0.3, hard: 0.9, ..Brush::new(Tip::Round, 40.0) }, smear: Brush { hard: 0.4, thin: 0.6, faint: 0.3, steady: 0.2, ..Brush::new(Tip::Round, 60.0) }, smear_by: 0.7,
             color: f([232, 78, 62]), other: f([40, 38, 46]), last: vec![], palette: stock::PALETTE.map(f).to_vec(), recent: vec![],
             fill: FillKind::Area, tolerance: 0.12, sel: SelKind::Rect, shape: ShapeKind::Rect, shape_fill: true, shape_line: false, shape_width: 8.0, shape_round: 0.0, shape_sides: 5,
-            pane: Pane::Both, split: 0.56, look: Look::Lit, press: 1.0, pen: PenButton::View, material_open: false, window: None, large: false, blender: None,
+            pane: Pane::Both, split: 0.56, look: Look::Lit, press: 1.0, pen: PenButton::View, material_open: false, window: None, large: false,
         }
     }
 }
@@ -76,9 +76,9 @@ impl Settings {
         let tmp = p.with_extension("part");
         if std::fs::write(&tmp, serde_json::to_vec_pretty(self).unwrap()).is_ok() { let _ = std::fs::rename(tmp, p); }
     }
-    pub fn seen(&mut self, path: &std::path::Path, name: &str) {
+    pub fn seen(&mut self, path: &std::path::Path, name: &str, link: Option<String>) {
         self.recent.retain(|r| r.path != path);
-        self.recent.insert(0, Recent { path: path.into(), name: name.into() });
+        self.recent.insert(0, Recent { path: path.into(), name: name.into(), link });
         self.recent.truncate(12);
     }
 }

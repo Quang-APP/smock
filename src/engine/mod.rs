@@ -858,6 +858,10 @@ impl Engine {
         let deep = r * 0.9;
         let mut near = vec![];
         m.touch(at, r * 1.35, &mut near);
+        // It sticks to the piece it was put on, and not to a hat or a beak in front of it.
+        let pieces = &m.pieces().0;
+        let own = m.nearest(at).map(|(t, ..)| pieces[t]);
+        near.retain(|i| own.is_none_or(|o| pieces[*i as usize] == o));
         let mut verts: Vec<[f32; 5]> = vec![];
         let mut touched = vec![false; self.state.count()];
         let mut texels = 0.0f32;

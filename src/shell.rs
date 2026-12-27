@@ -70,7 +70,7 @@ impl ApplicationHandler for Boot {
             Err(e) => { eprintln!("{}: {e}", brand::NAME); complain(&e); el.exit(); }
         }
     }
-    fn proxy_wake_up(&mut self, _: &dyn ActiveEventLoop) { if let Some(a) = &mut self.app { a.st.tick(); a.touch(); } }
+    fn proxy_wake_up(&mut self, _: &dyn ActiveEventLoop) { if let Some(a) = &mut self.app { a.st.tick(); if std::mem::take(&mut a.st.stir) || !a.st.jobs.is_empty() { a.touch(); } if std::mem::take(&mut a.st.link.raise) { a.win.set_minimized(false); a.win.focus_window(); if !a.win.has_focus() { a.win.request_user_attention(Some(winit::window::UserAttentionType::Informational)); } } } }
     fn window_event(&mut self, el: &dyn ActiveEventLoop, _: WindowId, e: WindowEvent) { if let Some(a) = &mut self.app { a.event(el, e); } }
     fn about_to_wait(&mut self, el: &dyn ActiveEventLoop) {
         let Some(a) = &mut self.app else { return };
@@ -511,7 +511,7 @@ impl App {
                 "[" | "," => s.step_size(false), "]" | "." => s.step_size(true),
                 "f" => if !e.repeat { s.start_sizing() },
                 "x" => ui::side::swap(s),
-                "h" => { let m = &mut s.engine.mirror; m.x = !m.x; let t = if m.x { crate::i18n::tr("Mirror on") } else { crate::i18n::tr("Mirror off") }; s.say(t); }
+                "h" => { let m = &mut s.engine.mirror; m.x = !m.x; let t = if m.x { crate::i18n::tr("Symmetry on") } else { crate::i18n::tr("Symmetry off") }; s.say(t); }
                 "l" => s.next_look(),
                 "w" => s.wire = !s.wire,
                 "0" => s.fit(true),

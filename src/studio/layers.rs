@@ -298,7 +298,7 @@ pub fn tr_name(n: &str) -> String { stock::STICKERS.iter().chain(&stock::PATTERN
 fn next_count(w: u32, h: u32) -> usize { (w.div_ceil(crate::engine::pool::TILE) * h.div_ceil(crate::engine::pool::TILE)) as usize }
 
 /// `off`: only more or less room around it; without, stretched to the new size.
-fn resample(px: &[u8], ow: u32, oh: u32, w: u32, h: u32, off: Option<Vec2>, crisp: bool) -> Vec<u8> {
+pub(crate) fn resample(px: &[u8], ow: u32, oh: u32, w: u32, h: u32, off: Option<Vec2>, crisp: bool) -> Vec<u8> {
     let mut out = vec![0u8; (w * h * 4) as usize];
     let at = |x: i64, y: i64| -> [f32; 4] { let i = (y.clamp(0, oh as i64 - 1) as usize * ow as usize + x.clamp(0, ow as i64 - 1) as usize) * 4; [px[i] as f32, px[i + 1] as f32, px[i + 2] as f32, px[i + 3] as f32] };
     if let Some(o) = off {

@@ -243,7 +243,7 @@ impl Studio {
         let n = m.normal_at(t, p);
         // As large as a thumb on the screen, and upright as seen.
         let area = self.space_area.unwrap();
-        let k = area[3].min(area[2]) * 0.09 * px / pic.w.max(pic.h) as f32;
+        let k = area[3].min(area[2]) * 0.06 * px / pic.w.max(pic.h) as f32;
         let up = if n.y.abs() > 0.95 { self.cam.axes().1 } else { Vec3::Y };
         self.add_sticker(pic.clone(), Place::Model { at: p.into(), normal: n.into(), up: up.into(), w: pic.w as f32 * k, h: pic.h as f32 * k, flip: false }, crisp);
         if self.tool != Tool::Sticker { self.tool = Tool::Sticker; }

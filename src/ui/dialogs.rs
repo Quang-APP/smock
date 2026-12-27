@@ -256,7 +256,8 @@ fn keys(ui: &mut Ui, width: f32) {
 fn tr_key(k: &str) -> &str { crate::i18n::find(k) }
 
 fn blender(ui: &mut Ui, st: &mut Studio, width: f32) -> Then {
-    let _ = width;
-    let _ = st;
+    let _ = (width, st);
+    head(ui, "Blender");
+    note(ui, tr("The one-click link is not in this build yet. For now, export a .glb from Blender and open it here."));
     if foot(ui, false, tr("Done"), true).0 { Close } else { Keep }
 }

@@ -14,6 +14,8 @@ struct LayerU { opacity: f32, blend: u32, flags: u32, pattern: u32, rough: f32, 
 pub struct Comp {
     /// Tiles that got new pixels though they are still the same tiles, as while a stroke is drawn.
     pub again: Vec<usize>,
+    /// Everything made again since somebody last asked, for the line to Blender.
+    pub changed: Vec<bool>,
     gpu: Arc<Gpu>,
     pub color: wgpu::Texture,
     /// 1, roughness, metal, glow. One pixel large while no layer has a surface of its own.
@@ -38,7 +40,7 @@ impl Comp {
         let one = |f| gpu.texture(1, 1, 1, 1, 1, f, use_);
         let mat = one(RGBA);
         gpu.write(&mat, 0, 0, 0, 1, 1, &[255, 166, 0, 0]);
-        Self { again: vec![],
+        Self { again: vec![], changed: vec![],
             color: one(RGBA), mat, height: one(MASK),
             place: gpu.texture(1, 1, 1, 1, 1, wgpu::TextureFormat::Rg32Uint, U::TEXTURE_BINDING | U::COPY_DST),
             seams: gpu.texture(1, 1, 1, 1, 1, wgpu::TextureFormat::Rg8Sint, U::TEXTURE_BINDING | U::COPY_DST),
@@ -99,6 +101,8 @@ impl Comp {
         if s.mesh.is_some() { self.spread(s, &mut dirty); }
         self.shown = Some(s.clone());
         if !dirty.iter().any(|d| *d) { return dirty; }
+        self.changed.resize(dirty.len(), true);
+        for (a, b) in self.changed.iter_mut().zip(&dirty) { *a |= *b; }
         self.version += 1;
         let (c, m, h) = (top(&self.color), top(&self.mat), top(&self.height));
         let to: &[_] = if full { &[(&c, None), (&m, None), (&h, None)] } else { &[(&c, None)] };

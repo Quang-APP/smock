@@ -8,7 +8,7 @@ pub struct Export { pub dir: PathBuf, pub name: String, pub color: bool, pub orm
 
 #[derive(Serialize, Deserialize, Default)]
 #[serde(default)]
-struct Extra { name: String, crisp: bool, model: Option<PathBuf>, export: Option<Export>, cam: Option<([f32; 3], f32, f32, f32)>, blender: bool }
+struct Extra { name: String, crisp: bool, model: Option<PathBuf>, export: Option<Export>, cam: Option<([f32; 3], f32, f32, f32)>, #[serde(default)] link: Option<String> }
 
 /// A copy that is written every minute, in case the computer gives up before the picture is saved.
 pub struct Rescue { pub file: PathBuf, pub name: String, pub path: Option<PathBuf>, lock: Option<std::fs::File> }
@@ -51,7 +51,7 @@ impl Studio {
         self.settle_down();
         if let Some(d) = self.doc.take() { if let Some(r) = d.rescue { r.remove(); } }
         let rescue = Rescue::new(&name, path.as_deref());
-        self.doc = Some(Doc { name, path, saved: self.engine.edits, model: None, model_time: None, crisp, export: None, rescue, rescued: self.engine.edits, from_blender: false });
+        self.doc = Some(Doc { name, path, saved: self.engine.edits, model: None, model_time: None, crisp, export: None, rescue, rescued: self.engine.edits, link: None });
         (self.shape, self.frame, self.pattern, self.armed) = (None, None, None, None);
         self.hand = hand::Hand::default();
         self.owners = None;
@@ -109,6 +109,7 @@ impl Studio {
             Next::Open(p) => self.open(&p),
             Next::New { w, h, crisp, tiling } => self.new_picture(w, h, crisp, tiling),
             Next::Pick(w) => self.choose(w, None),
+            Next::Link => self.start_link(),
         }
     }
 
@@ -175,12 +176,12 @@ impl Studio {
         self.begin(name.clone(), Some(p.into()), x.crisp);
         self.redraw_kinds();
         self.engine.edits += 1;
-        self.set.seen(p, &name);
+        self.set.seen(p, &name, self.doc.as_ref().and_then(|d| d.link.clone()));
         let time = x.model.as_deref().and_then(changed);
         // The model may have been changed in Blender while this was closed.
         let newer = match (&time, std::fs::metadata(p).and_then(|m| m.modified()).ok()) { (Some(a), Some(b)) => *a > b, _ => false };
         if let Some(m) = &self.engine.state.mesh { self.cam = x.cam.map_or_else(|| Camera::fit(m), |(t, yaw, pitch, dist)| Camera { target: t.into(), yaw, pitch, dist, ..Camera::default() }); }
-        if let Some(d) = &mut self.doc { (d.saved, d.rescued, d.model, d.export, d.model_time, d.from_blender) = (self.engine.edits, self.engine.edits, x.model.clone(), x.export, time, x.blender); }
+        if let Some(d) = &mut self.doc { (d.saved, d.rescued, d.model, d.export, d.model_time, d.link) = (self.engine.edits, self.engine.edits, x.model.clone(), x.export, time, x.link); }
         if newer && let Some(m) = x.model { self.new_model(&m); }
         Ok(())
     }
@@ -255,7 +256,7 @@ impl Studio {
         self.engine.settle();
         let d = self.doc.as_ref().unwrap();
         let c = &self.cam;
-        let x = Extra { name: d.name.clone(), crisp: d.crisp, model: d.model.clone(), export: d.export.clone(), cam: self.has_model().then_some((c.target.into(), c.yaw, c.pitch, c.dist)), blender: d.from_blender };
+        let x = Extra { name: d.name.clone(), crisp: d.crisp, model: d.model.clone(), export: d.export.clone(), cam: self.has_model().then_some((c.target.into(), c.yaw, c.pitch, c.dist)), link: d.link.clone() };
         io::gather(&self.engine.state, &mut self.kept, serde_json::to_value(x).unwrap())
     }
     fn write(&mut self, p: PathBuf, next: Option<Next>) {
@@ -274,7 +275,7 @@ impl Studio {
     pub(super) fn saved(&mut self, r: Result<(), String>, p: PathBuf, edits: u64, next: Option<Next>) {
         if let Err(e) = r { self.fail(format!("{}: {e}", tr("Could not save"))); return; }
         let name = p.file_stem().map_or(String::new(), |n| n.to_string_lossy().into_owned());
-        self.set.seen(&p, &name);
+        self.set.seen(&p, &name, self.doc.as_ref().and_then(|d| d.link.clone()));
         if let Some(d) = &mut self.doc { d.name = name; d.path = Some(p); d.saved = edits; }
         match next { Some(n) => self.follow(n), None => self.say(tr("Saved")) }
     }
@@ -370,7 +371,7 @@ impl Studio {
         if self.watch.elapsed().as_secs_f32() < 0.9 { return; }
         self.watch = Instant::now();
         // The model's file was written again?
-        if let Some(d) = &self.doc && let Some(p) = d.model.clone() && !d.from_blender && let Some(t) = changed(&p) && Some(t) != d.model_time && t.elapsed().is_ok_and(|e| e.as_millis() > 300) && self.dialog.is_none() && !self.engine.lifted() { self.new_model(&p); }
+        if let Some(d) = &self.doc && let Some(p) = d.model.clone() && d.link.is_none() && let Some(t) = changed(&p) && Some(t) != d.model_time && t.elapsed().is_ok_and(|e| e.as_millis() > 300) && self.dialog.is_none() && !self.engine.lifted() { self.new_model(&p); }
         let edits = self.engine.edits;
         let due = self.doc.as_ref().is_some_and(|d| d.rescued != edits && d.saved != edits && d.rescue.is_some());
         if due && !self.engine.lifted() && !self.engine.stroking() && self.hand.quiet() && self.rescue_due() {

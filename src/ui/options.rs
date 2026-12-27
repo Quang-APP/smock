@@ -323,7 +323,7 @@ fn sticker(ui: &mut Ui, st: &mut Studio, shelf: &mut Shelf) {
         // The sticker goes along with the pointer until it is put down.
         if let Some(at) = st.hand.at && ui.ctx().layer_id_at(pos2(at.x, at.y) / ui.ctx().pixels_per_point()).is_none_or(|l| l.order == Order::Background) {
             let k = ui.ctx().pixels_per_point();
-            let big = if st.over_space(at) { 0.18 * st.space_area.map_or(400.0, |a| a[2].min(a[3])) / k } else { 0.28 * st.size().max_element() * st.sheet.zoom / k };
+            let big = if st.over_space(at) { 0.12 * st.space_area.map_or(400.0, |a| a[2].min(a[3])) / k } else { 0.28 * st.size().max_element() * st.sheet.zoom / k };
             let big = img.resolution_vec2() * (big.min(400.0) / img.resolution_vec2().max_elem());
             ui.ctx().layer_painter(egui::LayerId::new(Order::Middle, Id::unique("ghost"))).image(img.id(), Rect::from_center_size(pos2(at.x, at.y) / k, big), full_uv(), Color32::from_white_alpha(170));
         }

@@ -6,7 +6,10 @@ use std::{cell::Cell, collections::HashMap, sync::OnceLock};
 pub enum Lang { #[default] En, Vi }
 
 thread_local!(static NOW: Cell<Lang> = const { Cell::new(Lang::En) });
-pub fn set(l: Lang) { NOW.set(l) }
+static ALL: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+pub fn set(l: Lang) { NOW.set(l); ALL.store(l == Lang::Vi, std::sync::atomic::Ordering::Relaxed); }
+/// The language as other threads see it.
+pub fn shared() -> Lang { if ALL.load(std::sync::atomic::Ordering::Relaxed) { Lang::Vi } else { Lang::En } }
 pub fn now() -> Lang { NOW.get() }
 
 pub fn tr(s: &'static str) -> &'static str {

@@ -511,10 +511,10 @@ Chuột giữa
 Minimize
 Thu nhỏ
 
-Mirror off
+Symmetry off
 Đã tắt đối xứng
 
-Mirror on
+Symmetry on
 Đã bật đối xứng
 
 Mirror on the model
@@ -1137,3 +1137,6 @@ Image
 
 Larger interface
 Giao diện lớn hơn
+
+The one-click link is not in this build yet. For now, export a .glb from Blender and open it here.
+Bản này chưa có nút nối thẳng. Tạm thời bạn xuất .glb từ Blender rồi mở ở đây nhé.

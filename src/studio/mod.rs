@@ -46,7 +46,8 @@ pub struct Doc {
     /// Where the emergency copy goes.
     pub rescue: Option<files::Rescue>,
     pub rescued: u64,
-    pub from_blender: bool,
+    /// The model in Blender this belongs to.
+    pub link: Option<String>,
 }
 
 pub struct Toast { pub text: String, pub bad: bool, pub born: Instant, pub act: Option<(&'static str, Act)> }
@@ -66,7 +67,7 @@ pub enum Dialog {
     Unsaved(Next),
 }
 #[derive(Clone, PartialEq)]
-pub enum Next { Quit, Home, Open(PathBuf), New { w: u32, h: u32, crisp: bool, tiling: bool }, Pick(Want) }
+pub enum Next { Quit, Home, Open(PathBuf), New { w: u32, h: u32, crisp: bool, tiling: bool }, Pick(Want), Link }
 /// What a file is chosen for.
 #[derive(Clone, PartialEq, Debug)]
 pub enum Want { Open, Save, Folder, Picture, Sticker, Pattern, Model }
@@ -132,6 +133,8 @@ pub struct Studio {
     pub thumbs: std::collections::HashMap<u32, layers::Thumb>,
     pub watch: Instant,
     pub waiting: Vec<News>,
+    /// Something came in that changes what is on the screen.
+    pub stir: bool,
 }
 
 impl Studio {
@@ -142,7 +145,7 @@ impl Studio {
             engine: Engine::new(gpu.clone(), 1, 1), view: View::new(&gpu, format), gpu, doc: None, tool: Tool::Brush, before_tool: None,
             sheet: Sheet::default(), cam: Camera::default(), sheet_to: None, cam_to: None, sheet_area: None, space_area: None, scale: 1.0, hand: hand::Hand::default(),
             pattern: None, frame: None, shape: None, nodes: false, armed: None, stickers: vec![], patterns: vec![], toasts: vec![], dialog: None, jobs: vec![], news, tell: tell.clone(), wake: wake.clone(),
-            kept: Default::default(), rescues: files::Rescue::left_over(), link: crate::link::Link::new(tell, wake), quit: false, zen: false, light: 0.0, wire: false, owners: None, again: None, thumbs: Default::default(), watch: Instant::now(), waiting: vec![], set,
+            kept: Default::default(), rescues: files::Rescue::left_over(), link: crate::link::Link::new(tell, wake), quit: false, zen: false, light: 0.0, wire: false, owners: None, again: None, thumbs: Default::default(), watch: Instant::now(), waiting: vec![], stir: false, set,
         };
         s.load_library();
         s
@@ -183,10 +186,12 @@ impl Studio {
         self.files_tick();
         self.link_tick();
         if self.doc.is_none() { return None; }
+        if self.link.waiting(&self.engine.comp.changed, self.engine.stroking()) { return Some(std::time::Duration::from_millis(12)); }
         let busy = self.engine.idle();
         Some(std::time::Duration::from_millis(if busy { 4 } else { 1000 }))
     }
     fn heard(&mut self, n: News) {
+        if !matches!(n, News::Link(crate::link::FromBlender::Shown(_))) { self.stir = true; }
         match n {
             News::Chosen(w, p, next) => self.chosen(w, p, next),
             News::Unwrapped(m) => {
