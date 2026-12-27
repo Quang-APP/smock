@@ -12,7 +12,7 @@ const NAME: &[u8; 8] = b"SMOCK\x01\0\0";
 type Res<T> = Result<T, String>;
 
 #[derive(Serialize, Deserialize)]
-struct Doc { w: u32, h: u32, tiling: bool, active: u32, layers: Vec<LayerD>, #[serde(default)] pictures: Vec<PicD>, #[serde(default)] mesh: Option<MeshD>, blobs: Vec<u32>, #[serde(default)] extra: serde_json::Value }
+struct Doc { w: u32, h: u32, tiling: bool, active: u32, layers: Vec<LayerD>, #[serde(default)] pictures: Vec<PicD>, #[serde(default)] mesh: Option<MeshD>, #[serde(default)] trace: Option<TraceD>, #[serde(default)] scene: Option<crate::studio::scene::Scene>, blobs: Vec<u32>, #[serde(default)] extra: serde_json::Value }
 #[derive(Serialize, Deserialize)]
 struct LayerD { id: u32, name: String, visible: bool, opacity: f32, blend: Blend, clip: bool, lock: bool, mat: Material, kind: KindD, /// Tile number, then a blob, or a colour.
     cels: Vec<(u32, CelD)> }
@@ -26,6 +26,10 @@ struct PicD { name: String, w: u32, h: u32, blob: u32 }
 struct MeshD { name: String, parts: Vec<String>, points: u32, tris: u32, blob: u32, from: FromD }
 #[derive(Serialize, Deserialize)]
 enum FromD { None, Glb { json: u32, json_len: u32, bin: u32, bin_len: u32, runs: Vec<(u32, u32, u32, u32)>, index: u32 }, Blender(Vec<(String, u32, u32, u32, u32)>) }
+
+/// The faint picture: how it lies, and its file as it was.
+#[derive(Serialize, Deserialize)]
+struct TraceD { name: String, blob: u32, #[serde(flatten)] lay: Lay }
 
 /// A picture ready to be written: plain data that can go to another thread.
 pub struct Packed { json: Vec<u8>, blobs: Vec<Arc<[u8]>> }
@@ -94,7 +98,8 @@ pub fn gather(s: &State, kept: &mut Kept, extra: serde_json::Value) -> Packed {
         };
         MeshD { name: m.name.clone(), parts: (*m.parts).clone(), points: m.pos.len() as u32, tris: m.len() as u32, blob, from }
     });
-    let doc = Doc { w: s.w, h: s.h, tiling: s.tiling, active: s.active, layers, pictures, mesh, blobs: sink.blobs.iter().map(|b| b.len() as u32).collect(), extra };
+    let trace = s.trace.as_ref().map(|t| TraceD { name: t.name.clone(), blob: sink.put(t.data.clone()), lay: t.lay });
+    let doc = Doc { w: s.w, h: s.h, tiling: s.tiling, active: s.active, layers, pictures, mesh, trace, scene: s.scene.as_ref().map(|s| (**s).clone()), blobs: sink.blobs.iter().map(|b| b.len() as u32).collect(), extra };
     kept.map.retain(|_, e| std::mem::take(&mut e.2));
     Packed { json: serde_json::to_vec(&doc).unwrap(), blobs: sink.blobs }
 }
@@ -117,8 +122,8 @@ pub fn write(path: &Path, p: &Packed) -> Res<()> {
     go().map_err(|e| e.to_string())
 }
 
-/// Reads a file. The second part is whatever the app stored beside the picture.
-pub fn read(path: &Path, pool: &Pool) -> Res<(State, serde_json::Value)> {
+/// Reads a file. The second part is whatever the app stored beside the picture, the third the faint picture.
+pub fn read(path: &Path, pool: &Pool) -> Res<(State, serde_json::Value, Option<(String, Arc<[u8]>, Lay)>)> {
     let bad = || "the file is damaged".to_string();
     let mut data = vec![];
     std::fs::File::open(path).and_then(|mut f| f.read_to_end(&mut data)).map_err(|e| e.to_string())?;
@@ -184,7 +189,10 @@ pub fn read(path: &Path, pool: &Pool) -> Res<(State, serde_json::Value)> {
         };
         s.mesh = Some(Rc::new(Mesh::new(m.name, pos, tri, uv, normal, part, m.parts, from)));
     }
-    Ok((s, d.extra))
+    // Without the faint picture the painting is still whole.
+    s.scene = d.scene.filter(|s| (1..=3).contains(&s.points)).map(Rc::new);
+    let trace = d.trace.and_then(|t| Some((t.name, blobs.get(t.blob as usize)?.clone(), t.lay)));
+    Ok((s, d.extra, trace))
 }
 
 pub fn new_id() -> u64 { use std::sync::atomic::*; static N: AtomicU64 = AtomicU64::new(1); N.fetch_add(1, Ordering::Relaxed) }
@@ -203,9 +211,9 @@ pub fn png(w: u32, h: u32, px: &[u8], alpha: bool) -> Vec<u8> {
     out
 }
 
-/// A PNG or JPEG as straight RGBA.
+/// A PNG, JPEG, WebP or GIF (its first picture) as straight RGBA, upright.
 pub fn picture(data: &[u8], max: u32) -> Res<(u32, u32, Vec<u8>)> {
-    let bad = "this image can't be read. PNG and JPEG work";
+    let bad = "this image can't be read. PNG, JPEG, WebP and GIF work";
     if data.starts_with(b"\x89PNG") {
         let mut d = png::Decoder::new(std::io::Cursor::new(data));
         d.set_transformations(png::Transformations::normalize_to_color8() | png::Transformations::ALPHA);
@@ -225,9 +233,84 @@ pub fn picture(data: &[u8], max: u32) -> Res<(u32, u32, Vec<u8>)> {
         let px = d.decode().map_err(|_| bad)?;
         let (w, h) = d.dimensions().ok_or(bad)?;
         if px.len() != w * h * 4 { return Err(bad.into()); }
-        return Ok((w as u32, h as u32, px));
+        let turn = d.exif().map_or(1, |e| orientation(e));
+        return Ok(upright(w as u32, h as u32, px, turn));
+    }
+    let large = |w: u32, h: u32| (w > max || h > max).then(|| format!("the picture is {w} × {h} pixels, more than the {max} this computer can take"));
+    if data.starts_with(b"RIFF") && data.get(8..12) == Some(b"WEBP") {
+        let mut d = image_webp::WebPDecoder::new(std::io::Cursor::new(data)).map_err(|_| bad)?;
+        let (w, h) = d.dimensions();
+        if let Some(e) = large(w, h) { return Err(e); }
+        let mut buf = vec![0; d.output_buffer_size().ok_or(bad)?];
+        d.read_image(&mut buf).map_err(|_| bad)?;
+        let px = if d.has_alpha() { buf } else { buf.chunks_exact(3).flat_map(|p| [p[0], p[1], p[2], 255]).collect() };
+        let turn = d.exif_metadata().ok().flatten().map_or(1, |e| orientation(&e));
+        return Ok(upright(w, h, px, turn));
+    }
+    if data.starts_with(b"GIF8") {
+        let mut o = gif::DecodeOptions::new();
+        o.set_color_output(gif::ColorOutput::RGBA);
+        let mut d = o.read_info(std::io::Cursor::new(data)).map_err(|_| bad)?;
+        let (w, h) = (d.width() as u32, d.height() as u32);
+        if let Some(e) = large(w, h) { return Err(e); }
+        let f = d.read_next_frame().map_err(|_| bad)?.ok_or(bad)?;
+        // The first picture may cover only a part of the whole.
+        let (l, t, fw, fh) = (f.left as u32, f.top as u32, f.width as u32, f.height as u32);
+        let mut px = vec![0; (w * h * 4) as usize];
+        for y in 0..fh.min(h.saturating_sub(t)) { let n = fw.min(w.saturating_sub(l)) as usize * 4; let (a, b) = ((y * fw * 4) as usize, (((y + t) * w + l) * 4) as usize); px[b..b + n].copy_from_slice(&f.buffer[a..a + n]); }
+        return Ok((w, h, px));
     }
     Err(bad.into())
+}
+/// Which way up a camera was held, from the notes it leaves in a picture: 1 to 8.
+fn orientation(e: &[u8]) -> u32 {
+    let e = e.strip_prefix(b"Exif\0\0").unwrap_or(e);
+    let little = e.starts_with(b"II");
+    let n = |at: usize, len: usize| -> Option<usize> { let b = e.get(at..at + len)?; Some(if little { b.iter().rev().fold(0, |a, b| a << 8 | *b as usize) } else { b.iter().fold(0, |a, b| a << 8 | *b as usize) }) };
+    let go = || { let at = n(4, 4)?; (0..n(at, 2)?.min(200)).map(|i| at + 2 + i * 12).find(|a| n(*a, 2) == Some(0x112)).and_then(|a| n(a + 8, 2)) };
+    go().filter(|v| (1..=8).contains(v)).unwrap_or(1) as u32
+}
+fn upright(w: u32, h: u32, px: Vec<u8>, turn: u32) -> (u32, u32, Vec<u8>) {
+    if turn <= 1 { return (w, h, px); }
+    let (nw, nh) = if turn >= 5 { (h, w) } else { (w, h) };
+    let mut out = vec![0; px.len()];
+    crate::crew::rows(&mut out, nw as usize * 4, |y, row| for (x, p) in row.chunks_exact_mut(4).enumerate() {
+        let (x, y, w, h) = (x as u32, y as u32, w, h);
+        let (a, b) = match turn { 2 => (w - 1 - x, y), 3 => (w - 1 - x, h - 1 - y), 4 => (x, h - 1 - y), 5 => (y, x), 6 => (y, h - 1 - x), 7 => (w - 1 - y, h - 1 - x), _ => (w - 1 - y, x) };
+        let i = ((b * w + a) * 4) as usize;
+        p.copy_from_slice(&px[i..i + 4]);
+    });
+    (nw, nh, out)
+}
+/// Smaller, by the true average of what falls into each pixel. The longer side becomes `side` at most.
+pub fn shrink(w: u32, h: u32, px: Vec<u8>, side: u32) -> (u32, u32, Vec<u8>) {
+    let long = w.max(h);
+    if long <= side { return (w, h, px); }
+    let f = |v: u32| ((v as u64 * side as u64 + long as u64 / 2) / long as u64).max(1) as u32;
+    let (nw, nh) = (f(w), f(h));
+    // First across, then down; both in whole numbers.
+    let cut = |i: u32, n: u32, o: u32| { let (a, b) = (i as f32 * o as f32 / n as f32, (i + 1) as f32 * o as f32 / n as f32); let (x0, x1) = (a as u32, (b.ceil() as u32).min(o)); (x0..x1).map(|x| (x as usize, ((b.min(x as f32 + 1.0) - a.max(x as f32)) * 256.0) as u32)).filter(|c| c.1 > 0).collect::<Vec<_>>() };
+    let across: Vec<_> = (0..nw).map(|x| cut(x, nw, w)).collect();
+    let mut mid = vec![0u8; (nw * h * 4) as usize];
+    crate::crew::rows(&mut mid, nw as usize * 4, |y, row| { let from = &px[y * w as usize * 4..(y + 1) * w as usize * 4]; for (p, c) in row.chunks_exact_mut(4).zip(&across) { mean(p, c.iter().map(|(x, k)| (&from[x * 4..x * 4 + 4], *k))); } });
+    let mut out = vec![0u8; (nw * nh * 4) as usize];
+    let s = nw as usize * 4;
+    crate::crew::rows(&mut out, s, |y, row| { let c = cut(y as u32, nh, h); for (x, p) in row.chunks_exact_mut(4).enumerate() { mean(p, c.iter().map(|(y, k)| { let i = y * s + x * 4; (&mid[i..i + 4], *k) })); } });
+    (nw, nh, out)
+}
+fn mean<'a>(to: &mut [u8], from: impl Iterator<Item = (&'a [u8], u32)>) {
+    let (mut c, mut a, mut n) = ([0u64; 3], 0u64, 0u64);
+    for (p, k) in from { let w = p[3] as u64 * k as u64; for i in 0..3 { c[i] += p[i] as u64 * w; } a += w; n += k as u64; }
+    if a > 0 && n > 0 { for i in 0..3 { to[i] = ((c[i] + a / 2) / a) as u8; } to[3] = ((a + n / 2) / n) as u8; }
+}
+/// Only a part of it: left, top, right, bottom in 0..1.
+pub fn crop(w: u32, h: u32, px: Vec<u8>, c: [f32; 4]) -> (u32, u32, Vec<u8>) {
+    if c == [0.0, 0.0, 1.0, 1.0] { return (w, h, px); }
+    let (x0, y0) = (((c[0] * w as f32).round() as u32).min(w - 1), ((c[1] * h as f32).round() as u32).min(h - 1));
+    let (x1, y1) = (((c[2] * w as f32).round() as u32).clamp(x0 + 1, w), ((c[3] * h as f32).round() as u32).clamp(y0 + 1, h));
+    let mut out = Vec::with_capacity(((x1 - x0) * (y1 - y0) * 4) as usize);
+    for y in y0..y1 { out.extend_from_slice(&px[((y * w + x0) * 4) as usize..((y * w + x1) * 4) as usize]); }
+    (x1 - x0, y1 - y0, out)
 }
 /// Every pixel as a block of `k` by `k`.
 pub fn enlarge(w: u32, h: u32, px: &[u8], k: u32) -> (u32, u32, Vec<u8>) {
@@ -250,4 +333,24 @@ pub fn thumb(w: u32, h: u32, px: &[u8], side: u32) -> (u32, u32, Vec<u8>) {
         out.extend_from_slice(&if c[3] == 0 { [0; 4] } else { [(c[0] / c[3]) as u8, (c[1] / c[3]) as u8, (c[2] / c[3]) as u8, (c[3] / n) as u8] });
     } }
     (tw, th, out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test] fn smaller_and_upright() {
+        // Left half red, right half clear.
+        let px: Vec<u8> = (0..40 * 20).flat_map(|i| if i % 40 < 20 { [200, 10, 20, 255] } else { [0, 0, 0, 0] }).collect();
+        let (w, h, s) = shrink(40, 20, px.clone(), 10);
+        assert_eq!((w, h), (10, 5));
+        assert_eq!((&s[..4], &s[36..40]), (&[200, 10, 20, 255][..], &[0, 0, 0, 0][..]));
+        let (w, h, s) = shrink(40, 20, px.clone(), 3);
+        assert_eq!((w, h), (3, 2));
+        assert!((s[7] as i32 - 128).abs() < 3 && s[4] == 200);
+        let (w, h, t) = upright(40, 20, px.clone(), 6);
+        assert_eq!((w, h, &t[..3], t[(40 * 20 - 1) * 4 + 3]), (20, 40, &[200, 10, 20][..], 0));
+        for k in 2..=8u32 { let (w, h, a) = upright(40, 20, px.clone(), k); let back = match k { 6 => 8, 8 => 6, k => k }; assert_eq!(upright(w, h, a, back), (40, 20, px.clone()), "{k}"); }
+        let (w, h, c) = crop(40, 20, px, [0.25, 0.0, 0.75, 0.5]);
+        assert_eq!((w, h, c[3], c[79]), (20, 10, 255, 0));
+    }
 }

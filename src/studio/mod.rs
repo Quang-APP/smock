@@ -4,6 +4,8 @@ pub mod files;
 pub mod hand;
 pub mod layers;
 pub mod paint;
+pub mod refs;
+pub mod scene;
 pub mod settings;
 
 use crate::{engine::{Engine, Ink, Mirror, Mode, Pattern, brush::Brush, doc::*}, gpu::Gpu, i18n::tr, mesh::Mesh, stock, view::{Camera, Look, Sheet, View}};
@@ -13,7 +15,7 @@ use settings::Settings;
 use std::{path::PathBuf, rc::Rc, sync::{Arc, mpsc}, time::{Instant, SystemTime}};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
-pub enum Tool { Brush, Eraser, Blend, Fill, Pick, Select, Move, Shape, Sticker }
+pub enum Tool { Brush, Eraser, Blend, Fill, Pick, Select, Move, Shape, Sticker, Guide }
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
 pub enum FillKind { Area, Face, Piece, All }
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
@@ -39,6 +41,8 @@ pub struct Doc {
     pub path: Option<PathBuf>,
     /// `Engine::edits` when it was last saved.
     pub saved: u64,
+    /// The board it was saved with.
+    pub board: Option<String>,
     pub model: Option<PathBuf>,
     pub model_time: Option<SystemTime>,
     /// Hard pixels: pixel art.
@@ -71,7 +75,7 @@ pub enum Dialog {
 pub enum Next { Quit, Home, Open(PathBuf), New { w: u32, h: u32, crisp: bool, tiling: bool }, Pick(Want), Link }
 /// What a file is chosen for.
 #[derive(Clone, PartialEq, Debug)]
-pub enum Want { Open, Save, Folder, Picture, Sticker, Pattern, Model, Addon }
+pub enum Want { Open, Save, Folder, Picture, Sticker, Pattern, Model, Addon, Board }
 
 /// What threads send back.
 pub enum News {
@@ -82,6 +86,9 @@ pub enum News {
     Exported(Result<PathBuf, String>),
     Rescued(u64),
     Link(crate::link::FromBlender),
+    /// A picture of the board, as large as it was asked for.
+    Ref(PathBuf, u32, Result<(u32, u32, Vec<u8>), String>),
+    Trace(Result<Box<refs::NewTrace>, String>),
 }
 pub struct Job { pub what: &'static str, pub done: Arc<std::sync::atomic::AtomicU32> }
 
@@ -142,6 +149,15 @@ pub struct Studio {
     pub waiting: Vec<News>,
     /// Something came in that changes what is on the screen.
     pub stir: bool,
+    pub refs: refs::Refs,
+    /// The faint picture is in hand, not a layer.
+    pub tracing: bool,
+    /// Colours at the tip of the pen.
+    pub quick: Option<crate::ui::quick::Quick>,
+    pub guide: scene::Guide,
+    /// The solid in hand, and the one that has only just come.
+    pub block: Option<u32>,
+    pub grown: Option<(u32, Instant)>,
 }
 
 impl Studio {
@@ -152,7 +168,7 @@ impl Studio {
             engine: Engine::new(gpu.clone(), 1, 1), view: View::new(&gpu, format), gpu, doc: None, tool: Tool::Brush, before_tool: None,
             sheet: Sheet::default(), cam: Camera::default(), sheet_to: None, cam_to: None, sheet_area: None, space_area: None, scale: 1.0, hand: hand::Hand::default(),
             pattern: None, spare: (false, None), frame: None, shape: None, nodes: false, node: None, armed: None, stickers: vec![], patterns: vec![], toasts: vec![], dialog: None, jobs: vec![], news, tell: tell.clone(), wake: wake.clone(),
-            kept: Default::default(), rescues: files::Rescue::left_over(), link: crate::link::Link::new(tell, wake), quit: false, class: None, zen: false, light: 0.0, wire: false, owners: None, again: None, thumbs: Default::default(), watch: Instant::now(), waiting: vec![], stir: false, set,
+            kept: Default::default(), rescues: files::Rescue::left_over(), link: crate::link::Link::new(tell, wake), quit: false, class: None, zen: false, light: 0.0, wire: false, owners: None, again: None, thumbs: Default::default(), watch: Instant::now(), waiting: vec![], stir: false, refs: Default::default(), tracing: false, quick: None, guide: Default::default(), block: None, grown: None, set,
         };
         s.load_library();
         s
@@ -160,7 +176,7 @@ impl Studio {
 
     pub fn has_model(&self) -> bool { self.engine.state.mesh.is_some() }
     pub fn crisp(&self) -> bool { self.doc.as_ref().is_some_and(|d| d.crisp) }
-    pub fn dirty(&self) -> bool { self.doc.as_ref().is_some_and(|d| d.saved != self.engine.edits) || self.engine.lifted() }
+    pub fn dirty(&self) -> bool { self.doc.as_ref().is_some_and(|d| d.saved != self.engine.edits || d.board != self.refs.name()) || self.engine.lifted() }
     pub fn size(&self) -> Vec2 { vec2(self.engine.state.w as f32, self.engine.state.h as f32) }
 
     pub fn say(&mut self, text: impl Into<String>) { self.toast(text, false, None) }
@@ -211,6 +227,8 @@ impl Studio {
             News::Exported(r) => { self.jobs.retain(|j| j.what != "Exporting"); match r { Ok(p) => { let name = p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default(); self.toast(format!("{} {name}", tr("Exported")), false, Some((tr("Show in folder"), Act::Reveal(p)))); } Err(e) => self.fail(format!("{}: {e}", tr("Could not export"))) } }
             News::Rescued(e) => if let Some(d) = &mut self.doc { d.rescued = e; },
             News::Link(m) => self.from_blender(m),
+            News::Ref(f, side, r) => self.ref_came(f, side, r),
+            News::Trace(r) => self.trace_came(r),
         }
     }
     pub fn act(&mut self, a: Act) { match a { Act::Reveal(p) => crate::desk::reveal(&p), Act::Unwrap => self.unwrap(), Act::Undo => self.undo() } }
@@ -218,9 +236,11 @@ impl Studio {
     // ---- tools ----
 
     pub fn go(&mut self, t: Tool) {
-        if self.tool == t { return; }
+        if self.tool == t && !self.tracing { return; }
         self.settle_down();
         self.tool = t;
+        self.tracing = false;
+        if t == Tool::Guide { self.guide.show = true; self.begin_scene(); }
         self.swap_pattern();
         self.nodes = false;
         if t != Tool::Shape { self.shape = None; }
@@ -238,6 +258,7 @@ impl Studio {
     }
     pub fn brush(&self) -> &Brush { match self.tool { Tool::Eraser => &self.set.eraser, Tool::Blend => &self.set.smear, _ => &self.set.brushes[self.set.kind] } }
     pub fn brush_mut(&mut self) -> &mut Brush { match self.tool { Tool::Eraser => &mut self.set.eraser, Tool::Blend => &mut self.set.smear, _ => &mut self.set.brushes[self.set.kind] } }
+    pub fn shut_quick(&mut self) { if let Some(q) = &mut self.quick { q.shut.get_or_insert_with(Instant::now); } }
     pub fn paints(&self) -> bool { matches!(self.tool, Tool::Brush | Tool::Eraser | Tool::Blend) }
     pub fn ink(&self) -> Ink { Ink { color: self.set.color, pattern: self.pattern.clone() } }
     pub fn mode(&self) -> Mode { if self.tool == Tool::Eraser { Mode::Erase } else { Mode::Paint } }
@@ -265,6 +286,8 @@ impl Studio {
     pub fn redo(&mut self) { self.again = None; let mesh = self.engine.state.mesh.clone(); self.engine.redo(); self.after_history(mesh); }
     fn after_history(&mut self, mesh: Option<Rc<Mesh>>) {
         self.frame = None;
+        if self.tracing && self.engine.state.trace.is_none() { self.go(Tool::Brush); }
+        if self.block.is_some() && self.block_now().is_none() { self.block = None; }
         if self.shape.is_some_and(|i| self.shapes_now().is_none_or(|v| i >= v.len())) { self.shape = None; }
         // The model's layout went back as well: Blender has to know.
         if let (Some(a), Some(b)) = (&mesh, &self.engine.state.mesh) && !Rc::ptr_eq(a, b) { self.send_layout(); }
@@ -296,7 +319,7 @@ impl Studio {
             let u = k(t);
             self.sheet = if u >= 1.0 { self.sheet_to = None; b } else { let z = a.zoom * (b.zoom / a.zoom).powf(u); Sheet { pan: a.pan.lerp(b.pan, u), zoom: z, angle: mix(a.angle, b.angle, u), flip: b.flip } };
         }
-        self.cam_to.is_some() || self.sheet_to.is_some()
+        self.refs.glide() || self.grown.is_some() || self.cam_to.is_some() || self.sheet_to.is_some()
     }
     pub fn next_look(&mut self) { self.set.look = match self.set.look { Look::Lit => Look::Toon, Look::Toon => Look::Flat, Look::Flat => Look::Lit }; }
 

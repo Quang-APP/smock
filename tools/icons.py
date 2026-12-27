@@ -24,13 +24,13 @@ def one(e):
             o.append('C' + ' '.join(f(v) for q in (c1, c2, e2) for v in q)); now = e2
         elif op == 'closePath': o.append('Z')
     return ''.join(o)
-out = ['//! Made by tools/icons.py from tools/icons.txt. Drawings: Lucide, ISC licence.', 'use super::motion::Icon;', '']
+out = ['//! Made by tools/icons.py from tools/icons.txt. Drawings: Lucide, ISC licence, and a few of our own in tools/own.', 'use super::motion::Icon;', '']
 consts, table = [], []
 for line in open(os.path.join(here, 'icons.txt')):
     w = line.split()
     if not w: continue
     name = (w[1] if len(w) > 1 else w[0]).upper().replace('-', '_')
-    parts = [one(e) for e in ET.parse(f'{src}/{w[0]}.svg').getroot() if e.tag.split('}')[1] in ('path', 'rect', 'circle', 'line', 'polyline', 'polygon', 'ellipse')]
+    parts = [one(e) for e in ET.parse(f'{here}/own/{w[0][4:]}.svg' if w[0].startswith('own:') else f'{src}/{w[0]}.svg').getroot() if e.tag.split('}')[1] in ('path', 'rect', 'circle', 'line', 'polyline', 'polygon', 'ellipse')]
     consts.append(f'pub const {name}: Icon = Icon({len(table)});'); table.append('    &[' + ', '.join(f'"{p}"' for p in parts) + '],')
     if '-v' in sys.argv: print(name, *[f'\n   {i}: {p}' for i, p in enumerate(parts)])
 open(os.path.join(here, '../src/ui/icons.rs'), 'w').write('\n'.join(out + consts + ['', '/// The lines of every icon, part by part, on a board of 24 by 24.', 'pub static LINES: &[&[&str]] = &['] + table + ['];']) + '\n')

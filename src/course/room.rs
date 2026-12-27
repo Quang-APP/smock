@@ -150,7 +150,7 @@ impl Run {
         let i = self.strokes.len() - 1;
         let tap = matches!(self.page.aims[0], Aim::Tap(_));
         let to = if tap { Some(self.tapped).filter(|n| *n < self.page.aims.len()) } else { let st = &self.strokes[i]; (0..self.page.aims.len()).filter(|a| self.owner[*a].is_none()).map(|a| (a, self.page.aims[a].far(st))).filter(|d| d.1 < 1.6).min_by(|a, b| a.1.total_cmp(&b.1)).map(|d| d.0) };
-        let Some(a) = to else { return };
+        let Some(a) = to else { if std::env::var_os("SMOCK_DEBUG").is_some() { println!("      stroke {i} fits nothing: {:?} long {} owners {:?}", self.page.aims.iter().map(|a| a.far(&self.strokes[i])).collect::<Vec<_>>(), self.strokes[i].long(), self.owner); } return };
         self.owner[a] = Some(i);
         self.looks[a] = Some(look(&self.page.aims[a], &self.strokes[i], self.band(s)));
         self.tapped += 1;
@@ -483,3 +483,5 @@ pub const KEYS: &[(&str, &str, &[Act], Two)] = &[
     ("eraser", "E/B", &[Act::Eraser, Act::Brush], Two("Eraser and back to the pen", "Tẩy rồi quay lại bút")),
     ("mirror", "H", &[Act::Mirror], Two("Both sides at once", "Vẽ đối xứng hai bên")),
 ];
+#[cfg(test)]
+mod tests { use super::*; #[test] fn trails_are_told_apart() { for seed in 0..60 { let mut r = Rng::new(seed); let Some(Step::Drill { kind, with, .. }) = drill_for("trail") else { panic!() }; let p = drills::page(kind, &with, &mut r); for (i, a) in p.aims.iter().enumerate() { let s = super::super::sim::SURE.draw(&a.points(), &mut r); let d: Vec<f32> = p.aims.iter().map(|b| b.far(&s)).collect(); let best = (0..d.len()).min_by(|x, y| d[*x].total_cmp(&d[*y])).unwrap(); assert!(best == i && d[i] < 1.0, "{seed} {i} {d:?} {:?}", look(a, &s, 1.5)); assert!(look(a, &s, 1.5).good(), "{seed} {i} {:?}", look(a, &s, 1.5)); } } } }

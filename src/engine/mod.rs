@@ -239,7 +239,7 @@ impl Engine {
     /// A picture as a premultiplied texture with smaller copies.
     pub fn picture_texture(&self, w: u32, h: u32, px: &[u8]) -> wgpu::Texture {
         let n = 32 - w.max(h).leading_zeros();
-        let t = self.gpu.texture(w, h, 1, n, 1, RGBA, U::TEXTURE_BINDING | U::COPY_DST | U::RENDER_ATTACHMENT);
+        let t = self.gpu.texture(w, h, 1, n, 1, RGBA, U::TEXTURE_BINDING | U::COPY_DST | U::COPY_SRC | U::RENDER_ATTACHMENT);
         let mut pre = px.to_vec();
         crew::rows(&mut pre, w as usize * 4, |_, row| for p in row.chunks_exact_mut(4) { let a = p[3] as u32; if a < 255 { for c in &mut p[..3] { *c = ((*c as u32 * a + 127) / 255) as u8; } } });
         self.gpu.write(&t, 0, 0, 0, w, h, &pre);

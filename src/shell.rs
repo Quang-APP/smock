@@ -94,7 +94,7 @@ impl ApplicationHandler for Boot {
     fn about_to_wait(&mut self, el: &dyn ActiveEventLoop) {
         let Some(a) = &mut self.app else { return };
         let next = a.st.tick();
-        if !a.st.waiting.is_empty() && !a.st.engine.stroking() { a.touch(); }
+        if std::mem::take(&mut a.st.stir) || !a.st.waiting.is_empty() && !a.st.engine.stroking() { a.touch(); }
         if a.st.quit { a.leave(); el.exit(); return; }
         let now = Instant::now();
         if a.again.is_some_and(|t| t <= now) { a.again = None; a.touch(); }
@@ -205,6 +205,7 @@ impl App {
         self.st.scale = ppp;
         self.catch_up();
         self.st.flush();
+        self.st.refs_need();
         let gliding = self.st.glide();
         let stroking = self.st.engine.stroking();
         if self.fresh && !stroking || self.jobs.is_empty() { self.interface(el, ppp, [s.width, s.height]); }
@@ -217,6 +218,7 @@ impl App {
         let checks = if t.dark { [[0.42; 3], [0.36; 3]] } else { [[0.98; 3], [0.90; 3]] };
         let colors = Colors { table: f(t.table), check: checks, line: if t.dark { [0.0, 0.0, 0.0, 0.42] } else { [0.0, 0.0, 0.0, 0.34] } };
         let window = [s.width, s.height];
+        if st.doc.is_some() { let a = st.sheet_area; let d = a.and_then(|a| st.solids(a)); st.view.solids(d, a.unwrap_or_default()); }
         if let Some(a) = st.space_area { let (cam, look, wire, crisp, light) = (st.cam, st.set.look, st.wire, st.crisp(), st.light); st.view.space(&st.engine, &SpaceView { area: a, cam: &cam, look, wire, crisp, light }, ppp, &colors); }
         use wgpu::CurrentSurfaceTexture as T;
         let tex = match self.surface.get_current_texture() {
@@ -237,6 +239,7 @@ impl App {
                 st.view.sheet(&mut p, &mut st.engine, &v, ppp, &colors, window);
             }
             if let Some(a) = st.space_area { st.view.put_space(&mut p, a, window); }
+            if let Some(a) = st.refs.area && st.refs.open && st.doc.is_some() { st.view.refs(&mut p, &st.refs.draws(), st.refs.k_grid, f(t.raised), f(t.panel), ppp, a, window); }
             if (self.painting.is_some() || !self.bar_over(self.at)) && let Some((c, r, kind)) = self.st.ring() {
                 let a = if self.st.over_space(c) { self.st.space_area } else { self.st.sheet_area };
                 if let Some(a) = a { self.st.view.ring(&mut p, c, r, kind, ppp, a, window); }
@@ -332,6 +335,10 @@ impl App {
         if let (Some(a), Some(_)) = (self.st.sheet_area, self.st.space_area) && (at.x - a[0]).abs() < 4.0 * k { return false; }
         self.ctx.layer_id_at(p).is_none_or(|l| l.order == egui::Order::Background)
     }
+    fn over_board(&self, at: Vec2) -> bool {
+        let k = self.ppp();
+        self.st.doc.is_some() && self.st.dialog.is_none() && !self.st.refs.choosing && self.st.refs.board.is_some() && self.st.refs.over(at) && !self.popup_open() && self.ctx.layer_id_at(egui::pos2(at.x / k, at.y / k)).is_none_or(|l| l.order == egui::Order::Background)
+    }
     fn popup_open(&self) -> bool { egui::Popup::is_any_open(&self.ctx) }
 
     fn event(&mut self, el: &dyn ActiveEventLoop, e: WindowEvent) {
@@ -375,11 +382,12 @@ impl App {
             WindowEvent::MouseWheel { delta, .. } => {
                 let (d, fine) = match delta { MouseScrollDelta::LineDelta(x, y) => (vec2(x, y), false), MouseScrollDelta::PixelDelta(p) => (vec2(p.x as f32, p.y as f32), true), _ => return };
                 if let Some(c) = self.st.class.as_mut().filter(|c| c.over(egui::pos2(self.at.x / self.st.scale, self.at.y / self.st.scale))) { c.wheel(egui::pos2(self.at.x / self.st.scale, self.at.y / self.st.scale), if fine { d.y / 40.0 } else { d.y }); }
+                else if self.over_board(self.at) { let c = self.mods.control_key(); self.st.refs.wheel(self.at, d, fine, c); }
                 else if self.over_picture(self.at) && !self.popup_open() { self.st.wheel(self.at, d, fine); }
                 else { let k = self.ppp(); self.input.events.push(egui::Event::MouseWheel { unit: if fine { egui::MouseWheelUnit::Point } else { egui::MouseWheelUnit::Line }, delta: if fine { egui::vec2(d.x / k, d.y / k) } else { egui::vec2(d.x, d.y) }, phase: egui::TouchPhase::Move, source: if fine { egui::MouseWheelSource::Trackpad } else { egui::MouseWheelSource::Wheel }, modifiers: self.egui_mods() }); }
                 self.touch();
             }
-            WindowEvent::PinchGesture { delta, .. } => { if self.over_picture(self.at) { self.st.pinch(self.at, delta as f32); self.touch(); } }
+            WindowEvent::PinchGesture { delta, .. } => { if self.over_board(self.at) { self.st.refs.zoom_at(self.at, (1.0 + delta as f32).clamp(0.5, 2.0)); self.touch(); } else if self.over_picture(self.at) { self.st.pinch(self.at, delta as f32); self.touch(); } }
             WindowEvent::RotationGesture { delta, .. } => { if let Some(a) = self.st.sheet_area && self.over_picture(self.at) && !self.st.over_space(self.at) { self.st.sheet.turn_at(a, self.at, -delta.to_radians()); self.touch(); } }
             WindowEvent::KeyboardInput { event, is_synthetic, .. } => { if !(is_synthetic && event.state == ElementState::Pressed) { self.key(el, event); } self.touch(); }
             WindowEvent::Ime(i) => {
@@ -537,21 +545,25 @@ impl App {
         } }
         match base.as_ref() {
             Key::Named(NamedKey::Escape) => {
+                if s.quick.is_some() { s.shut_quick(); return; }
                 if s.cancel() { self.painting = None; return; }
-                if s.hand.curve.is_some() { s.hand.curve = None; } else if s.engine.lifted() { s.undo(); } else if s.armed.take().is_some() {} else if s.shape.take().is_some() { s.nodes = false; } else if s.engine.state.sel.is_some() { s.select(None); } else if s.zen { s.zen = false; }
+                if s.tool == Tool::Guide && s.block.take().is_some() { return; }
+                if s.hand.curve.is_some() { s.hand.curve = None; } else if s.tracing { s.go(Tool::Brush); } else if s.engine.lifted() { s.undo(); } else if s.armed.take().is_some() {} else if s.shape.take().is_some() { s.nodes = false; } else if s.engine.state.sel.is_some() { s.select(None); } else if s.zen { s.zen = false; }
             }
-            Key::Named(NamedKey::Enter) => { if s.hand.curve.is_some() { s.end_curve(); } else if s.engine.lifted() { s.go(Tool::Brush); } }
+            Key::Named(NamedKey::Enter) => { if s.hand.curve.is_some() { s.end_curve(); } else if s.engine.lifted() || s.tracing { s.go(Tool::Brush); } }
             Key::Named(NamedKey::Tab) => if !e.repeat { s.zen = !s.zen; },
             Key::Named(NamedKey::Delete | NamedKey::Backspace) => s.delete_part(),
             Key::Named(n @ (NamedKey::ArrowLeft | NamedKey::ArrowRight | NamedKey::ArrowUp | NamedKey::ArrowDown)) => { let d = match n { NamedKey::ArrowLeft => vec2(-1.0, 0.0), NamedKey::ArrowRight => vec2(1.0, 0.0), NamedKey::ArrowUp => vec2(0.0, -1.0), _ => vec2(0.0, 1.0) } * if shift { 10.0 } else { 1.0 }; if let Some(mut f) = s.box_now() { f.c += d; s.place(f, e.repeat); } }
             Key::Character(c) => match c.to_lowercase().as_str() {
-                "b" => s.go(Tool::Brush), "e" => s.go(Tool::Eraser), "s" => s.go(Tool::Blend), "g" => s.go(Tool::Fill), "i" => s.go(Tool::Pick), "m" => s.go(Tool::Select), "v" => s.go(Tool::Move), "u" => s.go(Tool::Shape), "k" => s.go(Tool::Sticker),
+                "b" => s.go(Tool::Brush), "e" => s.go(Tool::Eraser), "s" => s.go(Tool::Blend), "g" => s.go(Tool::Fill), "i" => s.go(Tool::Pick), "m" => s.go(Tool::Select), "v" => s.go(Tool::Move), "u" => s.go(Tool::Shape), "k" => s.go(Tool::Sticker), "p" => s.go(Tool::Guide),
+                "c" => if !e.repeat { if s.quick.is_some() { s.shut_quick(); } else { s.quick = Some(ui::quick::Quick::new(self.at)); } },
                 "[" | "," => s.step_size(false), "]" | "." => s.step_size(true),
                 "f" => if !e.repeat { s.start_sizing() },
                 "x" => ui::side::swap(s),
                 "h" => { let m = &mut s.engine.mirror; m.x = !m.x; let t = if m.x { crate::i18n::tr("Symmetry on") } else { crate::i18n::tr("Symmetry off") }; s.say(t); }
                 "l" => s.next_look(),
                 "w" => s.wire = !s.wire,
+                "r" => s.toggle_refs(),
                 "0" => s.fit(true),
                 "=" | "+" | "-" => { let (at, by) = (self.at, if c == "-" { -2.0 } else { 2.0 }); s.wheel(at, Vec2::new(0.0, by), false); }
                 d if d.len() == 1 && ("1"..="8").contains(&d) => { s.set.kind = d.parse::<usize>().unwrap() - 1; s.go(Tool::Brush); }
@@ -604,7 +616,7 @@ fn icon() -> Option<winit::icon::Icon> {
 
 fn icon_of(c: egui::CursorIcon) -> CursorIcon {
     use egui::CursorIcon as E;
-    match c { E::PointingHand => CursorIcon::Pointer, E::Text => CursorIcon::Text, E::ResizeHorizontal => CursorIcon::EwResize, E::ResizeVertical => CursorIcon::NsResize, E::Grab => CursorIcon::Grab, E::Grabbing => CursorIcon::Grabbing, _ => CursorIcon::Default }
+    match c { E::PointingHand => CursorIcon::Pointer, E::Text => CursorIcon::Text, E::ResizeHorizontal => CursorIcon::EwResize, E::ResizeVertical => CursorIcon::NsResize, E::Grab => CursorIcon::Grab, E::Grabbing => CursorIcon::Grabbing, E::Crosshair => CursorIcon::Crosshair, _ => CursorIcon::Default }
 }
 fn egui_key(e: &KeyEvent) -> Option<egui::Key> {
     use egui::Key as K;

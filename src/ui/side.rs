@@ -17,7 +17,7 @@ pub fn show(ui: &mut Ui, st: &mut Studio, shelf: &mut Shelf) {
     line(&mut u);
     surface(&mut u, st, shelf);
     line(&mut u);
-    layers(&mut u, st);
+    layers(&mut u, st, shelf);
 }
 fn line(ui: &mut Ui) { let (r, _) = ui.allocate_exact_size(vec2(W, 7.0), Sense::hover()); ui.painter().hline(egui::Rangef::new(r.left() - 12.0, r.right() + 12.0), r.center().y, Stroke::new(1.0, theme().line)); }
 
@@ -92,8 +92,13 @@ fn color(ui: &mut Ui, st: &mut Studio) {
     if let Some(i) = gone { st.set.palette.remove(i); }
 }
 pub fn swap(st: &mut Studio) { let c = st.set.color; st.set_color(st.set.other); st.set.other = c; }
+/// Strength to the right, light upwards.
+pub fn field(p: &egui::Painter, r: Rect, hue: Color32, corner: f32, back: Color32) {
+    for c in [[Color32::WHITE, hue, hue, Color32::WHITE], [Color32::TRANSPARENT, Color32::TRANSPARENT, Color32::BLACK, Color32::BLACK]] { let mut m = Mesh::default(); for (p, c) in [r.left_top(), r.right_top(), r.right_bottom(), r.left_bottom()].into_iter().zip(c) { m.vertices.push(Vertex { pos: p, uv: egui::epaint::WHITE_UV, color: c }); } m.indices = vec![0, 1, 2, 0, 2, 3]; p.add(m); }
+    round_corners(p, r, corner, back);
+}
 /// Cuts the corners of something square by painting over them.
-fn round_corners(p: &egui::Painter, r: Rect, k: f32, back: Color32) {
+pub fn round_corners(p: &egui::Painter, r: Rect, k: f32, back: Color32) {
     for (c, sx, sy) in [(r.left_top(), 1.0, 1.0), (r.right_top(), -1.0, 1.0), (r.right_bottom(), -1.0, -1.0), (r.left_bottom(), 1.0, -1.0)] {
         let mut m = Mesh::default();
         m.colored_vertex(c - vec2(sx, sy) * 0.5, back);
@@ -179,7 +184,32 @@ fn ball(ctx: &egui::Context, shelf: &mut Shelf, i: usize) -> TextureHandle { she
 
 pub fn blend_name(b: Blend) -> &'static str { match b { Blend::Normal => "Normal", Blend::Multiply => "Multiply", Blend::Screen => "Screen", Blend::Overlay => "Overlay", Blend::SoftLight => "Soft light", Blend::Add => "Add", Blend::Darken => "Darken", Blend::Lighten => "Lighten", Blend::Color => "Color blend" } }
 
-fn layers(ui: &mut Ui, st: &mut Studio) {
+fn faint_row(ui: &mut Ui, st: &mut Studio, shelf: &mut Shelf) {
+    let t = theme();
+    let Some(tr_) = st.trace().cloned() else { return };
+    let (r, resp) = ui.allocate_exact_size(vec2(W, 40.0), Sense::click());
+    let k = motion::ease(ui.ctx(), resp.id.with("on"), st.tracing, 0.14);
+    let h = motion::ease(ui.ctx(), resp.id.with("h"), resp.hovered(), 0.12);
+    let bg = t.raised.gamma_multiply(0.6 * h).lerp_to_gamma(t.hover, k);
+    ui.painter().rect_filled(r.expand2(vec2(6.0, 0.0)), 9.0, bg);
+    let img = shelf.get(ui.ctx(), (5, tr_.id), || (*tr_.small).clone());
+    let th = Rect::from_min_size(pos2(r.left(), r.center().y - 16.0), vec2(32.0, 32.0));
+    let s = img.resolution_vec2();
+    let v = tr_.lay.visible;
+    ui.painter().rect_filled(th, 6.0, t.raised);
+    ui.painter().image(img.id(), Rect::from_center_size(th.center(), s * (32.0 / s.max_elem())), Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), Color32::from_white_alpha(if v { 190 } else { 80 }));
+    round_corners(ui.painter(), th, 6.0, t.panel.lerp_to_gamma(t.raised, 0.6 * h).lerp_to_gamma(t.hover, k));
+    ui.painter().text(pos2(th.right() + 9.0, r.center().y), Align2::LEFT_CENTER, tr("Faint picture"), if st.tracing { bold(12.5) } else { font(12.5) }, if v { t.text } else { t.dim });
+    let c = pos2(r.right() - 13.0, r.center().y);
+    let eye = ui.interact(Rect::from_center_size(c, vec2(26.0, 30.0)), resp.id.with("eye"), Sense::click());
+    if v { EYE } else { EYE_OFF }.live(ui.painter(), &eye, c, 16.0, false, if eye.hovered() { t.text } else { t.dim });
+    eye.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tr("Show or hide")));
+    if eye.clicked() { st.set_trace("Show or hide", false, |l| l.visible = !v); }
+    resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, st.tracing, tr("Faint picture")));
+    if resp.clicked() { if !v { st.set_trace("Show or hide", false, |l| l.visible = true); } st.hold_trace(); }
+    resp.context_menu(|ui| { ui.set_width(200.0); if item(ui, Some(TRASH), tr("Delete"), "").clicked() { st.drop_trace(); ui.close(); } });
+}
+fn layers(ui: &mut Ui, st: &mut Studio, shelf: &mut Shelf) {
     let t = theme();
     let Some(now) = st.engine.state.layer().cloned() else { return };
     ui.horizontal(|ui| {
@@ -211,7 +241,11 @@ fn layers(ui: &mut Ui, st: &mut Studio) {
     let n = ids.len();
     let pull = Id::unique("pull-layer");
     let mut dropped = None;
-    egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
+    // The faint picture has its place at the end where it lies.
+    let faint = st.trace().map(|t| t.lay.over);
+    if faint == Some(true) { faint_row(ui, st, shelf); }
+    let tall = ui.available_height() - if faint == Some(false) { H + 4.0 } else { 0.0 };
+    egui::ScrollArea::vertical().auto_shrink([false, false]).max_height(tall).show(ui, |ui| {
         ui.spacing_mut().item_spacing.y = 0.0;
         let (all, _) = ui.allocate_exact_size(vec2(W, H * n as f32), Sense::hover());
         let held: Option<(u32, f32)> = ui.data(|d| d.get_temp(pull));
@@ -231,6 +265,7 @@ fn layers(ui: &mut Ui, st: &mut Studio) {
         }
         if held.is_some() && !ui.input(|i| i.pointer.any_down()) { ui.data_mut(|d| d.remove::<(u32, f32)>(pull)); dropped = held.zip(target); }
     });
+    if faint == Some(false) { faint_row(ui, st, shelf); }
     if let Some(((id, _), to)) = dropped { st.move_layer(id, n - 1 - to); }
 }
 fn layer_row(ui: &mut Ui, st: &mut Studio, l: &Rc<Layer>, r: Rect, held: bool, n: usize) {

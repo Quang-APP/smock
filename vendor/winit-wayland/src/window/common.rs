@@ -195,7 +195,14 @@ impl WindowCommon {
         self.state.lock().unwrap().ime_allowed()
     }
 
-    pub(crate) fn focus_window(&self) {}
+    // (patched) with a token from the program that asked for it, the window may come to the front.
+    pub(crate) fn focus_window(&self) {
+        let token = crate::ACTIVATE.lock().unwrap().take();
+        if let (Some(token), Some(a)) = (token, self.handles.xdg_activation.as_ref()) {
+            let s = self.state.lock().unwrap();
+            a.activate(token, s.window.wl_surface());
+        }
+    }
 
     pub(crate) fn has_focus(&self) -> bool {
         self.state.lock().unwrap().has_focus()

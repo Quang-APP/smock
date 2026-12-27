@@ -8,7 +8,7 @@ pub struct Export { pub dir: PathBuf, pub name: String, pub color: bool, pub orm
 
 #[derive(Serialize, Deserialize, Default)]
 #[serde(default)]
-struct Extra { name: String, crisp: bool, model: Option<PathBuf>, export: Option<Export>, cam: Option<([f32; 3], f32, f32, f32)>, #[serde(default)] link: Option<String> }
+struct Extra { name: String, crisp: bool, model: Option<PathBuf>, export: Option<Export>, cam: Option<([f32; 3], f32, f32, f32)>, #[serde(default)] link: Option<String>, #[serde(default)] board: Option<refs::Kept>, #[serde(default)] guide: scene::Guide }
 
 /// A copy that is written every minute, in case the computer gives up before the picture is saved.
 pub struct Rescue { pub file: PathBuf, pub name: String, pub path: Option<PathBuf>, lock: Option<std::fs::File> }
@@ -51,12 +51,14 @@ impl Studio {
         self.settle_down();
         if let Some(d) = self.doc.take() { if let Some(r) = d.rescue { r.remove(); } }
         let rescue = Rescue::new(&name, path.as_deref());
-        self.doc = Some(Doc { name, path, saved: self.engine.edits, model: None, model_time: None, crisp, export: None, rescue, rescued: self.engine.edits, link: None });
+        self.doc = Some(Doc { name, path, saved: self.engine.edits, board: None, model: None, model_time: None, crisp, export: None, rescue, rescued: self.engine.edits, link: None });
         (self.shape, self.frame, self.pattern, self.armed) = (None, None, None, None);
         self.hand = hand::Hand::default();
         self.owners = None;
         self.thumbs.clear();
         self.dialog = None;
+        (self.tracing, self.quick, self.block, self.guide) = (false, None, None, Default::default());
+        self.refs_begin();
         self.engine.mirror = Mirror::default();
         self.sheet = Sheet::default();
         self.sheet_area = None; self.space_area = None;
@@ -94,6 +96,7 @@ impl Studio {
         self.settle_down();
         if let Some(d) = self.doc.take() { if let Some(r) = d.rescue { r.remove(); } }
         self.link.stop();
+        self.drop_board();
         self.engine.load(State::new(1, 1));
         self.view.no_model();
         self.thumbs.clear();
@@ -117,10 +120,11 @@ impl Studio {
     // ---- opening ----
 
     pub fn choose(&mut self, want: Want, next: Option<Next>) {
-        let pics = || (tr("Images").to_string(), vec!["png", "jpg", "jpeg"]);
+        let pics = || (tr("Images").to_string(), vec!["png", "jpg", "jpeg", "webp", "gif"]);
         let own = || (format!("{} {}", crate::brand::NAME, tr("files")), vec![crate::brand::EXT]);
         let models = || (tr("Models").to_string(), vec!["glb", "gltf"]);
-        let near = self.doc.as_ref().and_then(|d| d.path.as_ref().or(d.model.as_ref())).and_then(|p| p.parent()).map(Into::into).or_else(|| self.set.recent.first().and_then(|r| r.path.parent()).map(Into::into));
+        let near = if want == Want::Board { refs::folder().or_else(|| self.set.boards.clone()) } else { None };
+        let near = near.or_else(|| self.doc.as_ref().and_then(|d| d.path.as_ref().or(d.model.as_ref())).and_then(|p| p.parent()).map(Into::into)).or_else(|| self.set.recent.first().and_then(|r| r.path.parent()).map(Into::into));
         let (title, save, kinds) = match want {
             Want::Open => (tr("Open"), false, vec![(tr("All supported files").into(), [own().1, models().1, pics().1].concat()), own(), models(), pics()]),
             Want::Save => (tr("Save"), true, vec![own()]),
@@ -129,6 +133,7 @@ impl Studio {
             Want::Sticker => (tr("Choose a sticker"), false, vec![pics()]),
             Want::Pattern => (tr("Choose a pattern"), false, vec![pics()]),
             Want::Model => (tr("Choose a model"), false, vec![models()]),
+            Want::Board => (tr("Open a board"), false, vec![(tr("Boards").into(), vec![refs::EXT])]),
             Want::Addon => (tr("Save"), true, vec![("Blender".into(), vec!["zip"])]),
         };
         let name = self.doc.as_ref().map_or(String::new(), |d| if want == Want::Addon { String::new() } else if want == Want::Folder { format!("{}.png", d.name) } else { format!("{}.{}", d.name, crate::brand::EXT) });
@@ -141,6 +146,7 @@ impl Studio {
         let Some(p) = p else { return };
         match want {
             Want::Open => self.open(&p),
+            Want::Board => self.open_board(&p),
             Want::Model => if self.has_model() { self.new_model(&p) } else { self.open(&p) },
             Want::Save => { let p = if p.extension().is_some_and(|e| e == crate::brand::EXT) { p } else { p.with_extension(crate::brand::EXT) }; self.write(p, next); }
             Want::Addon => match std::fs::write(&p, crate::link::addon_file()) { Ok(()) => self.toast(tr("Saved. Drag it into Blender"), false, Some((tr("Show in folder"), Act::Reveal(p)))), Err(e) => self.fail(format!("{}: {e}", tr("Could not save"))) },
@@ -155,7 +161,8 @@ impl Studio {
         let ext = p.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
         let r = match ext.as_str() {
             "glb" | "gltf" => glb::load(p).map(|m| self.ask_texture(m, Some(p.into()))),
-            "png" | "jpg" | "jpeg" => std::fs::read(p).map_err(|e| e.to_string()).and_then(|d| self.picture_of(p, &d)).map(|pic| {
+            refs::EXT => { self.open_board(p); Ok(()) }
+            "png" | "jpg" | "jpeg" | "webp" | "gif" => std::fs::read(p).map_err(|e| e.to_string()).and_then(|d| self.picture_of(p, &d)).map(|pic| {
                 let crisp = pic.w.max(pic.h) <= 256;
                 let mut s = State::new(pic.w, pic.h);
                 s.add(tr("Paint"));
@@ -172,12 +179,18 @@ impl Studio {
         }
     }
     fn load(&mut self, p: &Path) -> Result<(), String> {
-        let (s, extra) = io::read(p, &self.engine.pool)?;
+        let (s, extra, trace) = io::read(p, &self.engine.pool)?;
         if s.w > self.gpu.max_size || s.h > self.gpu.max_size { return Err(tr("the image is too large for this graphics card").into()); }
         self.engine.load(s);
         let x: Extra = serde_json::from_value(extra).unwrap_or_default();
         let name = p.file_stem().map_or(x.name, |n| n.to_string_lossy().into_owned());
+        let mine = self.refs.waiting;
         self.begin(name.clone(), Some(p.into()), x.crisp);
+        self.recall_trace(trace);
+        self.guide = x.guide;
+        let board = x.board.as_ref().map(|b| b.id.clone());
+        if let Some(b) = x.board && !mine { self.recall(b); }
+        if let Some(d) = &mut self.doc { d.board = board; }
         self.redraw_kinds();
         self.engine.edits += 1;
         self.set.seen(p, &name, x.link.clone());
@@ -242,7 +255,8 @@ impl Studio {
     pub fn dropped(&mut self, files: Vec<PathBuf>, at: Option<Vec2>) {
         for p in files {
             let ext = p.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
-            let pic = matches!(ext.as_str(), "png" | "jpg" | "jpeg");
+            let pic = matches!(ext.as_str(), "png" | "jpg" | "jpeg" | "webp" | "gif");
+            if ext == refs::EXT { self.open_board(&p); continue; }
             if pic && self.doc.is_some() {
                 match std::fs::read(&p).map_err(|e| e.to_string()).and_then(|d| self.picture_of(&p, &d)) {
                     // On the model it becomes a sticker right there; on the flat picture a layer.
@@ -261,7 +275,7 @@ impl Studio {
         self.engine.settle();
         let d = self.doc.as_ref().unwrap();
         let c = &self.cam;
-        let x = Extra { name: d.name.clone(), crisp: d.crisp, model: d.model.clone(), export: d.export.clone(), cam: self.has_model().then_some((c.target.into(), c.yaw, c.pitch, c.dist)), link: d.link.clone() };
+        let x = Extra { name: d.name.clone(), crisp: d.crisp, model: d.model.clone(), export: d.export.clone(), cam: self.has_model().then_some((c.target.into(), c.yaw, c.pitch, c.dist)), link: d.link.clone(), board: self.refs.keep(), guide: self.guide };
         io::gather(&self.engine.state, &mut self.kept, serde_json::to_value(x).unwrap())
     }
     fn write(&mut self, p: PathBuf, next: Option<Next>) {
@@ -280,8 +294,9 @@ impl Studio {
     pub(super) fn saved(&mut self, r: Result<(), String>, p: PathBuf, edits: u64, next: Option<Next>) {
         if let Err(e) = r { self.fail(format!("{}: {e}", tr("Could not save"))); return; }
         let name = p.file_stem().map_or(String::new(), |n| n.to_string_lossy().into_owned());
+        let board = self.refs.name();
         self.set.seen(&p, &name, self.doc.as_ref().and_then(|d| d.link.clone()));
-        if let Some(d) = &mut self.doc { d.name = name; d.path = Some(p); d.saved = edits; }
+        if let Some(d) = &mut self.doc { d.name = name; d.path = Some(p); d.saved = edits; d.board = board; }
         match next { Some(n) => self.follow(n), None => self.say(tr("Saved")) }
     }
     /// A small picture for the list of recent files.
@@ -384,6 +399,7 @@ impl Studio {
     pub(super) fn files_tick(&mut self) {
         if self.watch.elapsed().as_secs_f32() < 0.9 { return; }
         self.watch = Instant::now();
+        self.refs_tick();
         // The model's file was written again?
         if let Some(d) = &self.doc && let Some(p) = d.model.clone() && d.link.is_none() && let Some(t) = changed(&p) && Some(t) != d.model_time && t.elapsed().is_ok_and(|e| e.as_millis() > 300) && self.dialog.is_none() && !self.engine.lifted() { self.new_model(&p); }
         let edits = self.engine.edits;
@@ -409,7 +425,7 @@ pub struct Raw { pub color: Vec<u8>, pub orm: Option<Vec<u8>>, pub normal: Optio
 fn changed(p: &Path) -> Option<SystemTime> { std::fs::metadata(p).and_then(|m| m.modified()).ok() }
 fn dirs() -> PathBuf { std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).map(PathBuf::from).unwrap_or_default() }
 /// Some reasons come from below in English; the ones we know are said in the person's language.
-fn tr_err(e: String) -> String {
-    const KNOWN: [&str; 4] = ["the file is damaged", "the file was made by a newer version", "this image can't be read. PNG and JPEG work", "there is no model in this file"];
+pub(super) fn tr_err(e: String) -> String {
+    const KNOWN: [&str; 4] = ["the file is damaged", "the file was made by a newer version", "this image can't be read. PNG, JPEG, WebP and GIF work", "there is no model in this file"];
     KNOWN.iter().find(|k| ***k == *e).map_or(e.clone(), |k| tr(k).into())
 }

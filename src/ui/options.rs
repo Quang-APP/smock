@@ -3,7 +3,7 @@ use super::{icons::*, theme::*, widgets::*, *};
 use crate::{engine::{Pattern, brush::{Brush, Tip}, doc::Place}, stock, studio::{FillKind, SelKind, ShapeKind, Studio, Tool, Want, layers::tr_name}, vector::Geo};
 use egui::{Color32, Sense, Stroke};
 
-pub const TOOLS: [(Tool, Icon, &str, &str); 9] = [(Tool::Brush, BRUSH, "Brush", "B"), (Tool::Eraser, ERASER, "Eraser", "E"), (Tool::Blend, BLEND, "Smudge", "S"), (Tool::Fill, BUCKET, "Fill", "G"), (Tool::Pick, PICK, "Pick color", "I"), (Tool::Select, SELECT, "Select", "M"), (Tool::Move, MOVE, "Move", "V"), (Tool::Shape, SHAPES, "Shapes", "U"), (Tool::Sticker, STICKER, "Stickers", "K")];
+pub const TOOLS: [(Tool, Icon, &str, &str); 10] = [(Tool::Brush, BRUSH, "Brush", "B"), (Tool::Eraser, ERASER, "Eraser", "E"), (Tool::Blend, BLEND, "Smudge", "S"), (Tool::Fill, BUCKET, "Fill", "G"), (Tool::Pick, PICK, "Pick color", "I"), (Tool::Select, SELECT, "Select", "M"), (Tool::Move, MOVE, "Move", "V"), (Tool::Shape, SHAPES, "Shapes", "U"), (Tool::Sticker, STICKER, "Stickers", "K"), (Tool::Guide, PERSPECTIVE, "Perspective", "P")];
 
 pub fn rail(ctx: &egui::Context, st: &mut Studio, area: Rect, k: f32) {
     let t = theme();
@@ -37,7 +37,7 @@ pub fn rail(ctx: &egui::Context, st: &mut Studio, area: Rect, k: f32) {
 fn hint(ui: &mut Ui, tip: &str) { let (a, b) = tip.split_once('\n').unwrap_or((tip, "")); ui.horizontal(|ui| { ui.label(egui::RichText::new(a).font(bold(13.0))); ui.label(egui::RichText::new(b).color(theme().dim)); }); }
 
 /// Which options there are, so the bar can change its content softly.
-fn key(st: &Studio) -> (Tool, u8) { (st.tool, match st.tool { Tool::Sticker | Tool::Move => st.box_now().is_some() as u8 | (st.sticker_now().is_some() as u8) << 1 | (st.engine.lifted() as u8) << 2, Tool::Shape => (st.set.shape == ShapeKind::Edit) as u8 | (st.shape_now().is_some() as u8) << 1, _ => 0 }) }
+fn key(st: &Studio) -> (Tool, u8) { (st.tool, match st.tool { Tool::Sticker | Tool::Move => st.box_now().is_some() as u8 | (st.sticker_now().is_some() as u8) << 1 | (st.engine.lifted() as u8) << 2 | (st.tracing as u8) << 3, Tool::Guide => st.block.is_some() as u8, Tool::Shape => (st.set.shape == ShapeKind::Edit) as u8 | (st.shape_now().is_some() as u8) << 1, _ => 0 }) }
 
 pub fn show(ctx: &egui::Context, st: &mut Studio, area: Rect, k: f32, shelf: &mut Shelf) {
     let id = Id::unique("options");
@@ -58,7 +58,9 @@ pub fn show(ctx: &egui::Context, st: &mut Studio, area: Rect, k: f32, shelf: &mu
                     Tool::Fill => fill(ui, st, shelf),
                     Tool::Pick => { ui.add_space(6.0); note(ui, tr("Click to pick a color. While painting, just hold Alt")); ui.add_space(6.0); }
                     Tool::Select => select(ui, st),
+                    Tool::Move if st.tracing => tracing(ui, st),
                     Tool::Move => moving(ui, st),
+                    Tool::Guide => perspective(ui, st),
                     Tool::Shape => shape(ui, st),
                     Tool::Sticker => sticker(ui, st, shelf),
                 }
@@ -132,6 +134,7 @@ fn brush(ui: &mut Ui, st: &mut Studio, shelf: &mut Shelf) {
     }
     if st.tool == Tool::Brush { pattern(ui, st, shelf); }
     mirror(ui, st);
+    if st.scene().is_some() { rails(ui, st); }
 }
 fn full_uv() -> Rect { Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)) }
 
@@ -189,6 +192,69 @@ fn pattern(ui: &mut Ui, st: &mut Studio, shelf: &mut Shelf) {
         if button_w(ui, Some(PLUS), tr("Add your own…"), false, Some(260.0)).clicked() { st.choose(Want::Pattern, None); ui.close(); }
     });
 }
+/// Strokes that follow the vanishing points: the same switch wherever one paints.
+fn rails(ui: &mut Ui, st: &mut Studio) { let on = st.guide.snap && st.guide.show; if tool(ui, MAGNET, on, 32.0, &format!("{}\n{}", tr("Strokes follow the perspective"), tr("Hold Ctrl to draw freely"))).clicked() { st.guide.snap = !on; if !on { st.guide.show = true; } } }
+
+fn tracing(ui: &mut Ui, st: &mut Studio) {
+    let Some(l) = st.trace().map(|t| t.lay) else { return };
+    let mut o = l.opacity;
+    if slide(ui, &mut o, Slide { name: tr("Opacity"), min: 0.05, max: 1.0, curve: false, show: &percent }, 132.0).changed() { let a = st.again == Some("Faint picture opacity"); st.set_trace("Faint picture opacity", a, |l| l.opacity = o); st.again = Some("Faint picture opacity"); }
+    let mut over = l.over;
+    if pick(ui, &mut over, &[(false, tr("Under")), (true, tr("Over"))], 124.0) { st.again = None; st.set_trace("Faint picture", false, |l| l.over = over); }
+    if tool(ui, GRAY, l.gray, 32.0, tr("Black and white")).clicked() { st.again = None; st.set_trace("Faint picture", false, |l| l.gray = !l.gray); }
+    if tool(ui, MIRROR_V, false, 32.0, tr("Flip horizontal")).clicked() { st.again = None; st.set_trace("Faint picture", false, |l| l.half[0] = -l.half[0]); }
+    if tool(ui, TRASH, false, 32.0, &format!("{}\nDel", tr("Delete"))).clicked() { st.drop_trace(); return; }
+    if button(ui, Some(CHECK), tr("Done"), true).on_hover_text("Enter").clicked() { st.go(Tool::Brush); }
+}
+
+const SOLIDS: [(crate::studio::scene::Solid, Icon, &str); 5] = { use crate::studio::scene::Solid as S; [(S::Cube, CUBE, "Box"), (S::Cylinder, CYLINDER, "Cylinder"), (S::Cone, CONE, "Cone"), (S::Ball, BALL, "Ball"), (S::Wedge, WEDGE, "Ramp")] };
+fn gap(ui: &mut Ui) { let (r, _) = ui.allocate_exact_size(vec2(7.0, 32.0), Sense::hover()); ui.painter().vline(r.center().x, r.shrink(7.0).y_range(), Stroke::new(1.0, theme().line)); }
+fn perspective(ui: &mut Ui, st: &mut Studio) {
+    let Some(s) = st.scene().cloned() else { if button(ui, Some(PERSPECTIVE), tr("Add perspective"), true).clicked() { st.begin_scene(); } return };
+    if let Some(b) = st.block_now() {
+        for (k, i, n) in SOLIDS { if tool(ui, i, b.solid == k, 32.0, crate::i18n::find(n)).clicked() { st.edit_block("Change solid", false, |b| b.solid = k); } }
+        gap(ui);
+        let more = tool(ui, TURN3D, false, 32.0, tr("Turn and tilt"));
+        popup(&more, 224.0, |ui| {
+            let deg = |v: f32| format!("{:.0}°", v.to_degrees());
+            let (mut n, pi) = (b, std::f32::consts::PI);
+            n.turn = (n.turn + pi).rem_euclid(pi * 2.0) - pi;
+            let mut c = false;
+            c |= slide(ui, &mut n.turn, Slide { name: tr("Turn"), min: -pi, max: pi, curve: false, show: &deg }, 224.0).changed();
+            c |= slide(ui, &mut n.tip, Slide { name: tr("Tilt"), min: -pi, max: pi, curve: false, show: &deg }, 224.0).changed();
+            c |= slide(ui, &mut n.roll, Slide { name: tr("Lean"), min: -pi, max: pi, curve: false, show: &deg }, 224.0).changed();
+            c |= slide(ui, &mut n.at[1], Slide { name: tr("Lift"), min: 0.0, max: 4.0, curve: true, show: &percent }, 224.0).changed();
+            if c { let a = st.again == Some("Turn solid"); st.edit_block("Turn solid", a, |b| *b = n); st.again = Some("Turn solid"); }
+            if button_w(ui, Some(RESET), tr("Stand upright"), false, Some(224.0)).clicked() { st.again = None; st.edit_block("Turn solid", false, |b| (b.turn, b.tip, b.roll, b.at[1]) = (0.0, 0.0, 0.0, 0.0)); }
+        });
+        if tool(ui, COPY, false, 32.0, tr("Duplicate")).clicked() { st.copy_block(); }
+        if tool(ui, TRASH, false, 32.0, &format!("{}\nDel", tr("Delete"))).clicked() { st.drop_block(); }
+        if tool(ui, CHECK, false, 32.0, &format!("{}\nEsc", tr("Done"))).clicked() { st.block = None; }
+        return;
+    }
+    let mut n = s.points;
+    if pick(ui, &mut n, &[(1, tr("1 point")), (2, tr("2 points")), (3, tr("3 points"))], 216.0) { let size = st.size(); st.again = None; st.edit_scene("Perspective", false, |s| s.set_points(n, size)); st.fit_scene(false); }
+    rails(ui, st);
+    gap(ui);
+    for (k, i, name) in SOLIDS { if tool(ui, i, false, 32.0, &format!("{}\n{}", crate::i18n::find(name), tr("Adds it to draw over"))).clicked() { st.guide.show = true; st.add_block(k); } }
+    gap(ui);
+    if tool(ui, if st.guide.show { EYE } else { EYE_OFF }, false, 32.0, tr("Show or hide")).clicked() { st.guide.show = !st.guide.show; }
+    let more = tool(ui, DOTS, false, 32.0, tr("More"));
+    popup(&more, 250.0, |ui| {
+        let mut o = s.strength;
+        if slide(ui, &mut o, Slide { name: tr("Strength"), min: 0.1, max: 1.0, curve: false, show: &percent }, 250.0).changed() { let a = st.again == Some("Perspective strength"); st.edit_scene("Perspective strength", a, |s| s.strength = o); st.again = Some("Perspective strength"); }
+        let (mut a, mut b) = (s.through, s.over);
+        if toggle(ui, &mut a, tr("See through the solids")).changed() { st.again = None; st.edit_scene("Perspective", false, |s| s.through = a); }
+        if toggle(ui, &mut b, tr("In front of the paint")).changed() { st.again = None; st.edit_scene("Perspective", false, |s| s.over = b); }
+        rule(ui);
+        if item(ui, Some(FIT), tr("Show the vanishing points"), "").clicked() { st.fit_scene(true); ui.close(); }
+        if !s.blocks.is_empty() && item(ui, Some(LAYER_PLUS), tr("Solids to a layer"), "").clicked() { st.scene_to_layer(false); ui.close(); }
+        if item(ui, Some(LAYER_PLUS), tr("Lines to a layer"), "").clicked() { st.scene_to_layer(true); ui.close(); }
+        rule(ui);
+        if item(ui, Some(TRASH), tr("Remove perspective"), "").clicked() { st.drop_scene(); ui.close(); }
+    });
+}
+
 fn mirror(ui: &mut Ui, st: &mut Studio) {
     let m = st.engine.mirror;
     let model = st.has_model();
