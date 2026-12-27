@@ -1,12 +1,3 @@
-stage Light and shadow | Sáng tối
-aim Show where the light comes from and how solid things are. | Cho thấy ánh sáng từ đâu tới và vật chắc tới mức nào.
-soon Light, middle, dark | Sáng, vừa, tối
-soon Light on boxes and balls | Ánh sáng trên hộp và cầu
-soon Soft and hard edges | Mép mềm và mép cứng
-soon Cast shadows | Bóng đổ
-soon Reflected light | Ánh sáng dội lại
-soon Metal, cloth, skin, glass | Kim loại, vải, da, thủy tinh
-soon A mood in greys | Không khí chỉ bằng màu xám
 stage Colour | Màu
 aim Choose colours that belong together and give a scene its mood. | Chọn màu hợp nhau và tạo không khí cho cảnh.
 soon Light or dark comes first | Độ sáng quan trọng trước màu

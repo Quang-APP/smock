@@ -5,6 +5,7 @@ pub mod front;
 pub mod geo;
 pub mod ink;
 pub mod judge;
+pub mod light;
 pub mod place;
 pub mod plan;
 pub mod room;
@@ -12,6 +13,7 @@ pub mod scenes;
 pub mod sim;
 pub mod solid;
 pub mod store;
+pub mod tone;
 pub mod views;
 
 use egui::{Pos2, Rect, Ui};
@@ -29,7 +31,7 @@ pub struct Class { pub store: Store, pub run: Option<Run>, pub page: front::Page
 
 /// Keys with a meaning in the course, the same ones as on the painting side.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Act { Undo, Pan, Turn, Zoom, Fit, Bigger, Smaller, Brush, Eraser, Mirror, Grid, Next, Back }
+pub enum Act { Undo, Pan, Turn, Zoom, Fit, Bigger, Smaller, Brush, Eraser, Mirror, Grid, Fill, Blend, Pick, Next, Back }
 
 impl Class {
     pub fn open(dir: std::path::PathBuf) -> Self { Self { store: Store::open(dir), run: None, page: front::Page::Path, wish: None, paper: None, works: None } }

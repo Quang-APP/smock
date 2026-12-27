@@ -39,6 +39,18 @@ impl Lab {
     fn run(&mut self) -> &mut Run { self.c.run.as_mut().unwrap() }
     /// Draws what the page asks for, through the same door as a real pen.
     fn draw(&mut self, hand: sim::Hand, r: &mut Rng) {
+        if let Some(t) = self.run().page.task.clone() {
+            use smock::course::tone;
+            let n = t.pal.len() as u8; let poor = hand.speed < 500.0; let off = if poor { 26.0 } else { hand.miss * 0.5 };
+            let rows = tone::rows(&t, 30.0, off, &|w| if poor { if n > 5 { (w + 3) % n + 1 } else { n + 1 - w } } else { w }, r);
+            let e = self.run().easel.as_mut().unwrap(); e.wide = 30.0; let patch = !t.pick && t.answer.is_none(); let mut seen = vec![];
+            for (kind, c, w) in rows {
+                if patch { let i = w[0].y as usize * tone::W + w[0].x as usize; let e = self.run().easel.as_ref().unwrap(); if e.sheet.px[i][3] > 0 && seen.contains(&t.area[i]) { continue; } seen.push(t.area[i]); }
+                let e = self.run().easel.as_mut().unwrap(); e.col = t.pal.iter().position(|p| *p == c).unwrap(); e.tool = if patch { tone::FILL } else { kind }; self.trace(&w);
+            }
+            if t.soft && !poor { for mut w in tone::borders(&t) { for _ in 0..3 { let e = self.run().easel.as_mut().unwrap(); e.tool = tone::BLEND; e.wide = 50.0; self.trace(&w); w.reverse(); } } }
+            return;
+        }
         let ways: Vec<Vec<Vec2>> = { let run = self.run(); match &run.page.form {
             Some(f) => { let through = matches!(run.is(), Step::Drill { with, .. } if with.on("through")); let over = run.page.aims.is_empty() && matches!(run.is(), Step::Drill { with, .. } if with.text("help", "none") == "over"); smock::course::drills::order(f).into_iter().filter(|i| f.parts[*i].need == Need::Must || through && f.parts[*i].need == Need::Behind).map(|i| f.parts[i].line.points().into_iter().map(|p| p + if over { Vec2::ZERO } else { f.to }).collect()).collect() }
             None => run.page.aims.iter().map(|a| match a { Aim::Round(e, _) | Aim::Wheel(e) => e.arc(0.3, 12.9), a => a.points() }).collect() } };
@@ -47,8 +59,11 @@ impl Lab {
             if let Some(k) = kinds.get(wi).filter(|k| **k < 9) && hand.speed > 500.0 { let n = s.dots.len() as f32; for (i, d) in s.dots.iter_mut().enumerate() { let u = i as f32 / n; d.k = match k { 0 => 0.1 + 0.7 * u, 1 => 0.8 - 0.7 * u, 2 => 0.1 + 0.7 * (u * 3.14).sin(), _ => 0.18 }; } }
             let rect = self.run().rect; let k = rect.width() / PAGE.x; let to = |p: Vec2| rect.min + vec2(p.x, p.y) * k;
             let t0 = self.t; let c = &mut self.c; assert!(c.over(to(s.dots[0].p)) || !rect.contains(to(s.dots[0].p)));
-            c.press(to(s.dots[0].p), 0, s.dots[0].k, false, t0); for d in &s.dots[1..] { c.moved(to(d.p), d.k, t0 + d.t as f64); } c.release(); self.frame(0.05, None); }
+            c.press(to(s.dots[0].p), 0, s.dots[0].k, false, t0); for d in &s.dots[1..] { c.moved(to(d.p), d.k, t0 + d.t as f64); } c.release(); if std::env::var_os("SMOCK_DEBUG").is_some() { println!("stroke {wi} at {:?}: {} kept, long {}", s.dots[0].p, self.run().strokes.len(), s.long()); } self.frame(0.05, None); }
     }
+}
+impl Lab {
+    fn trace(&mut self, w: &[Vec2]) { let rect = self.run().rect; let k = rect.width() / PAGE.x; let to = |p: Vec2| rect.min + vec2(p.x, p.y) * k; let t = self.t; self.c.press(to(w[0]), 0, 0.5, false, t); for (i, p) in w[1..].iter().enumerate() { self.c.moved(to(*p), 0.5, t + i as f64 * 0.01); } self.c.release(); }
 }
 fn main() {
     let a: Vec<String> = std::env::args().skip(1).collect(); let dir = a[0].clone(); std::fs::create_dir_all(&dir).unwrap();
@@ -75,7 +90,7 @@ fn main() {
             l.draw(hand, &mut Rng::new(3 + step as u64));
             if p.get(4).is_none() { for _ in 0..20 { l.frame(0.05, None); } if l.run().phase != Phase::Done { let mut r = l.c.run.take().unwrap(); while r.phase != Phase::Done { r.next(&mut l.c.store); } l.c.run = Some(r); } }
         }
-        let n = (t / 0.05) as usize; for _ in 0..n { l.frame(0.05, None); }
+        let n = (t / 0.05) as usize; let t0 = std::time::Instant::now(); for _ in 0..n { l.frame(0.05, None); } if std::env::var_os("SMOCK_TIME").is_some() { println!("{w}: {:.1} ms a picture", t0.elapsed().as_secs_f64() * 1000.0 / n.max(1) as f64); }
         l.frame(0.05, Some(&name));
     }
 }
@@ -89,7 +104,7 @@ fn walk(l: &mut Lab, only: Option<usize>) {
             let t = std::time::Instant::now(); l.frame(0.05, None); if t.elapsed().as_secs_f64() > slow { slow = t.elapsed().as_secs_f64(); if slow > 0.05 { println!("   {} ms in {} {:?}", (slow * 1000.0) as u32, le.id, l.c.run.as_ref().map(|r| (r.step, r.phase))); } }
             if l.c.run.is_none() { break; }
             let me = l.run(); let (phase, step) = (me.phase, me.is().clone());
-            if let (Step::Drill { .. }, Phase::Draw) = (&step, phase) && me.strokes.is_empty() && !me.ready() { l.draw(h, &mut r); }
+            if let (Step::Drill { .. }, Phase::Draw) = (&step, phase) && me.strokes.is_empty() && !me.ready() && me.rect.is_finite() { l.draw(h, &mut r); }
             if let (Step::Free { .. }, Phase::Draw) = (&step, phase) { for _ in 0..3 { let (rc, t) = (l.run().rect, l.t); let q = |r: &mut Rng| rc.min + vec2(rc.width() * r.unit(), rc.height() * r.unit()); let (a, b) = (q(&mut r), q(&mut r)); l.c.press(a, 0, 0.5, false, t); for j in 0..20 { l.c.moved(a.lerp(b, j as f32 / 19.0), 0.5, t + j as f64 * 0.01); } l.c.release(); } }
             if l.c.run.is_some() { let was = l.run().phase; l.c.key(smock::course::Act::Next); if let Some(m) = &l.c.run { if was != Phase::Done && m.phase == Phase::Done && let Some(v) = &m.verdict { tally[v.level as usize] += 1; if v.fault == Some(smock::course::judge::Fault::Unread) { unread += 1; } if hn == "sure" && v.level as usize != 2 { if std::env::var_os("SMOCK_DEBUG").is_some() { println!("{:?} strokes {} aims {:?}", m.looks, m.strokes.len(), m.page.aims.iter().map(|a| a.points()[0]).collect::<Vec<_>>()); } println!("   {} step {}: sure hand got {:?} {:?} {}/{} miss {:.2}", le.id, m.step, v.level, v.fault, v.good, v.all, v.miss); } } } }
             if let Some(m) = &l.c.run && m.id != i { break; }

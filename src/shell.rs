@@ -592,7 +592,7 @@ fn class_key(s: &mut Studio, e: &KeyEvent, ctrl: bool, shift: bool) {
     if !down { return; }
     let base = e.key_without_modifiers.clone();
     let act = match base.as_ref() {
-        Key::Character(k) => match (k.to_lowercase().as_str(), ctrl) { ("z", true) => A::Undo, ("0", false) => A::Fit, ("]" | ".", false) => A::Bigger, ("[" | ",", false) => A::Smaller, ("b", false) => A::Brush, ("e", false) => A::Eraser, ("h", false) if !e.repeat => A::Mirror, ("p", false) if !e.repeat => A::Grid, _ => return },
+        Key::Character(k) => match (k.to_lowercase().as_str(), ctrl) { ("z", true) => A::Undo, ("0", false) => A::Fit, ("]" | ".", false) => A::Bigger, ("[" | ",", false) => A::Smaller, ("b", false) => A::Brush, ("e", false) => A::Eraser, ("h", false) if !e.repeat => A::Mirror, ("p", false) if !e.repeat => A::Grid, ("g", false) => A::Fill, ("s", false) => A::Blend, ("i", false) => A::Pick, _ => return },
         Key::Named(NamedKey::Enter) if !e.repeat => A::Next, Key::Named(NamedKey::Escape) if !e.repeat => A::Back,
         _ => return,
     };

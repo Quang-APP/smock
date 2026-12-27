@@ -8,7 +8,8 @@ use std::f32::consts::{PI, TAU};
 pub struct Stage<'a> { pub p: &'a Painter, pub to: &'a dyn Fn(Vec2) -> Pos2, pub k: f32, /// Seconds since it began.
     pub t: f32, /// Turned by hand.
     pub turn: Vec2, /// Puts a shaded model on the page.
-    pub model: &'a mut dyn FnMut(&Model, &View, &Light, f32) }
+    pub model: &'a mut dyn FnMut(&Model, &View, &Light, f32), /// Puts a picture on the page: where, what it depends on, and how to make it at a size.
+    pub film: &'a mut dyn FnMut([f32; 4], u64, &dyn Fn(usize, usize) -> Vec<u8>) }
 pub fn go(t: f32, a: f32, b: f32) -> f32 { let u = ((t - a) / (b - a)).clamp(0.0, 1.0); u * u * (3.0 - 2.0 * u) }
 /// Speed of a hand: starts and stops softly.
 pub fn hand(u: f32) -> f32 { let u = u.clamp(0.0, 1.0); u * u * u * (10.0 + u * (6.0 * u - 15.0)) }
@@ -26,7 +27,7 @@ impl Stage<'_> {
 
 /// Draws one; answers how long it lasts. A still end stays on the page.
 pub fn draw(name: &str, b: &Bag, s: &mut Stage<'_>) -> f32 {
-    if let Some(d) = super::views::draw(name, b, s) { return d; }
+    if let Some(d) = super::views::draw(name, b, s).or_else(|| super::light::draw(name, b, s)) { return d; }
     let t = s.t;
     let wave = |a: Vec2, b: Vec2, m: f32| -> Vec<Vec2> { let d = (b - a).normalize().perp(); (0..=140).map(|i| { let u = i as f32 / 140.0; a.lerp(b, u) + d * m * ((u * 37.0).sin() * 0.6 + (u * 61.0 + 1.0).sin() * 0.4 + (u * 11.0).sin() * 0.9) }).collect() };
     match name {

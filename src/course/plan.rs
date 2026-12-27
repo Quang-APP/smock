@@ -31,7 +31,7 @@ pub struct Stage { pub name: Two, pub goal: Two, pub end: Two, /// What later le
     pub soon: Vec<Two> }
 pub struct Plan { pub stages: Vec<Stage>, pub lessons: Vec<Lesson> }
 
-pub fn plan() -> &'static Plan { static P: OnceLock<Plan> = OnceLock::new(); P.get_or_init(|| read(&[include_str!("stage1.txt"), include_str!("stage2.txt"), include_str!("stage3.txt"), include_str!("later.txt")])) }
+pub fn plan() -> &'static Plan { static P: OnceLock<Plan> = OnceLock::new(); P.get_or_init(|| read(&[include_str!("stage1.txt"), include_str!("stage2.txt"), include_str!("stage3.txt"), include_str!("stage4.txt"), include_str!("later.txt")])) }
 fn two(s: &'static str) -> Two { match s.split_once(" | ") { Some((a, b)) => Two(a.trim(), b.trim()), None => Two(s.trim(), s.trim()) } }
 pub fn bag(w: std::str::SplitWhitespace<'static>) -> Bag { Bag(w.map(|p| p.split_once('=').unwrap_or((p, "1"))).collect()) }
 /// `word args | English | Vietnamese`, one step a line.
@@ -69,6 +69,7 @@ fn read(files: &[&'static str]) -> Plan {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test] fn no_lesson_shares_its_name() { let mut v: Vec<_> = plan().lessons.iter().filter(|l| !l.steps.is_empty()).map(|l| l.id).collect(); let n = v.len(); v.sort(); v.dedup(); assert_eq!(v.len(), n); }
     #[test] fn every_word_is_there_twice() {
         let p = plan(); let mut ids: Vec<&str> = vec![];
         let ok = |t: &Two, id: &str| { assert!(!t.0.is_empty() && !t.1.is_empty() && t.0 != t.1, "{id}: {t:?}"); assert!(t.0.is_ascii(), "{id}: {}", t.0); assert!(!t.1.is_ascii() || t.1.len() < 14, "{id}: {}", t.1); assert!(![t.0, t.1].iter().any(|t| t.contains(" | ") || t.contains('—')), "{id}"); };

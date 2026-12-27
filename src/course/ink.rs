@@ -70,17 +70,22 @@ pub fn dot(p: &Painter, at: Pos2, r: f32, c: Color32) { p.circle_filled(at, r, c
 pub fn cross(p: &Painter, at: Pos2, r: f32, c: Color32) { for d in [egui::vec2(r, r), egui::vec2(r, -r)] { p.line_segment([at - d, at + d], egui::Stroke::new(1.6, c)); } }
 
 /// Strokes as a see-through picture, for the painting side of the app and for games.
-pub fn picture(strokes: &[Stroke], side: u32) -> Option<(u32, u32, Vec<u8>)> {
+pub fn picture(strokes: &[Stroke], sheet: Option<&super::tone::Sheet>, side: u32) -> Option<(u32, u32, Vec<u8>)> {
     use tiny_skia as sk;
-    let all: Vec<Vec2> = strokes.iter().filter(|s| !s.soft).flat_map(|s| s.dots.iter().map(|d| d.p)).collect();
+    let all: Vec<Vec2> = strokes.iter().filter(|s| !s.soft && s.paint.is_none_or(|p| p.0 != super::tone::RUB)).flat_map(|s| s.dots.iter().map(|d| d.p)).collect();
     if all.len() < 2 { return None; }
-    let size = strokes.iter().map(|s| s.fat()).fold(1.0, f32::max);
+    let size = strokes.iter().filter(|s| s.paint.is_none()).map(|s| s.fat()).fold(1.0, f32::max);
+    let mut all = all; if let Some(q) = sheet { for y in (0..super::tone::H).step_by(4) { for x in (0..super::tone::W).step_by(4) { if q.px[y * super::tone::W + x][3] > 8 { all.push(Vec2::new(x as f32, y as f32)); } } } }
     let (lo, hi) = super::geo::bounds(all); let (lo, hi) = (lo - Vec2::splat(size * 2.0), hi + Vec2::splat(size * 2.0));
     let k = side as f32 / (hi - lo).max_element();
     let (w, h) = (((hi - lo).x * k).ceil().max(1.0) as u32, ((hi - lo).y * k).ceil().max(1.0) as u32);
     let mut m = sk::Pixmap::new(w, h)?;
     let mut paint = sk::Paint { anti_alias: true, ..Default::default() }; paint.set_color_rgba8(INK.r(), INK.g(), INK.b(), 255);
-    for s in strokes.iter().filter(|s| !s.soft) { for d in s.dots.windows(2) {
+    if let Some(q) = sheet.filter(|q| !q.is_empty()) {
+        let mut o = sk::Pixmap::new(super::tone::W as u32, super::tone::H as u32)?; for (a, b) in o.pixels_mut().iter_mut().zip(&q.px) { *a = sk::ColorU8::from_rgba(b[0], b[1], b[2], b[3]).premultiply(); }
+        m.draw_pixmap(0, 0, o.as_ref(), &sk::PixmapPaint { quality: sk::FilterQuality::Bilinear, ..Default::default() }, sk::Transform::from_translate(-lo.x, -lo.y).post_scale(k, k), None);
+    }
+    for s in strokes.iter().filter(|s| !s.soft && s.paint.is_none()) { for d in s.dots.windows(2) {
         let (a, b) = ((d[0].p - lo) * k, (d[1].p - lo) * k);
         let mut pb = sk::PathBuilder::new(); pb.move_to(a.x, a.y); pb.line_to(b.x + 0.01, b.y); let Some(path) = pb.finish() else { continue };
         m.stroke_path(&path, &paint, &sk::Stroke { width: s.fat() * k * (width(d[0].k, s.mouse) + width(d[1].k, s.mouse)) * 0.5, line_cap: sk::LineCap::Round, ..Default::default() }, sk::Transform::identity(), None);
@@ -88,4 +93,21 @@ pub fn picture(strokes: &[Stroke], side: u32) -> Option<(u32, u32, Vec<u8>)> {
     let px = m.pixels().iter().flat_map(|p| { let c = p.demultiply(); [c.red(), c.green(), c.blue(), c.alpha()] }).collect();
     let _ = (pos2(0., 0.), vec2(0., 0.));
     Some((w, h, px))
+}
+
+/// Fills an outline of any shape.
+pub fn fill(p: &Painter, v: &[Vec2], to: &dyn Fn(Vec2) -> Pos2, c: Color32) {
+    let mut m = egui::Mesh::default(); for q in v { m.colored_vertex(to(*q), c); } for t in ears(v) { m.add_triangle(t[0] as u32, t[1] as u32, t[2] as u32); } p.add(egui::Shape::mesh(m));
+    // The rim, for a smooth edge.
+    let mut w = v.to_vec(); w.push(v[0]); line(p, &w, to, 1.0, c, 1.0);
+}
+/// Cuts an outline into triangles, one ear after the other.
+pub fn ears(v: &[Vec2]) -> Vec<[usize; 3]> {
+    let mut i: Vec<usize> = (0..v.len()).collect(); let area: f32 = (0..v.len()).map(|k| v[k].perp_dot(v[(k + 1) % v.len()])).sum(); if area < 0.0 { i.reverse(); } let mut o = vec![]; let mut idle = 0; let mut k = 0;
+    while i.len() > 2 && idle <= i.len() {
+        let n = i.len(); let (a, b, c) = (i[(k + n - 1) % n], i[k % n], i[(k + 1) % n]); let (p, q, r) = (v[a], v[b], v[c]); let turn = (q - p).perp_dot(r - q);
+        let ear = turn > 0.0 && !i.iter().any(|j| ![a, b, c].contains(j) && v[*j] != p && v[*j] != q && v[*j] != r && { let z = v[*j]; (q - p).perp_dot(z - p) >= 0.0 && (r - q).perp_dot(z - q) >= 0.0 && (p - r).perp_dot(z - r) >= 0.0 });
+        if ear || turn.abs() < 1e-6 { if ear { o.push([a, b, c]); } i.remove(k % n); idle = 0; if k > 0 { k -= 1; } } else { idle += 1; k += 1; } k %= i.len().max(1);
+    }
+    o
 }

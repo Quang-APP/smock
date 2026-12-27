@@ -13,7 +13,8 @@ pub struct Skill { /// Day and the middle miss of each time; less is better.
 #[serde(default)]
 pub struct Progress { pub version: u32, pub done: BTreeMap<String, u32>, pub at: BTreeMap<String, usize>, pub skills: BTreeMap<String, Skill>, pub keys: BTreeMap<String, Skill>, pub days: BTreeMap<u32, f32>, pub free: u32, pub works: u32, pub width: f32 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
-pub struct Work { pub lesson: String, pub step: usize, pub kind: String, pub day: u32, pub miss: f32, pub strokes: Vec<Stroke> }
+pub struct Work { pub lesson: String, pub step: usize, pub kind: String, pub day: u32, pub miss: f32, pub strokes: Vec<Stroke>, /// What was painted, small.
+    #[serde(default)] pub small: Option<(u32, u32, Vec<u8>)> }
 
 pub struct Store { pub p: Progress, pub dir: PathBuf, pub quiet: bool }
 pub fn today() -> u32 { let s = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs()); (s / 86400) as u32 }

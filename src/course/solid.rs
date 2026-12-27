@@ -2,7 +2,7 @@
 //! from the real shape, and a shaded picture of them.
 use super::geo::{Ell, bounds};
 use glam::{Mat4, Vec2, Vec3, vec2, vec3};
-use std::{f32::consts::{PI, TAU}, rc::Rc};
+use std::{f32::consts::{PI, TAU}, sync::Arc};
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub struct Cam { pub yaw: f32, pub pitch: f32, pub dist: f32, pub fov: f32 }
@@ -30,9 +30,9 @@ pub enum Shape {
     Drum(f32, f32, f32),
     Ball(f32),
     /// An outline (seen from +z, turning left) pushed out to both sides by this much: roofs, stairs, cars.
-    Prism(Rc<Vec<Vec2>>, f32),
+    Prism(Arc<Vec<Vec2>>, f32),
     /// Triangles with a normal at each corner.
-    Mesh(Rc<Vec<[Vec3; 6]>>),
+    Mesh(Arc<Vec<[Vec3; 6]>>),
 }
 #[derive(Clone, Debug)]
 pub struct Solid { pub shape: Shape, pub put: Mat4, pub tone: [f32; 3] }
@@ -364,7 +364,7 @@ pub fn picture(m: &Model, v: &View, light: &Light, w: usize, h: usize) -> Vec<u8
     out
 }
 /// The part of a row that a triangle covers.
-fn span(t: &[Vec2; 3], y: f32, lo: usize, hi: usize) -> (usize, usize) {
+pub fn span(t: &[Vec2; 3], y: f32, lo: usize, hi: usize) -> (usize, usize) {
     let (mut a, mut b) = (f32::MAX, f32::MIN);
     for i in 0..3 { let (p, q) = (t[i], t[(i + 1) % 3]); if (p.y - y) * (q.y - y) <= 0.0 { let x = if (q.y - p.y).abs() < 1e-6 { a = a.min(p.x.min(q.x)); b = b.max(p.x.max(q.x)); continue } else { p.x + (q.x - p.x) * (y - p.y) / (q.y - p.y) }; a = a.min(x); b = b.max(x); } }
     if a > b { return (0, 0); }

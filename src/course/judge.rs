@@ -11,7 +11,8 @@ pub struct Dot { pub p: Vec2, pub k: f32, pub t: f32 }
 pub struct Stroke { pub dots: Vec<Dot>, pub mouse: bool, /// How often the hand went over the place before the pen came down.
     pub tries: u8, /// Light pencil under the drawing.
     #[serde(default)] pub soft: bool, /// Thickness of the pen on the page; nothing means the usual one.
-    #[serde(default)] pub wide: f32 }
+    #[serde(default)] pub wide: f32, /// Paint instead of a line of ink: what it does, and its colour.
+    #[serde(default)] pub paint: Option<(u8, [u8; 3])> }
 impl Stroke {
     pub fn fat(&self) -> f32 { if self.wide > 0.0 { self.wide } else { 4.5 } }
     pub fn way(&self) -> Vec<Vec2> { self.dots.iter().map(|d| d.p).collect() }
@@ -44,9 +45,13 @@ pub enum Aim {
     Wheel(Ell),
     /// Someone upright: from the ground to the top of the head.
     Tall(Vec2, Vec2),
+    /// The way the light comes from, in a small picture.
+    Ray(Vec2, Vec2, Vec2),
+    /// The line where light turns into shadow, in a small picture.
+    Edge(Vec<Vec2>, Vec2, Vec2),
 }
 impl Aim {
-    pub fn points(&self) -> Vec<Vec2> { match self { Aim::Tap(p) => vec![*p], Aim::Trail(v, _) | Aim::Curve(v) => v.clone(), Aim::Line(a, b) | Aim::Loose(a, b) | Aim::Weight(a, b, _) | Aim::Angle(a, b, _) => vec![*a, *b], Aim::Round(e, _) | Aim::Wheel(e) => e.all(), Aim::Toward(a, v, l) => vec![*a, *a + (*v - *a).normalize() * *l], Aim::Level(y, lo, hi) => vec![vec2(lo.x + 14.0, *y), vec2(hi.x - 14.0, *y)], Aim::Find(p, ..) => vec![*p], Aim::Tall(a, b) => vec![*a, *b] } }
+    pub fn points(&self) -> Vec<Vec2> { match self { Aim::Tap(p) => vec![*p], Aim::Trail(v, _) | Aim::Curve(v) => v.clone(), Aim::Line(a, b) | Aim::Loose(a, b) | Aim::Weight(a, b, _) | Aim::Angle(a, b, _) => vec![*a, *b], Aim::Round(e, _) | Aim::Wheel(e) => e.all(), Aim::Toward(a, v, l) => vec![*a, *a + (*v - *a).normalize() * *l], Aim::Level(y, lo, hi) => vec![vec2(lo.x + 14.0, *y), vec2(hi.x - 14.0, *y)], Aim::Find(p, ..) => vec![*p], Aim::Tall(a, b) => vec![*a, *b], Aim::Ray(d, lo, hi) => { let c = (*lo + *hi) * 0.5; vec![c + *d * 150.0, c + *d * 45.0] } Aim::Edge(v, ..) => v.clone() } }
     /// How badly a stroke fits it; less than about 1 can be meant for it.
     pub fn far(&self, s: &Stroke) -> f32 {
         let (Some(a), Some(b)) = (s.dots.first(), s.dots.last()) else { return 9.0 };
@@ -57,7 +62,7 @@ impl Aim {
             Aim::Line(p, q) | Aim::Loose(p, q) | Aim::Weight(p, q, _) => ends(*p, *q, 0.3),
             Aim::Angle(p, q, _) => a.p.distance(*p).min(b.p.distance(*p)) / 60.0 + if s.long() < p.distance(*q) * 0.3 { 1.0 } else { 0.0 },
             Aim::Toward(p, v, l) => { let (a, b) = if a.p.distance(*p) < b.p.distance(*p) { (a.p, b.p) } else { (b.p, a.p) }; a.distance(*p) / 60.0 + turn(*v - *p, b - a).abs() / 50.0 + if a.distance(b) < l * 0.3 { 1.0 } else { 0.0 } }
-            Aim::Level(_, lo, hi) | Aim::Find(_, lo, hi) => { let q = if matches!(self, Aim::Find(..)) { a.p } else { (a.p + b.p) * 0.5 }; if q.cmpgt(*lo).all() && q.cmplt(*hi).all() { 0.2 } else { 5.0 } }
+            Aim::Level(_, lo, hi) | Aim::Find(_, lo, hi) | Aim::Ray(_, lo, hi) | Aim::Edge(_, lo, hi) => { let q = if matches!(self, Aim::Find(..)) { a.p } else { (a.p + b.p) * 0.5 }; if q.cmpgt(*lo).all() && q.cmplt(*hi).all() { 0.2 } else { 5.0 } }
             Aim::Tall(p, q) => a.p.distance(*p).min(b.p.distance(*p)) / 55.0 + if s.long() < p.distance(*q) * 0.2 { 1.0 } else { 0.0 },
             Aim::Round(e, _) | Aim::Wheel(e) => { let (lo, hi) = bounds(s.way()); ((lo + hi) * 0.5).distance(e.c) / (e.a * 0.7).max(24.0) + if s.long() < e.a * 2.0 { 1.0 } else { 0.0 } }
         }
@@ -70,6 +75,7 @@ pub enum Fault {
     Open, Point, Tilt(f32), Wide, Narrow, Lane, Once, Flat, Turned, Jump, Heavy,
     Angle(f32), Gap, Missing(u32), Lean(f32), Edge(f32), Fan, Long, Brief, Rim(f32), Rounder, FarEnd, Unread,
     Vanish(f32), Beside, High, Low, Away, Tall, Small, Stands(f32),
+    Sun(f32), Grazing, Bare, Patch, Against, Weak, TooDark, TooLight, Border, HardEdge, SoftEdge, NoShadow, ShadowOff,
 }
 /// What to say about it: what happened, and what to do next time.
 pub fn words(f: Fault) -> (String, String) {
@@ -118,6 +124,19 @@ pub fn words(f: Fault) -> (String, String) {
         Fault::Tall => w("They come out too tall", "Người vẽ cao quá", "See where the horizon cuts the first person. It cuts everyone on this ground at the same place.", "Xem đường chân trời cắt người đầu tiên ở đâu. Ai đứng trên mặt đất này cũng bị cắt ở đúng chỗ đó."),
         Fault::Small => w("They come out too small", "Người vẽ thấp quá", "See where the horizon cuts the first person. It cuts everyone on this ground at the same place.", "Xem đường chân trời cắt người đầu tiên ở đâu. Ai đứng trên mặt đất này cũng bị cắt ở đúng chỗ đó."),
         Fault::Stands(v) => (format!("{} {}", say2("They lean by about", "Người bị nghiêng khoảng"), d(v)), say2("Compare with the edge of the page before you pull the line.", "So với mép giấy trước khi kéo nét.").into()),
+        Fault::Sun(v) => (format!("{} {}", say2("The light comes from another side, off by about", "Ánh sáng tới từ phía khác, lệch khoảng"), d(v)), say2("Find the lightest side first, then the darkest. The light comes from the light one.", "Tìm mặt sáng nhất trước, rồi mặt tối nhất. Ánh sáng tới từ phía mặt sáng.").into()),
+        Fault::Grazing => w("The edge of the light runs elsewhere", "Ranh giới sáng tối nằm chỗ khác", "It stands square to the light. Imagine cutting the form in half: one half looks at the light, one looks away.", "Nó vuông góc với hướng sáng. Tưởng tượng cắt đôi khối: một nửa nhìn về nguồn sáng, nửa kia quay đi."),
+        Fault::Bare => w("There is hardly any tone yet", "Gần như chưa có độ xám nào", "Fill the dark sides first. They carry the picture.", "Tô các mặt tối trước. Chúng gánh cả bức tranh."),
+        Fault::Against => w("Light and shadow are on the wrong sides", "Sáng tối bị ngược phía", "Look at the small form beside it: where is its light side? The same side is light on yours.", "Nhìn khối nhỏ bên cạnh: phía nào của nó sáng? Khối của bạn cũng sáng ở phía đó."),
+        Fault::Patch => w("Not the same tone yet", "Chưa đúng độ", "The small squares show the right one. Squint and compare it with yours.", "Ô vuông nhỏ cho thấy độ đúng. Nheo mắt so với ô bạn đã tô."),
+        Fault::Weak => w("Light and dark are too close to each other", "Sáng và tối quá gần nhau", "Use the whole range. The dark side may really be dark.", "Dùng hết dải độ xám. Mặt tối cứ mạnh dạn tối hẳn."),
+        Fault::TooDark => w("The red part is lighter than you painted it", "Phần màu đỏ sáng hơn bạn tô", "Ask of each side: how squarely does the light hit it?", "Với từng mặt hãy tự hỏi: ánh sáng chiếu vào nó thẳng tới mức nào?"),
+        Fault::TooLight => w("The red part is darker than you painted it", "Phần màu đỏ tối hơn bạn tô", "Squint at the model: small differences go away and the true dark stays.", "Nheo mắt nhìn mẫu: khác biệt nhỏ biến mất, chỉ còn chỗ thật sự tối."),
+        Fault::Border => w("The tones are right, their border lies elsewhere", "Độ xám đúng rồi, nhưng ranh giới nằm chỗ khác", "Draw the border as one clean curve first, then fill.", "Vẽ đường ranh giới bằng một nét cong gọn trước, rồi mới tô."),
+        Fault::HardEdge => w("On a round form the shadow begins softly", "Trên khối tròn, bóng bắt đầu từ từ", "Take the blender (S) and go along the border, not across it.", "Lấy cọ hòa màu (S) rồi đi dọc theo ranh giới, đừng đi ngang."),
+        Fault::SoftEdge => w("An edge of a box stays sharp", "Cạnh của cái hộp thì phải sắc", "Where a form turns suddenly, the tone changes suddenly. Don't blend there.", "Chỗ khối gập đột ngột thì độ xám đổi đột ngột. Đừng hòa màu ở đó."),
+        Fault::NoShadow => w("Part of the shadow on the ground is missing", "Còn thiếu một phần bóng trên mặt đất", "It begins where the form stands and runs away from the light.", "Bóng bắt đầu từ chân khối và chạy ra phía ngược với nguồn sáng."),
+        Fault::ShadowOff => w("The shadow covers ground that is lit", "Bóng lấn sang chỗ đất có nắng", "Find the tip first: go from the top corner along the light down to the ground.", "Tìm đỉnh bóng trước: từ góc trên, đi theo hướng sáng xuống tới đất."),
         Fault::Unread => w("I can't make out the lines of this one", "Mình chưa đọc được hình này", "Compare it yourself with the blue lines. If it's close, go on.", "Bạn tự so với nét xanh nhé. Thấy gần đúng thì đi tiếp."),
     }
 }
@@ -187,6 +206,8 @@ pub fn look(aim: &Aim, s: &Stroke, band: f32) -> Look {
         }
         Aim::Round(e, any) => round(e, *any, s, band),
         Aim::Wheel(e) => round(e, false, s, band),
+        Aim::Ray(d, ..) => { let v = w[w.len() - 1] - w[0]; let t = turn(-*d, v).abs(); worst(vec![(t / (21.0 * band), Fault::Sun(t)), (if v.length() < 24.0 { 1.6 } else { 0.0 }, Fault::Short)]) }
+        Aim::Edge(t, lo, hi) => { let e = even(&w, 60); let size = (hi.y - lo.y).max(1.0); let off = (e.iter().map(|p| nearest(t, *p).0.distance_squared(*p)).sum::<f32>() / 60.0).sqrt(); let back = (even(t, 40).iter().map(|p| nearest(&e, *p).0.distance_squared(*p)).sum::<f32>() / 40.0).sqrt(); worst(vec![(off.max(back) / (size * 0.036 * band), Fault::Grazing)]) }
         Aim::Toward(p, v, l) => {
             let (a, b) = if w[0].distance(*p) <= w[w.len() - 1].distance(*p) { (w[0], w[w.len() - 1]) } else { (w[w.len() - 1], w[0]) };
             let f = feel(s); let mut o = steady(&f, band); let t = slant(*v - *p, f.dir);
@@ -265,9 +286,9 @@ pub fn sum(l: &[Option<Look>]) -> Verdict {
     let good = have.iter().filter(|l| l.1.good()).count();
     let near = have.iter().filter(|l| l.1.near()).count();
     let mut count: Vec<(Fault, f32, Vec<f32>)> = vec![];
-    let val = |f: Fault| match f { Fault::Bow(v) | Fault::Veer(v) | Fault::Tilt(v) | Fault::Angle(v) | Fault::Vanish(v) | Fault::Stands(v) => v, _ => 0.0 };
+    let val = |f: Fault| match f { Fault::Bow(v) | Fault::Veer(v) | Fault::Tilt(v) | Fault::Angle(v) | Fault::Vanish(v) | Fault::Stands(v) | Fault::Sun(v) => v, _ => 0.0 };
     for (_, l) in &have { if let Some(f) = l.fault { let w = l.miss.clamp(0.4, 3.0); match count.iter_mut().find(|c| std::mem::discriminant(&c.0) == std::mem::discriminant(&f)) { Some(c) => { c.1 += w; c.2.push(val(f)); } None => count.push((f, w, vec![val(f)])) } } }
-    let fault = count.into_iter().max_by(|a, b| a.1.total_cmp(&b.1)).map(|(f, _, v)| { let m = v.iter().map(|v| v.abs()).sum::<f32>() / v.len() as f32; let s = v.iter().sum::<f32>(); match f { Fault::Veer(_) => Fault::Veer(m), Fault::Tilt(_) => Fault::Tilt(m), Fault::Vanish(_) => Fault::Vanish(m), Fault::Stands(_) => Fault::Stands(m), Fault::Angle(_) => Fault::Angle(if s >= 0.0 { m } else { -m }), f => f } });
+    let fault = count.into_iter().max_by(|a, b| a.1.total_cmp(&b.1)).map(|(f, _, v)| { let m = v.iter().map(|v| v.abs()).sum::<f32>() / v.len() as f32; let s = v.iter().sum::<f32>(); match f { Fault::Veer(_) => Fault::Veer(m), Fault::Tilt(_) => Fault::Tilt(m), Fault::Vanish(_) => Fault::Vanish(m), Fault::Stands(_) => Fault::Stands(m), Fault::Sun(_) => Fault::Sun(m), Fault::Angle(_) => Fault::Angle(if s >= 0.0 { m } else { -m }), f => f } });
     let level = if good * 10 >= all * 6 && near * 10 >= all * 8 { Level::Good } else if near * 2 >= all { Level::Near } else { Level::Off };
     let mut bad: Vec<_> = have.iter().filter(|l| !l.1.good()).collect();
     bad.sort_by(|a, b| b.1.miss.total_cmp(&a.1.miss));

@@ -10,7 +10,7 @@ fn floor(e: &Eye, up: f32, tone: f32) -> Flat { poly(e, &[vec3(-9000., -up, 0.2)
 /// The horizon with its name.
 fn level(s: &Stage<'_>, y: f32, a: f32) { s.dash(vec2(0., y), vec2(1200., y), see(BLUE, a)); s.text(vec2(1120., y - 18.), say2("eye level", "tầm mắt"), 17., see(BLUE, a)); }
 /// What it is about, readable on whatever lies below.
-fn says(s: &Stage<'_>, y: f32, x: &str) {
+pub fn says(s: &Stage<'_>, y: f32, x: &str) {
     if x.is_empty() { return; }
     let g = s.p.layout_no_wrap(x.into(), crate::ui::theme::bold(20. * s.k.max(0.7)), INK); let c = (s.to)(vec2(600., y)); let r = egui::Rect::from_center_size(c, g.size() + egui::vec2(28., 14.) * s.k.max(0.7));
     s.p.rect_filled(r, r.height() * 0.5, see(PAPER, 0.92)); s.p.galley(c - g.size() * 0.5, g, INK);
