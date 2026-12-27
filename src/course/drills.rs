@@ -46,7 +46,7 @@ fn grid(n: usize, r: &mut Rng) -> Vec<(Vec2, f32)> {
 fn dir(b: &Bag, i: usize, r: &mut Rng) -> f32 { (match b.text("dir", "all") { "flat" => 0.0, "up" => 90.0, "rise" => -35.0, "fall" => 35.0, _ => [0.0, 90.0, -40.0, 40.0, -20.0, 65.0, 20.0, -65.0][i % 8] } + r.to(-6.0, 6.0) as f32).to_radians() }
 
 pub fn page(kind: &str, b: &Bag, r: &mut Rng) -> Page {
-    if let Some(p) = super::place::page(kind, b, r).or_else(|| super::tone::page(kind, b, r)).or_else(|| super::color::page(kind, b, r)).or_else(|| super::body::page(kind, b, r)) { return p; }
+    if let Some(p) = super::place::page(kind, b, r).or_else(|| super::tone::page(kind, b, r)).or_else(|| super::color::page(kind, b, r)).or_else(|| super::body::page(kind, b, r)).or_else(|| super::game::page(kind, b, r)) { return p; }
     let n = b.num("n", 6.0) as usize;
     let mut p = Page::default();
     match kind {

@@ -1,6 +1,7 @@
 //! A drawing course inside the app. It keeps to itself: nothing here is made or read before it is opened.
 pub mod art;
 pub mod body;
+pub mod game;
 pub mod color;
 pub mod drills;
 pub mod front;

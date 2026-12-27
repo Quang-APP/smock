@@ -31,7 +31,7 @@ pub struct Stage { pub name: Two, pub goal: Two, pub end: Two, /// What later le
     pub soon: Vec<Two> }
 pub struct Plan { pub stages: Vec<Stage>, pub lessons: Vec<Lesson> }
 
-pub fn plan() -> &'static Plan { static P: OnceLock<Plan> = OnceLock::new(); P.get_or_init(|| read(&[include_str!("stage1.txt"), include_str!("stage2.txt"), include_str!("stage3.txt"), include_str!("stage4.txt"), include_str!("stage5.txt"), include_str!("stage6.txt"), include_str!("later.txt")])) }
+pub fn plan() -> &'static Plan { static P: OnceLock<Plan> = OnceLock::new(); P.get_or_init(|| read(&[include_str!("stage1.txt"), include_str!("stage2.txt"), include_str!("stage3.txt"), include_str!("stage4.txt"), include_str!("stage5.txt"), include_str!("stage6.txt"), include_str!("stage7.txt"), include_str!("later.txt")])) }
 fn two(s: &'static str) -> Two { match s.split_once(" | ") { Some((a, b)) => Two(a.trim(), b.trim()), None => Two(s.trim(), s.trim()) } }
 pub fn bag(w: std::str::SplitWhitespace<'static>) -> Bag { Bag(w.map(|p| p.split_once('=').unwrap_or((p, "1"))).collect()) }
 /// `word args | English | Vietnamese`, one step a line.

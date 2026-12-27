@@ -84,11 +84,11 @@ pub const DOLL: Rgb = [214, 180, 146];
 /// Clay with a soft light and a darker rim, so that limbs stay apart.
 fn clay(pal: &[Rgb], q: &Spot, l: Vec3, eye: Vec3) -> [f32; 4] { let d = q.n.dot(l); let rim = 1. - q.n.dot((eye - q.p).normalize()).max(0.); let f = 1. + (0.92 - d).max(0.) * 1.75 + (rim - 0.72).max(0.) * 6.; full(tint(pal, f.min(4.6), true)) }
 fn cam(yaw: f32, pitch: f32) -> Cam { Cam { yaw, pitch, dist: 9., fov: 0.5 } }
-fn seen(yaw: f32, pitch: f32, at: Vec2, k: f32) -> View { let cam = cam(yaw, pitch); View { cam, at, size: k * (cam.fov * 0.5).tan() * cam.dist } }
+pub(super) fn seen(yaw: f32, pitch: f32, at: Vec2, k: f32) -> View { let cam = cam(yaw, pitch); View { cam, at, size: k * (cam.fov * 0.5).tan() * cam.dist } }
 fn sunlight(c: &Cam) -> Vec3 { let (r, u, f) = c.axes(); (u * 0.7 - r * 0.5 - f * 0.6).normalize() }
 /// The doll on a page, as a picture.
-fn snap(m: &Model, v: &View, at: [usize; 4], pal: &[Rgb]) -> Pic { let l = sunlight(&v.cam); let eye = v.cam.eye(); let d = light::shot(m, v, at.map(|a| a as f32), at[2], at[3], &|q, _| q.map_or(NONE, |q| clay(pal, q, l, eye))); Pic { at, px: d.chunks(4).map(|c| [c[0], c[1], c[2], c[3]]).collect() } }
-fn show(s: &mut Stage<'_>, at: [f32; 4], key: &[f32], m: &Model, v: &View, base: Rgb) {
+pub(super) fn snap(m: &Model, v: &View, at: [usize; 4], pal: &[Rgb]) -> Pic { let l = sunlight(&v.cam); let eye = v.cam.eye(); let d = light::shot(m, v, at.map(|a| a as f32), at[2], at[3], &|q, _| q.map_or(NONE, |q| clay(pal, q, l, eye))); Pic { at, px: d.chunks(4).map(|c| [c[0], c[1], c[2], c[3]]).collect() } }
+pub(super) fn show(s: &mut Stage<'_>, at: [f32; 4], key: &[f32], m: &Model, v: &View, base: Rgb) {
     // Only the part it fills, so that every point counts.
     let (lo, hi) = frame(m, v); let (x0, y0) = (((lo.x - 14.) / 8.).floor() * 8., ((lo.y - 14.) / 8.).floor() * 8.); let (x0, y0) = (x0.max(at[0]), y0.max(at[1])); let at = [x0, y0, (((hi.x + 14. - x0) / 8.).ceil() * 8.).min(at[0] + at[2] - x0).max(16.), (((hi.y + 14. - y0) / 8.).ceil() * 8.).min(at[1] + at[3] - y0).max(16.)]; let pal = ramp(base, 5); let l = sunlight(&v.cam); let eye = v.cam.eye(); light::film(s, at, key, m, v, &|q, _| q.map_or(NONE, |q| clay(&pal, q, l, eye))); }
 fn keys(p: &Pose) -> Vec<f32> { let mut v = vec![p.up]; v.extend(p.hips.iter().chain(&p.chest).chain(&p.head).map(|a| a / 20.)); for i in 0..2 { v.extend(p.arms[i].iter().map(|a| a / 20.)); v.extend(p.legs[i].iter().map(|a| a / 20.)); } v }
@@ -170,7 +170,7 @@ pub fn sitter(i: usize, seed: u64, b: &Bag, w: usize, h: usize) -> Vec<u8> {
 }
 /// One clean swing: only the large bend of a line stays.
 fn swing(v: &[Vec2]) -> Vec<Vec2> { let e = even(v, 41); let (a, z) = (e[0], e[40]); let n = (z - a).perp().normalize_or_zero(); let y: Vec<(f32, f32)> = e.iter().enumerate().map(|(i, p)| (i as f32 / 40., (*p - a.lerp(z, i as f32 / 40.)).dot(n))).collect(); let c = super::geo::poly(&y, 3); (0..=40).map(|i| { let u = i as f32 / 40.; a.lerp(z, u) + n * (worth(&c, u) - worth(&c, 0.) * (1. - u) - worth(&c, 1.) * u) }).collect() }
-fn frame(m: &Model, v: &View) -> (Vec2, Vec2) { bounds(m.solids.iter().flat_map(|s| { let c = s.put; let r: Vec<Vec3> = match &s.shape { Shape::Ball(r) => (0..26).map(|i| { let a = i as f32 * 2.4; let y = 1. - (i as f32 + 0.5) / 13.; let k = (1. - y * y).max(0.).sqrt(); vec3(a.cos() * k, y, a.sin() * k) * *r }).collect(), q => q.outer() }; r.into_iter().map(move |p| c.transform_point3(p)).collect::<Vec<_>>() }).map(|p| v.on(p))) }
+pub(super) fn frame(m: &Model, v: &View) -> (Vec2, Vec2) { bounds(m.solids.iter().flat_map(|s| { let c = s.put; let r: Vec<Vec3> = match &s.shape { Shape::Ball(r) => (0..26).map(|i| { let a = i as f32 * 2.4; let y = 1. - (i as f32 + 0.5) / 13.; let k = (1. - y * y).max(0.).sqrt(); vec3(a.cos() * k, y, a.sin() * k) * *r }).collect(), q => q.outer() }; r.into_iter().map(move |p| c.transform_point3(p)).collect::<Vec<_>>() }).map(|p| v.on(p))) }
 /// An egg with a chin.
 pub fn head_line(o: &Ell) -> Vec<Vec2> { (0..=72).map(|i| { let t = i as f32 / 72. * TAU - PI * 0.5; let (c, s) = (t.cos(), t.sin()); let k = if s > 0. { 1. - 0.26 * s.powf(1.6) } else { 1. }; o.c + vec2(o.a * c * k, o.b * s) }).collect() }
 
