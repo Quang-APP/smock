@@ -220,7 +220,7 @@ pub fn ramp_slide(ui: &mut Ui, v: &mut f32, o: Slide<'_>, width: f32, ramp: Ramp
     let mut child=ui.new_child(egui::UiBuilder::new().id_salt(("ramp-value",o.name)).max_rect(number).layout(egui::Layout::right_to_left(egui::Align::Center)));
     let value=child.add_sized(number.size(),egui::DragValue::new(&mut n)
         .range((o.min*fmt.units)..=(o.max*fmt.units)).speed(fmt.step as f64)
-        .fixed_decimals(fmt.decimals).suffix(fmt.suffix));
+        .fixed_decimals(fmt.decimals).suffix(fmt.suffix).update_while_editing(false).clip_text(true));
     if value.changed() { *v=(n/fmt.units).clamp(o.min,o.max); }
 
     let (r,mut response)=ui.allocate_exact_size(vec2(width,24.0),Sense::click_and_drag());
@@ -365,7 +365,9 @@ mod ramp_tests {
         frame(&ctx,&mut v,vec![]);
         assert!(!ramp_keyboard_focus(&ctx));
         let ctrl=Modifiers{ctrl:true,command:true,..Modifiers::NONE};
+        let old=v;
         frame(&ctx,&mut v,vec![key(Key::A,ctrl),Event::Text("37".into())]);
+        assert_eq!(v,old,"typing is not an undo step or live change");
         frame(&ctx,&mut v,vec![key(Key::Enter,Modifiers::NONE)]);
         assert!((v-0.37).abs()<0.001);
     }
