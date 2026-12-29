@@ -1,5 +1,5 @@
 //! Puts the layers together. Only tiles that changed are made again.
-use super::{doc::{Layer, State}, pipes::Pipes, pool::{Cel, Pool, TILE}};
+use super::{doc::{Adjustment, Layer, State}, pipes::Pipes, pool::{Cel, Pool, TILE}};
 use crate::gpu::{Gpu, MASK, RGBA, pass, top, view};
 use std::{rc::Rc, sync::Arc};
 use wgpu::{BindingResource as R, TextureUsages as U};
@@ -13,6 +13,9 @@ struct LayerU { opacity: f32, blend: u32, flags: u32, pattern: u32, rough: f32, 
 #[repr(C)]
 #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
 struct LayerExtraU { base: LayerU, group: u32, group_opacity: f32, mask: u32, pad: u32 }
+#[repr(C)]
+#[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
+struct LayerAdjustU { base: LayerExtraU, kind: u32, p0: f32, p1: f32, p2: f32 }
 
 pub struct Comp {
     /// Tiles that got new pixels though they are still the same tiles, as while a stroke is drawn.
@@ -144,7 +147,19 @@ impl Comp {
         }
         if self.moves != pool.moves.get() { self.sent.clear(); }
         self.sent.resize(s.layers.len().max(self.sent.len()), None);
+        let mut extras = !s.groups.is_empty();
+        let mut adjustments = false;
         for (i, l) in s.layers.iter().enumerate() {
+            extras |= l.mask_of.is_some();
+            if let Some(a) = l.adjustment() {
+                // Neutral, hidden and zero-opacity rows don't need the
+                // adjustment shader at all. Their position must still be
+                // preserved for groups, masks and the clipping base.
+                adjustments |= l.visible && l.opacity > 0.0 && !a.is_identity()
+                    && l.group.and_then(|id|s.group(id)).is_none_or(|g|g.visible && g.opacity > 0.0);
+                // There are no pixels owned by an adjustment.
+                continue;
+            }
             let same = self.sent[i].as_ref().is_some_and(|c| Rc::ptr_eq(c, &l.cels)) && l.cels.iter().all(|c| match c { Cel::Full(t) => t.on_card(), _ => true });
             if same || !l.visible { continue; }
             let codes: Vec<[u32; 2]> = l.cels.iter().map(|c| pool.code(c)).collect();
@@ -155,34 +170,58 @@ impl Comp {
         let doc = DocU { size: [s.w as f32, s.h as f32], count: s.layers.len() as u32, cols: s.cols(), rows: s.rows(), wrap: s.mesh.is_some() as u32, seams: (s.mesh.is_some() && self.seams.width() == s.w) as u32, straight: straight as u32 };
         let at: Vec<[u32; 5]> = tiles.iter().enumerate().filter(|(_, d)| **d).map(|(i, _)| [0, i as u32 % s.cols(), i as u32 / s.cols(), 0, 0]).collect();
         if at.is_empty() { return; }
-        let extras = !s.groups.is_empty() || s.layers.iter().any(|l| l.mask_of.is_some());
+        extras |= adjustments;
         // The ordinary case retains the original 48-byte layer descriptor
         // and shader. Only documents with these features build extra metadata.
         let lu = if extras {
             let mut active_group = None;
             let (mut group_id, mut strength) = (0,1.0);
-            let layers: Vec<LayerExtraU> = s.layers.iter().enumerate().map(|(i,l)| {
+            let layers = s.layers.iter().enumerate().map(|(i,l)| {
                 if active_group != l.group {
                     active_group = l.group;
                     let g = l.group.and_then(|id|s.group(id));
                     (group_id, strength) = g.map_or((0,1.0), |g| (g.id,if g.visible {g.opacity} else {0.0}));
                 }
                 let mut base = Self::layer(l);
-                base.flags |= (l.mask_of.is_some() as u32) << 3;
+                base.flags |= ((l.mask_of.is_some() || (!adjustments && l.adjustment().is_some())) as u32) << 3;
                 // The state guarantees that each mask directly follows its owner.
                 let mask = s.layers.get(i+1).filter(|m|m.mask_of==Some(l.id) && m.visible).map_or(u32::MAX,|_|(i+1) as u32);
                 LayerExtraU { base, group: group_id, group_opacity: strength, mask, pad: 0 }
-            }).collect();
-            g.storage(&layers)
+            });
+            if adjustments {
+                let layers: Vec<LayerAdjustU> = layers.zip(s.layers.iter()).map(|(base,l)| {
+                    let (kind,p0,p1,p2) = match l.adjustment() {
+                        None => (0,0.0,0.0,0.0),
+                        Some(a) if a.is_identity() => (4,0.0,0.0,0.0),
+                        Some(Adjustment::HueSaturation{hue,saturation}) => (1,hue/360.0,saturation,0.0),
+                        Some(Adjustment::BrightnessContrast{brightness,contrast}) => (2,brightness,contrast,0.0),
+                        Some(Adjustment::Levels{black,white,gamma}) => (3,black,white,gamma),
+                    };
+                    LayerAdjustU { base,kind,p0,p1,p2 }
+                }).collect();
+                g.storage(&layers)
+            } else {
+                let layers: Vec<LayerExtraU> = layers.collect();
+                g.storage(&layers)
+            }
         } else {
-            let mut layers: Vec<LayerU> = s.layers.iter().map(|l| Self::layer(l)).collect();
+            let mut layers: Vec<LayerU> = s.layers.iter().map(|l| {
+                let mut u=Self::layer(l);
+                // Existing plain shader skips a hidden clipped row without
+                // disturbing the previous paint's clipping coverage.
+                if l.adjustment().is_some(){u.flags=2;}
+                u
+            }).collect();
             if layers.is_empty() { layers.push(bytemuck::Zeroable::zeroed()); }
             g.storage(&layers)
         };
-        let pipe = match (extras,to.len()==1) {
+        let color = to.len()==1;
+        let pipe = if adjustments {
+            if color { pipes.comp_adjust_color() } else { pipes.comp_adjust_all() }
+        } else { match (extras,color) {
             (false,true)=>pipes.comp_color(), (false,false)=>pipes.comp_all(),
             (true,true)=>pipes.comp_layer_color(), (true,false)=>pipes.comp_layer_all(),
-        };
+        } };
         let (du, vb) = (g.uniform(&[doc]), g.vertices(&at));
         let group = g.group(&pipe.get_bind_group_layout(0), &[du.as_entire_binding(), R::TextureView(&pool.view()), lu.as_entire_binding(), self.codes.as_entire_binding(), R::TextureView(&view(&self.place)), R::TextureView(&view(&self.seams))]);
         let mut e = g.encoder();

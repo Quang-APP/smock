@@ -10,6 +10,7 @@ use std::{collections::HashMap, io::{Read, Write}, path::Path, rc::Rc, sync::Arc
 
 const NAME: &[u8; 8] = b"SMOCK\x01\0\0";
 const NAME_GROUPS: &[u8; 8] = b"SMOCK\x02\0\0";
+const NAME_ADJUSTMENTS: &[u8; 8] = b"SMOCK\x03\0\0";
 type Res<T> = Result<T, String>;
 
 #[derive(Serialize, Deserialize)]
@@ -20,7 +21,7 @@ struct LayerD { id: u32, name: String, visible: bool, opacity: f32, blend: Blend
 #[derive(Serialize, Deserialize, Clone, Copy)]
 enum CelD { #[serde(rename = "b")] Blob(u32), #[serde(rename = "c")] Color(u32) }
 #[derive(Serialize, Deserialize)]
-enum KindD { Paint, Vector(Vec<Shape>), Sticker { picture: usize, place: Place, mirror: bool, crisp: bool } }
+enum KindD { Paint, Vector(Vec<Shape>), Sticker { picture: usize, place: Place, mirror: bool, crisp: bool }, Adjustment(Adjustment) }
 #[derive(Serialize, Deserialize)]
 struct PicD { name: String, w: u32, h: u32, blob: u32 }
 #[derive(Serialize, Deserialize)]
@@ -33,7 +34,7 @@ enum FromD { None, Glb { json: u32, json_len: u32, bin: u32, bin_len: u32, runs:
 struct TraceD { name: String, blob: u32, #[serde(flatten)] lay: Lay }
 
 /// A picture ready to be written: plain data that can go to another thread.
-pub struct Packed { json: Vec<u8>, blobs: Vec<Arc<[u8]>>, groups: bool }
+pub struct Packed { json: Vec<u8>, blobs: Vec<Arc<[u8]>>, version: &'static [u8; 8] }
 
 #[derive(Default)]
 struct Sink { blobs: Vec<Arc<[u8]>>, seen: HashMap<*const u8, u32> }
@@ -64,6 +65,7 @@ pub fn gather(s: &State, kept: &mut Kept, extra: serde_json::Value) -> Packed {
     let layers = s.layers.iter().map(|l| {
         let kind = match &l.kind {
             Kind::Paint => KindD::Paint,
+            Kind::Adjustment(a) => KindD::Adjustment(*a),
             Kind::Vector(v) => KindD::Vector((**v).clone()),
             Kind::Sticker(k) => {
                 let p = &k.picture;
@@ -75,7 +77,7 @@ pub fn gather(s: &State, kept: &mut Kept, extra: serde_json::Value) -> Packed {
                 KindD::Sticker { picture, place: k.place.clone(), mirror: k.mirror, crisp: k.crisp }
             }
         };
-        // Shapes and stickers are drawn anew on opening.
+        // Shapes and stickers are drawn anew on opening; adjustments own no pixels.
         let cels = if matches!(l.kind, Kind::Paint) {
             l.cels.iter().enumerate().filter_map(|(i, c)| match c { Cel::Empty => None, Cel::Solid(v) => Some((i as u32, CelD::Color(u32::from_le_bytes(*v)))), Cel::Full(t) => t.packed().map(|b| (i as u32, CelD::Blob(sink.put(b)))) }).collect()
         } else { vec![] };
@@ -102,7 +104,9 @@ pub fn gather(s: &State, kept: &mut Kept, extra: serde_json::Value) -> Packed {
     let trace = s.trace.as_ref().map(|t| TraceD { name: t.name.clone(), blob: sink.put(t.data.clone()), lay: t.lay });
     let doc = Doc { w: s.w, h: s.h, tiling: s.tiling, active: s.active, layers, groups: (*s.groups).clone(), pictures, mesh, trace, scene: s.scene.as_ref().map(|s| (**s).clone()), blobs: sink.blobs.iter().map(|b| b.len() as u32).collect(), extra };
     kept.map.retain(|_, e| std::mem::take(&mut e.2));
-    Packed { json: serde_json::to_vec(&doc).unwrap(), blobs: sink.blobs, groups: !s.groups.is_empty() || s.layers.iter().any(|l| l.mask_of.is_some()) }
+    let version = if s.layers.iter().any(|l| l.adjustment().is_some()) { NAME_ADJUSTMENTS }
+        else if !s.groups.is_empty() || s.layers.iter().any(|l| l.mask_of.is_some()) { NAME_GROUPS } else { NAME };
+    Packed { json: serde_json::to_vec(&doc).unwrap(), blobs: sink.blobs, version }
 }
 
 /// Writes next to the old file first and swaps the two at the end, so a crash never leaves half a file.
@@ -111,7 +115,7 @@ pub fn write(path: &Path, p: &Packed) -> Res<()> {
         if let Some(d) = path.parent() { std::fs::create_dir_all(d)?; }
         let tmp = path.with_extension("part");
         let mut f = std::io::BufWriter::with_capacity(1 << 20, std::fs::File::create(&tmp)?);
-        f.write_all(if p.groups { NAME_GROUPS } else { NAME })?;
+        f.write_all(p.version)?;
         f.write_all(&(p.json.len() as u64).to_le_bytes())?;
         f.write_all(&p.json)?;
         for b in &p.blobs { f.write_all(b)?; }
@@ -130,9 +134,10 @@ pub fn read(path: &Path, pool: &Pool) -> Res<(State, serde_json::Value, Option<(
     std::fs::File::open(path).and_then(|mut f| f.read_to_end(&mut data)).map_err(|e| e.to_string())?;
     if !data.starts_with(&NAME[..5]) { return Err(format!("this is not a {} file", crate::brand::NAME)); }
     let head = data.get(..8).ok_or_else(bad)?;
-    if head != NAME && head != NAME_GROUPS { return Err("the file was made by a newer version".into()); }
+    if head != NAME && head != NAME_GROUPS && head != NAME_ADJUSTMENTS { return Err("the file was made by a newer version".into()); }
     let n = u64::from_le_bytes(data.get(8..16).ok_or_else(bad)?.try_into().unwrap()) as usize;
     let d: Doc = serde_json::from_slice(data.get(16..16usize.checked_add(n).ok_or_else(bad)?).ok_or_else(bad)?).map_err(|_| bad())?;
+    if head != NAME_ADJUSTMENTS && d.layers.iter().any(|l| matches!(l.kind, KindD::Adjustment(_))) { return Err(bad()); }
     let mut at = 16 + n;
     let mut blobs: Vec<Arc<[u8]>> = Vec::with_capacity(d.blobs.len());
     for l in &d.blobs { let e = at.checked_add(*l as usize).ok_or_else(bad)?; blobs.push(data.get(at..e).ok_or_else(bad)?.into()); at = e; }
@@ -161,7 +166,7 @@ pub fn read(path: &Path, pool: &Pool) -> Res<(State, serde_json::Value, Option<(
                 } },
             };
         }
-        let kind = match l.kind { KindD::Paint => Kind::Paint, KindD::Vector(v) => Kind::Vector(Rc::new(v)), KindD::Sticker { picture, place, mirror, crisp } => Kind::Sticker(Rc::new(Sticker { picture: pics.get(picture).ok_or_else(bad)?.clone(), place, mirror, crisp })) };
+        let kind = match l.kind { KindD::Paint => Kind::Paint, KindD::Adjustment(a) => Kind::Adjustment(a), KindD::Vector(v) => Kind::Vector(Rc::new(v)), KindD::Sticker { picture, place, mirror, crisp } => Kind::Sticker(Rc::new(Sticker { picture: pics.get(picture).ok_or_else(bad)?.clone(), place, mirror, crisp })) };
         s.layers.push(Rc::new(Layer { id: l.id, name: l.name, visible: l.visible, opacity: l.opacity, blend: l.blend, clip: l.clip, lock: l.lock, kind, mat: l.mat, cels: Rc::new(cels), group: l.group, mask_of: l.mask_of }));
     }
     if !s.valid_structure() { return Err(bad()); }

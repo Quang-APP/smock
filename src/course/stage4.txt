@@ -40,6 +40,14 @@ free | On a separate layer draw a stripe. Add a layer mask and select the mask r
 ask Could you change your mind without repainting the original band? | Bạn có đổi ý được mà không cần vẽ lại dải màu gốc không?
 ask Which parts of your next painting belong in the same group? | Những phần nào trong tranh tới của bạn nên nằm chung một nhóm?
 
+lesson softtransition bulb | Soft transitions | Chuyển sáng tối dịu
+goal Use a smooth transition where light fades, rather than drawing many hard bands. | Dùng chuyển sắc nơi ánh sáng dịu dần, thay vì tô nhiều dải cứng.
+learn softgradient | A linear gradient follows a direction. A radial gradient fades away from its centre. Drag the handles farther apart to soften the transition. | Gradient tuyến tính chuyển theo một hướng. Gradient tỏa tròn dịu dần từ tâm. Kéo hai điểm xa nhau để vùng chuyển dịu hơn.
+free tones=3 | In Smock, make a new paint layer behind a simple silhouette. Use the linear gradient from a light grey to a dark grey. Try a shorter and a longer distance, then keep the one you prefer. Return and sketch both. | Trong Smock, tạo lớp tô mới phía sau một hình bóng đơn giản. Dùng gradient tuyến tính từ xám sáng sang xám tối. Thử khoảng chuyển ngắn và dài, rồi giữ cái bạn thích. Quay lại phác cả hai.
+ask Which distance makes the harder edge? | Khoảng chuyển nào cho rìa rõ hơn?
+free tones=3 | On a new layer, make a radial gradient for a pool of light. Move its centre off the middle. Compare it with your linear gradient. | Trên lớp mới, dùng gradient tỏa tròn tạo một vùng sáng. Dời tâm lệch khỏi giữa. So với gradient tuyến tính vừa làm.
+ask Does the light fall away from the point you chose? | Ánh sáng có dịu dần từ điểm bạn chọn không?
+
 lesson houses m-house | Many sides, one light | Nhiều mặt, một nguồn sáng
 goal Light a whole group of boxes from one side. | Chiếu sáng cả cụm khối từ cùng một phía.
 learn sunbox | One light for everything: sides that face the same way get the same tone, on every box. That holds a picture together. | Một nguồn sáng cho tất cả: các mặt cùng hướng thì cùng một độ, ở mọi cái hộp. Nhờ vậy bức tranh mới liền lạc.

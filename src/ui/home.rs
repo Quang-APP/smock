@@ -46,7 +46,7 @@ pub fn show(ui: &mut Ui, st: &mut Studio, shelf: &mut Shelf) {
             });
             let third = (w - 24.0) / 3.0;
             ui.horizontal(|ui| {
-                if wide(ui, third, 2, IMAGE, tr("Image"), tr("Icons, UI, concept art")).clicked() { do_ = Some(Box::new(|s| s.dialog = Some(Dialog::New { w: 1024, h: 1024, crisp: false, tiling: false }))); }
+                if shortcut(wide(ui, third, 2, IMAGE, tr("Image"), tr("Icons, UI, concept art")),tr("Image"),"Ctrl+N").clicked() { do_ = Some(Box::new(|s| s.dialog = Some(Dialog::New { w: 1024, h: 1024, crisp: false, tiling: false }))); }
                 if wide(ui, third, 3, PIXELS, tr("Pixel art"), tr("Sharp pixels, small canvas")).clicked() { do_ = Some(Box::new(|s| s.dialog = Some(Dialog::New { w: 32, h: 32, crisp: true, tiling: false }))); }
                 if wide(ui, third, 4, TILE, tr("Seamless pattern"), tr("Walls, floors, cloth")).clicked() { do_ = Some(Box::new(|s| s.dialog = Some(Dialog::New { w: 512, h: 512, crisp: false, tiling: true }))); }
             });
@@ -54,7 +54,7 @@ pub fn show(ui: &mut Ui, st: &mut Studio, shelf: &mut Shelf) {
             ui.add_space(10.0);
             ui.horizontal(|ui| {
                 ui.label(egui::RichText::new(tr("Recent")).font(bold(16.0)));
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| if button(ui, Some(FOLDER), tr("Open…"), false).clicked() { do_ = Some(Box::new(|s| s.next(Next::Pick(Want::Open)))); });
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| if shortcut(button(ui, Some(FOLDER), tr("Open…"), false),tr("Open…"),"Ctrl+O").clicked() { do_ = Some(Box::new(|s| s.next(Next::Pick(Want::Open)))); });
             });
             if st.set.recent.is_empty() { note(ui, tr("Saved work shows up here. You can also drop a file anywhere in this window.")); }
             let n = ((w + 12.0) / 168.0).floor().max(2.0);

@@ -53,12 +53,45 @@ pub struct Sticker {
     pub crisp: bool,
 }
 
+/// A color operation applied to the accumulated image below the row, without
+/// owning or writing any painted pixels. Values are stored in UI units.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub enum Adjustment {
+    HueSaturation { hue: f32, saturation: f32 },
+    BrightnessContrast { brightness: f32, contrast: f32 },
+    Levels { black: f32, white: f32, gamma: f32 },
+}
+impl Adjustment {
+    pub const HUE: Self = Self::HueSaturation { hue: 0.0, saturation: 0.0 };
+    pub const BRIGHTNESS: Self = Self::BrightnessContrast { brightness: 0.0, contrast: 0.0 };
+    pub const LEVELS: Self = Self::Levels { black: 0.0, white: 1.0, gamma: 1.0 };
+    pub const ALL: [Self; 3] = [Self::HUE, Self::BRIGHTNESS, Self::LEVELS];
+    pub fn name(self) -> &'static str { match self {
+        Self::HueSaturation { .. } => "Hue / Saturation",
+        Self::BrightnessContrast { .. } => "Brightness / Contrast",
+        Self::Levels { .. } => "Levels",
+    } }
+    pub fn neutral(self) -> Self { match self {
+        Self::HueSaturation { .. } => Self::HUE,
+        Self::BrightnessContrast { .. } => Self::BRIGHTNESS,
+        Self::Levels { .. } => Self::LEVELS,
+    } }
+    pub fn is_identity(self) -> bool { self == self.neutral() }
+    /// Used for safe document parsing and before committing slider edits.
+    pub fn valid(self) -> bool { match self {
+        Self::HueSaturation { hue, saturation } => (-180.0..=180.0).contains(&hue) && (-1.0..=1.0).contains(&saturation),
+        Self::BrightnessContrast { brightness, contrast } => (-1.0..=1.0).contains(&brightness) && (-1.0..=1.0).contains(&contrast),
+        Self::Levels { black, white, gamma } => (0.0..=0.99).contains(&black) && (0.01..=1.0).contains(&white) && white - black >= 0.009 && (0.2..=5.0).contains(&gamma),
+    } }
+}
+
 #[derive(Clone, Default)]
 pub enum Kind {
     #[default]
     Paint,
     Vector(Rc<Vec<Shape>>),
     Sticker(Rc<Sticker>),
+    Adjustment(Adjustment),
 }
 
 #[derive(Clone)]
@@ -85,6 +118,7 @@ impl Layer {
         Self { id, name: name.into(), visible: true, opacity: 1.0, blend: Blend::Normal, clip: false, lock: false, kind: Kind::Paint, mat: Material::default(), cels: Rc::new(vec![Cel::Empty; count]), group: None, mask_of: None }
     }
     pub fn is_blank(&self) -> bool { self.cels.iter().all(Cel::is_empty) }
+    pub fn adjustment(&self) -> Option<Adjustment> { if let Kind::Adjustment(a) = self.kind { Some(a) } else { None } }
     fn same_look(&self, o: &Layer) -> bool {
         self.visible == o.visible && self.opacity == o.opacity && self.blend == o.blend && self.clip == o.clip && self.mat == o.mat && self.group == o.group && self.mask_of == o.mask_of
     }
@@ -169,6 +203,18 @@ impl State {
     pub fn owner(&self, id: u32) -> Option<u32> { self.index(id).map(|i| self.layers[i].mask_of.unwrap_or(id)) }
     pub fn mask_for(&self, owner: u32) -> Option<u32> { self.layers.iter().find(|l| l.mask_of == Some(owner)).map(|l| l.id) }
     pub fn paint_count(&self) -> usize { self.layers.iter().filter(|l| l.mask_of.is_none()).count() }
+    /// Editable SVG cannot reproduce accumulated raster color operations.
+    /// Ignore disabled, transparent or neutral adjustments.
+    pub fn has_visible_adjustments(&self) -> bool {
+        self.layers.iter().any(|l| l.visible && l.opacity > 0.0
+            && l.adjustment().is_some_and(|a| !a.is_identity())
+            && l.group.and_then(|id| self.group(id)).is_none_or(|g| g.visible && g.opacity > 0.0))
+    }
+    pub fn add_adjustment(&mut self, name: impl Into<String>, value: Adjustment) -> u32 {
+        let l = self.add(name);
+        l.kind = Kind::Adjustment(value);
+        l.id
+    }
     fn pair(&self, id: u32) -> Option<std::ops::Range<usize>> {
         let id = self.owner(id)?; let i = self.index(id)?;
         let end = i + 1 + usize::from(self.layers.get(i+1).is_some_and(|l| l.mask_of == Some(id)));
@@ -289,6 +335,7 @@ impl State {
         if self.paint_count() == 0 { return false; }
         for (i, l) in self.layers.iter().enumerate() {
             if l.group.is_some_and(|g| self.group(g).is_none()) { return false; }
+            if let Some(a) = l.adjustment() && (!a.valid() || !l.is_blank() || l.mask_of.is_some() || l.mat.on || l.clip || l.lock || l.blend != Blend::Normal || !(0.0..=1.0).contains(&l.opacity)) { return false; }
             if let Some(owner) = l.mask_of {
                 let Some(p) = i.checked_sub(1).and_then(|i| self.layers.get(i)) else { return false };
                 if p.id != owner || p.mask_of.is_some() || p.group != l.group || !matches!(l.kind, Kind::Paint) { return false; }
@@ -328,24 +375,48 @@ impl State {
             let changed = self.groups.iter().zip(o.groups.iter()).filter(|(a,b)| a.opacity!=b.opacity || a.visible!=b.visible).map(|(a,_)|a.id).collect::<std::collections::HashSet<_>>();
             if !changed.is_empty() {
                 for l in self.layers.iter().chain(o.layers.iter()) { if l.clip || l.group.is_some_and(|g|changed.contains(&g)) { mark(l,&mut out); } }
+                // A pass-through group can contain an adjustment of the
+                // accumulated image outside the group. Include its lower layers.
+                for state in [self, o] {
+                    if let Some(i) = state.layers.iter().rposition(|l| l.adjustment().is_some() && l.group.is_some_and(|g| changed.contains(&g))) {
+                        for l in &state.layers[..i] { mark(l,&mut out); }
+                    }
+                }
             }
         }
-        let mut moved = self.layers.len() != o.layers.len();
+        let mut order_changed = self.layers.len() != o.layers.len();
+        let mut moved = order_changed;
         for (i, l) in self.layers.iter().enumerate() {
             match o.layers.get(i) {
                 Some(p) if Rc::ptr_eq(p, l) => {}
                 Some(p) if p.id == l.id => {
                     if l.group != p.group || l.mask_of != p.mask_of || (l.mask_of.is_some() && l.visible != p.visible) { return None; }
+                    match (l.adjustment(), p.adjustment()) {
+                        (Some(a), Some(b)) => {
+                            if a != b || l.visible != p.visible || l.opacity != p.opacity {
+                                let active = |l: &Layer, a: Adjustment| l.visible && l.opacity > 0.0 && !a.is_identity();
+                                if active(l,a) || active(p,b) {
+                                    // A parameter change affects occupied tiles
+                                    // below the adjustment, not transparent
+                                    // untouched tiles or layers above it.
+                                    for lower in self.layers[..i].iter().chain(o.layers[..i].iter()) { mark(lower,&mut out); }
+                                }
+                            }
+                            continue;
+                        }
+                        (Some(_), None) | (None, Some(_)) => return None,
+                        _ => {}
+                    }
                     if !l.same_look(p) { mark(l, &mut out); mark(p, &mut out);
                         // What it was clipped to, or what is clipped to it, can look different everywhere.
                         if l.clip != p.clip || l.visible != p.visible { moved = true; }
                     }
                     if !Rc::ptr_eq(&l.cels, &p.cels) && (l.visible || p.visible) { for (o, (a, b)) in out.iter_mut().zip(l.cels.iter().zip(p.cels.iter())) { *o |= !a.same(b); } }
                 }
-                _ => { moved = true; mark(l, &mut out); }
+                _ => { moved = true; order_changed = true; mark(l, &mut out); }
             }
         }
-        if moved { for l in self.layers.iter().chain(&o.layers) { if l.mask_of.is_some() || l.group.is_some() { return None; } if self.index(l.id).map(|i| i as i64).unwrap_or(-1) != o.index(l.id).map(|i| i as i64).unwrap_or(-1) || l.clip { mark(l, &mut out); } } }
+        if moved { for l in self.layers.iter().chain(&o.layers) { if l.mask_of.is_some() || l.group.is_some() || (order_changed && l.adjustment().is_some()) { return None; } if self.index(l.id).map(|i| i as i64).unwrap_or(-1) != o.index(l.id).map(|i| i as i64).unwrap_or(-1) || l.clip { mark(l, &mut out); } } }
         Some(out)
     }
 }

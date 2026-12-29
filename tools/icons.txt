@@ -99,3 +99,4 @@ cone
 own:ball BALL
 own:wedge WEDGE
 rotate-3d TURN3D
+own:gradient GRADIENT

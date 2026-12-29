@@ -37,7 +37,7 @@ Không dùng nút Blender cũng được: xuất .glb từ Blender, mở trong S
 4. **Practice** nhắc lại những thứ sắp quên. **Progress** cho xem mình tiến bộ tới đâu.
 5. Bài tự vẽ nào thích thì bấm nút tô màu để mang nét sang Smock tô tiếp.
 
-Đủ 7 chặng, 134 bài: nét, hình khối, phối cảnh, sáng tối, màu, nhân vật, rồi đồ họa cho game. Bài nào học rồi ở bản cũ thì bản này vẫn nhớ.
+Đủ 7 chặng, 137 bài: nét, hình khối, phối cảnh, sáng tối, màu, nhân vật, rồi đồ họa cho game. Bài nào học rồi ở bản cũ thì bản này vẫn nhớ.
 
 Từ chặng 4 trong bài có thêm đồ để tô: `G` đổ màu, `S` hòa màu, `I` hút màu. Ở bài phối cảnh, `P` bật tắt đường lưới.
 
@@ -56,11 +56,35 @@ File Smock nhớ bảng của nó, lần sau mở là ảnh hiện lại. Ảnh 
 
 Bấm nút trên của bút, chuột phải, hoặc phím `C`. Chọn màu xong nó tự đóng. Giữ nút đó rồi kéo thì vẫn là lấy màu trên tranh.
 
+## Chuyển sắc
+
+Nhấn **D** hoặc chọn công cụ **Chuyển sắc** cạnh Xô màu. Dùng hai màu đang chọn ở bảng màu (hoặc chọn Mờ dần trong suốt), chọn tuyến tính hay tỏa tròn. Kéo từ điểm đầu đến điểm cuối trên ảnh phẳng; sau khi thả bút có thể kéo lại hai điểm điều khiển để chỉnh hướng, bán kính và vị trí. Giữ Shift để bước góc 45°; nhấn X hoặc nút hoán đổi để đổi màu hai đầu. Nhấn **Enter / Áp dụng** để ghi vào lớp bằng một bước hoàn tác; **Esc / Hủy** bỏ bản nháp mà không đổi ảnh.
+
+Với model 3D, vẽ chuyển sắc trên ô texture phẳng (UV), không phải trực tiếp trên model. Chuyển sắc tôn trọng vùng chọn, khóa alpha, mặt nạ và chế độ hòa trộn của lớp. Khi làm việc trên mặt nạ, điểm đầu dùng giá trị xám đang chọn; điểm cuối điều chỉnh trong Thiết lập chuyển sắc (đen che, trắng hiện). Thanh công cụ luôn hiển thị màu xem trước; với lớp thường trên cùng bạn còn thấy chuyển sắc ngay trên ảnh. Những trường hợp có mặt nạ, vùng chọn hoặc hòa trộn phức tạp hiển thị tay nắm và dải màu xem trước; kết quả tổng hợp đúng khi bấm Áp dụng.
+
+## Đối xứng và phím tắt
+
+- Bấm `H` để bật/tắt đối xứng trái/phải. Trong thanh tùy chọn cọ, mở nút đối xứng để bật trên/dưới hoặc đối xứng xoay.
+- Trên ảnh phẳng, kéo các nút màu xanh của đường trục hoặc tâm xoay tới vị trí bạn muốn. Chỉ các nút điều khiển kéo được; vẽ qua đường trục vẫn là vẽ bình thường. Chọn **Đặt lại tâm đối xứng** để về tâm ảnh. Đối xứng trên model 3D vẫn dùng trục của model.
+- Di chuột qua nút công cụ để xem tên và phím tắt nếu có. Bấm `F1` để xem bảng phím tắt, `F11` để bật/tắt toàn màn hình.
+
 ## Nhóm lớp và mặt nạ lớp
 
 - **Nhóm lớp (Layer Group):** chọn một lớp, bấm biểu tượng thư mục cạnh mục **Layers** (Lớp), hoặc mở dấu `…` và chọn **Nhóm lớp mới**. Các lớp mới tạo khi đang chọn một lớp trong nhóm sẽ nằm trong nhóm đó. Nhấp phải lên lớp khác, chọn **Chuyển vào nhóm** và tên nhóm. Bấm tên nhóm để thu gọn/mở, biểu tượng mắt để ẩn/hiện tất cả lớp trong nhóm; dấu `…` của nhóm có **Độ mờ của nhóm**, đổi tên, di chuyển và bỏ nhóm. Bỏ nhóm không xóa các lớp.
 - **Mặt nạ lớp (Layer Mask):** chọn lớp muốn che một phần, bấm **Thêm mặt nạ lớp** trong dấu `…` (hoặc nút cạnh thư mục). Mặt nạ nằm bên dưới lớp trong danh sách; chọn dòng mặt nạ. Bấm **Che (đen)**, phím `B` và vẽ vào nơi muốn ẩn; bấm **Hiện (trắng)** và vẽ lại để khôi phục, hoặc dùng tẩy `E`. Dùng xám để che một phần, `X` để đảo độ sáng. Bấm mắt của mặt nạ để so sánh trước/sau; nhấp phải và **Xóa mặt nạ lớp** để bỏ mặt nạ. Chọn lại dòng lớp gốc để vẽ màu. Nét gốc không bị xóa bởi mặt nạ.
 - Cả 2 tính năng dùng được khi vẽ ảnh 2D và texture 3D; lưu file `.smock` để chỉnh sửa tiếp và xuất ảnh/model theo cách bình thường. File có nhóm hoặc mặt nạ cần Smock 0.4.1 trở lên.
+
+## Lớp điều chỉnh màu (Adjustment Layer)
+
+Bấm nút hình thanh chỉnh (`New adjustment layer` / **Lớp điều chỉnh mới**) trong mục Layers để thêm một trong ba lớp. Lớp mới được đặt ngay phía trên lớp đang chọn; nó điều chỉnh **kết quả màu của các lớp bên dưới**, không sửa nét gốc. Kéo lớp điều chỉnh lên/xuống để chọn những lớp chịu ảnh hưởng, hoặc thêm nhiều lớp điều chỉnh nối tiếp.
+
+- **Sắc độ / Độ bão hòa (Hue / Saturation):** đổi màu sắc và độ đậm màu. Giá trị 0 giữ nguyên.
+- **Độ sáng / Độ tương phản (Brightness / Contrast):** nâng/hạ độ sáng và làm chênh lệch sáng tối mạnh hay nhẹ.
+- **Mức sáng tối (Levels):** đưa điểm đen và trắng về đúng khoảng mong muốn, dùng gamma để chỉnh vùng trung gian.
+
+Chọn lại lớp điều chỉnh bất cứ lúc nào để chỉnh thông số; **Đặt lại điều chỉnh** đưa các thanh về giá trị trung tính. Bấm mắt để so sánh trước/sau, giảm **Độ mờ điều chỉnh** để giảm hiệu ứng, hoặc thêm **Mặt nạ lớp** và vẽ đen để che hiệu ứng ở vùng nào đó. Nhóm lớp là nhóm xuyên qua (pass-through), nên lớp điều chỉnh trong nhóm vẫn có thể tác động tới màu tích lũy bên dưới nhóm; dùng mặt nạ để giới hạn chính xác vùng tác động.
+
+Ảnh PNG và màu của texture/model GLB xuất đúng kết quả đã chỉnh. Độ trong suốt, độ bóng/kim loại, độ nổi và các bản đồ chất liệu không bị lớp điều chỉnh màu thay đổi. SVG chỉnh sửa được không thể chứa hiệu ứng màu tích lũy này: tắt lớp điều chỉnh trước khi xuất SVG hoặc xuất PNG để giữ đúng hình thấy trên màn hình. File `.smock` có lớp điều chỉnh cần Smock 0.4.2 trở lên.
 
 ## Phối cảnh
 
@@ -81,7 +105,7 @@ Bấm nút trên của bút, chuột phải, hoặc phím `C`. Chọn màu xong 
 
 | Phím | Việc |
 | --- | --- |
-| `B` `E` `S` `G` | Cọ, tẩy, làm nhòe, đổ màu |
+| `B` `E` `S` `G` `D` | Cọ, tẩy, làm nhòe, đổ màu, chuyển sắc |
 | `U` `K` `M` `V` | Hình vector, sticker, chọn vùng, di chuyển |
 | `[` `]` hoặc giữ `F` rồi kéo | Cỡ cọ |
 | Giữ `Alt` | Lấy màu |
@@ -96,7 +120,7 @@ Bấm nút trên của bút, chuột phải, hoặc phím `C`. Chọn màu xong 
 
 ## Mã nguồn và GitHub
 
-Giải nén `smock-0.4.1-source.zip` vào chỗ bạn muốn giữ lâu dài, rồi:
+Giải nén `smock-0.4.2-source.zip` vào chỗ bạn muốn giữ lâu dài, rồi:
 
 ```sh
 ./up.sh

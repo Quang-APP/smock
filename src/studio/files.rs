@@ -208,7 +208,7 @@ impl Studio {
     fn redraw_kinds(&mut self) {
         for (i, id) in self.engine.state.layers.iter().map(|l| l.id).enumerate().collect::<Vec<_>>() {
             match self.engine.state.layers[i].kind.clone() {
-                Kind::Paint => {}
+                Kind::Paint | Kind::Adjustment(_) => {}
                 Kind::Vector(v) => { let mut c = (*self.engine.state.layers[i].cels).clone(); crate::vector::raster(&self.engine.pool, &self.engine.state, &v, &mut c, None); self.engine.state.edit(id).unwrap().cels = Rc::new(c); }
                 Kind::Sticker(_) => self.engine.draw_sticker(id),
             }
@@ -346,6 +346,14 @@ impl Studio {
     pub fn export_again(&mut self) { match self.doc.as_ref().and_then(|d| d.export.clone()) { Some(e) => self.export(e), None => self.ask_export() } }
     pub fn export(&mut self, mut e: Export) {
         self.settle_down();
+        if e.svg && self.engine.state.has_visible_adjustments() {
+            // Never silently export a visibly different editable SVG, even
+            // when Ctrl+E is repeating an older export preset.
+            e.svg = false;
+            self.dialog = Some(Dialog::Export(e));
+            self.say(tr("Turn off adjustment layers to export editable SVG, or export PNG."));
+            return;
+        }
         if e.glb { self.spare_model(&mut e); }
         self.dialog = None;
         if let Some(d) = &mut self.doc { d.export = Some(e.clone()); }

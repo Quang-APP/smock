@@ -27,6 +27,14 @@ drill choose q=dark hard=1.4 rounds=2 back=1 | Closer together now. Squint. | Gi
 free colours=1 form=house | Paint this house in three wild colours, but with right light, middle and dark. Check it without colour. | Tô ngôi nhà này bằng ba màu tùy thích, nhưng sáng, vừa, tối phải đúng. Kiểm lại bằng nút xem không màu.
 ask Does it stay solid without colour? | Bỏ màu đi, nó có còn là khối chắc không?
 
+lesson colourwithoutloss hues | Change the mood, keep the painting | Đổi sắc thái, giữ tranh gốc
+goal Try a different colour treatment without repainting your original work. | Thử một cách xử lý màu khác mà không phải tô lại tranh gốc.
+learn adjustcolour | An adjustment layer changes how layers below look. Turn it off and the original paint is still there. Its opacity and mask let you decide how much of the change appears. | Lớp điều chỉnh thay đổi cách các lớp phía dưới hiển thị. Tắt nó đi thì nét vẽ gốc vẫn còn. Độ mờ và mặt nạ giúp bạn quyết định hiệu ứng hiện bao nhiêu.
+free colours=1 | In Smock, paint a small blue cup with three tones. Add an adjustment layer above it and shift Hue so the cup becomes warm. Toggle the eye to compare the two. Sketch both colour studies here. | Trong Smock, tô chiếc cốc xanh bằng ba độ sáng. Thêm lớp điều chỉnh ở trên rồi đổi sắc màu để chiếc cốc ngả ấm. Bấm con mắt để so sánh hai bản. Phác cả hai nghiên cứu màu ở đây.
+ask Did the original three-tone painting return when you hid the adjustment? | Khi ẩn lớp điều chỉnh, tranh ba độ sáng ban đầu có hiện lại không?
+free colours=1 | Try lowering saturation on an adjustment layer. Use a mask to leave one small detail colourful while the rest is quiet. | Thử giảm độ bão hòa bằng một lớp điều chỉnh. Dùng mặt nạ để giữ một chi tiết nhỏ còn rực màu, phần còn lại dịu đi.
+ask Does the colourful detail stand out more? | Chi tiết rực màu có nổi bật hơn không?
+
 lesson quiet one | Quiet colours | Màu lặng
 goal Use strong colours rarely and on purpose. | Dùng màu rực thật ít, và có chủ ý.
 learn loud | Most colours in the world are quiet. Beginners take them all too strong, and then nothing stands out. | Phần lớn màu ngoài đời đều lặng. Người mới hay lấy màu nào cũng quá rực, thế là chẳng gì nổi bật.

@@ -39,8 +39,8 @@ fn foot(ui: &mut Ui, cancel: bool, main: &str, on: bool) -> (bool, bool) {
     ui.add_space(8.0);
     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
         let typing = ui.ctx().egui_wants_keyboard_input();
-        let a = ui.add_enabled_ui(on, |ui| button(ui, None, main, true)).inner.clicked() || on && !typing && ui.input(|i| i.key_pressed(egui::Key::Enter));
-        let c = cancel && button(ui, None, tr("Cancel"), false).clicked();
+        let a = ui.add_enabled_ui(on, |ui| shortcut(button(ui, None, main, true),main,if typing{""}else{"Enter"})).inner.clicked() || on && !typing && ui.input(|i| i.key_pressed(egui::Key::Enter));
+        let c = cancel && shortcut(button(ui, None, tr("Cancel"), false),tr("Cancel"),"Esc").clicked();
         (a, c)
     }).inner
 }
@@ -126,7 +126,7 @@ fn body(ui: &mut Ui, st: &mut Studio, d: &mut Dialog, width: f32) -> Then {
         }
         Dialog::Export(e) => export(ui, st, e, width),
         Dialog::Settings => { settings(ui, st, width); if foot(ui, false, tr("Done"), true).0 { Close } else { Keep } }
-        Dialog::Keys => { keys(ui, width); if foot(ui, false, tr("Done"), true).0 { Close } else { Keep } }
+        Dialog::Keys => { keys(ui, width, st.class.is_some()); if foot(ui, false, tr("Done"), true).0 { Close } else { Keep } }
         Dialog::Blender => crate::ui::dialogs::blender(ui, st, width),
         Dialog::Unsaved(n) => {
             head(ui, tr("Save changes?"));
@@ -161,7 +161,12 @@ fn export(ui: &mut Ui, st: &mut Studio, e: &mut Export, width: f32) -> Then {
     if !mats.is_empty() { row(ui, &mut e.orm, tr("Shine and metal map"), format!("{n}_orm.png"), ""); }
     if mats.iter().any(|m| m.bump > 0.0 || m.raise != 0.0) { row(ui, &mut e.normal, tr("Bump depth"), format!("{n}_normal.png"), ""); }
     if mats.iter().any(|m| m.glow > 0.0) { row(ui, &mut e.glow, tr("Glow"), format!("{n}_glow.png"), ""); }
-    if vectors && !model { row(ui, &mut e.svg, tr("Vector shapes"), format!("{n}.svg"), tr("Shapes that stay sharp at any size")); }
+    if vectors && !model {
+        if s.has_visible_adjustments() {
+            e.svg = false;
+            note(ui, tr("Turn off adjustment layers to export editable SVG, or export PNG."));
+        } else { row(ui, &mut e.svg, tr("Vector shapes"), format!("{n}.svg"), tr("Shapes that stay sharp at any size")); }
+    } else if s.has_visible_adjustments() { e.svg = false; }
     if st.crisp() && !model { ui.add_space(2.0); let mut k = e.scale; if pick(ui, &mut k, &[(1, "1×"), (2, "2×"), (4, "4×"), (8, "8×"), (16, "16×")], width) { e.scale = k; } note(ui, &format!("{} × {} {}", s.w * e.scale, s.h * e.scale, tr("pixels"))); }
     ui.add_space(4.0);
     let mut then = Keep;
@@ -226,34 +231,42 @@ fn pen_box(ui: &mut Ui, st: &mut Studio, width: f32) {
     else { p.text(pos2(r.right() - 10.0, r.bottom() - 12.0), Align2::RIGHT_CENTER, format!("{:.0}%", st.hand.pressure * 100.0), font(11.0), t.dim); }
 }
 
-fn keys(ui: &mut Ui, width: f32) {
-    let t = theme();
-    head(ui, tr("Keyboard shortcuts"));
-    let list: [(&'static str, &[(&str, &'static str)]); 4] = [
-        ("Tools", &[("B", "Brush"), ("E", "Eraser"), ("S", "Smudge"), ("G", "Fill"), ("I", "Pick color"), ("M", "Select"), ("V", "Move"), ("U", "Shapes"), ("K", "Stickers"), ("P", "Perspective"), ("1 – 8", "Brushes")]),
-        ("Painting", &[("[  ]", "Brush size"), ("F", "Drag to resize the brush"), ("Alt", "Pick a color while painting"), ("Shift", "Straight line from the last stroke"), ("C", "Colors at the pointer"), ("X", "Swap colors"), ("H", "Symmetry"), ("Ctrl+Z", "Undo"), ("Ctrl+Shift+Z", "Redo")]),
-        ("View", &[("Space", "Pan the texture, orbit the model"), ("Middle mouse", "Same, with a mouse"), ("Scroll", "Zoom"), ("0", "Fit to view"), ("Numpad 1 3 7", "Front, right, top"), ("L", "Switch lighting"), ("R", "Reference pictures"), ("Tab", "Hide the interface"), ("F11", "Full screen")]),
-        ("File and selection", &[("Ctrl+S", "Save"), ("Ctrl+E", "Export again"), ("Ctrl+C  Ctrl+V", "Copy and paste"), ("Ctrl+A", "Select all"), ("Ctrl+D", "Deselect"), ("Ctrl+I", "Invert selection"), ("Del", "Clear selection contents"), ("Ctrl+J", "Duplicate layer")]),
+fn keys(ui: &mut Ui, width: f32, course: bool) {
+    let t=theme();
+    head(ui,tr("Keyboard shortcuts"));
+    let studio:[(&str,&[(&str,&str)]);4]=[
+        ("Tools",&[("B","Brush"),("E","Eraser"),("S","Smudge"),("G","Fill"),("D","Gradient"),("I","Pick color"),("M","Select"),("V","Move"),("U","Shapes"),("K","Stickers"),("P","Perspective"),("1–8","Brushes")]),
+        ("Painting",&[("[ ] / , .","Brush size"),("F","Drag to resize the brush"),("Alt","Pick a color while painting"),("Shift","Straight line from the last stroke"),("C","Colors at the pointer"),("X","Swap colors"),("H","Toggle left/right symmetry"),("Ctrl+Z","Undo"),("Ctrl+Shift+Z / Ctrl+Y","Redo"),("Enter","Finish curve or apply move"),("Esc","Cancel current action")]),
+        ("View",&[("Space","Pan the texture, orbit the model"),("Middle mouse","Same, with a mouse"),("Scroll / + −","Zoom"),("Shift+Space","Rotate view / shift model"),("Ctrl+Space","Drag to zoom"),("0 / Home / Num 0 / Num .","Fit to view"),("Numpad 1 3 7","Front, right, top"),("L","Switch lighting"),("W","Show edges"),("R","Reference pictures"),("Tab","Hide the interface"),("F11","Full screen"),("F1","Keyboard shortcuts")]),
+        ("File and selection",&[("Ctrl+N","New…"),("Ctrl+O","Open…"),("Ctrl+S","Save"),("Ctrl+Shift+S","Save as…"),("Ctrl+E","Export again"),("Ctrl+Shift+E","Export…"),("Ctrl+,","Settings"),("Ctrl+Q / Ctrl+W","Close Smock"),("Ctrl+C / Ctrl+V","Copy and paste"),("Ctrl+X","Cut"),("Ctrl+A","Select all"),("Ctrl+D","Deselect"),("Ctrl+I","Invert selection"),("Del / Backspace","Delete selected content"),("Ctrl+J","Duplicate layer"),("Ctrl+M","Merge down"),("Arrow keys","Move selection"),("Shift+Arrow keys","Move selection farther")]),
     ];
-    let half = (width - 28.0) * 0.5;
-    egui::Grid::new("keys").spacing(vec2(28.0, 18.0)).show(ui, |ui| for (i, (name, rows)) in list.iter().enumerate() {
-        ui.vertical(|ui| {
-            ui.set_width(half);
-            ui.spacing_mut().item_spacing.y = 3.0;
-            title(ui, tr(name));
-            for (k, what) in *rows {
-                let (r, _) = ui.allocate_exact_size(vec2(half, 21.0), Sense::hover());
-                ui.painter().text(pos2(r.left(), r.center().y), Align2::LEFT_CENTER, tr(what), font(12.5), t.text);
-                let g = ui.painter().layout_no_wrap(tr_key(k).into(), font(11.5), t.dim);
-                let b = Rect::from_min_max(pos2(r.right() - g.size().x - 14.0, r.top() + 1.5), pos2(r.right(), r.bottom() - 1.5));
-                ui.painter().rect_filled(b, 6.0, t.raised);
-                ui.painter().galley(b.center() - g.size() * 0.5, g, t.dim);
+    let lessons:[(&str,&[(&str,&str)]);4]=[
+        ("Tools",&[("B","Brush"),("E","Eraser"),("S","Smudge"),("G","Fill"),("I","Pick color")]),
+        ("Painting",&[("[ ] / , .","Brush size"),("Ctrl+Z","Undo"),("H","Symmetry"),("P","Perspective lines")]),
+        ("View",&[("Space","Pan"),("0","Fit to view"),("F11","Full screen"),("F1","Keyboard shortcuts")]),
+        ("Course navigation",&[("Enter","Next step"),("Esc","Back to lessons"),("Ctrl+,","Settings"),("Ctrl+Q / Ctrl+W","Close Smock")]),
+    ];
+    let list=if course{lessons}else{studio};
+    let half=(width-28.0)*0.5;
+    egui::Grid::new("keys").spacing(vec2(28.0,18.0)).show(ui,|ui|for(i,(name,rows))in list.iter().enumerate(){
+        ui.vertical(|ui|{
+            ui.set_width(half);ui.spacing_mut().item_spacing.y=3.0;
+            title(ui,crate::i18n::find(name));
+            for (key,what) in *rows {
+                let k=ui.painter().layout_no_wrap(crate::i18n::find(key).into(),font(11.5),t.dim);
+                let chip=k.size().x+14.0;
+                let label=ui.painter().layout(crate::i18n::find(what).into(),font(12.5),t.text,(half-chip-10.0).max(72.0));
+                let h=label.size().y.max(k.size().y+6.0).max(21.0);
+                let (r,_)=ui.allocate_exact_size(vec2(half,h),Sense::hover());
+                ui.painter().galley(pos2(r.left(),r.center().y-label.size().y*0.5),label,t.text);
+                let b=Rect::from_center_size(pos2(r.right()-chip*0.5,r.center().y),vec2(chip,k.size().y+5.0));
+                ui.painter().rect_filled(b,6.0,t.raised);
+                ui.painter().galley(b.center()-k.size()*0.5,k,t.dim);
             }
         });
-        if i % 2 == 1 { ui.end_row(); }
+        if i%2==1{ui.end_row();}
     });
 }
-fn tr_key(k: &str) -> &str { crate::i18n::find(k) }
 
 fn blender(ui: &mut Ui, st: &mut Studio, width: f32) -> Then {
     let t = theme();

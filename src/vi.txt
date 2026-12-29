@@ -1411,9 +1411,6 @@ Bài ngắn học bằng bút, từ nét đầu tiên tới hình cho game của
 Lines
 Nét
 
-Saved
-Đã lưu
-
 The board opens with your next picture
 Bảng mẫu sẽ hiện khi bạn mở ảnh tiếp theo
 
@@ -1491,3 +1488,228 @@ Bỏ nhóm
 
 Mask is enabled
 Mặt nạ đang bật
+
+Around the pivot
+Quanh tâm đối xứng
+
+Drag the blue handles to move the symmetry guides.
+Kéo các nút màu xanh để di chuyển trục và tâm đối xứng.
+
+Reset symmetry center
+Đặt lại tâm đối xứng
+
+H toggles left/right symmetry
+H bật/tắt đối xứng trái/phải
+
+Left/right symmetry on
+Đã bật đối xứng trái/phải
+
+Left/right symmetry off
+Đã tắt đối xứng trái/phải
+
+Exit full screen
+Thoát toàn màn hình
+
+Toggle left/right symmetry
+Bật/tắt đối xứng trái/phải
+
+Finish curve or apply move
+Kết thúc đường cong hoặc áp dụng di chuyển
+
+Cancel current action
+Hủy thao tác hiện tại
+
+Rotate view / shift model
+Xoay khung nhìn / dịch chuyển mô hình
+
+Drag to zoom
+Kéo để thu phóng
+
+Close Smock
+Đóng Smock
+
+Cut
+Cắt
+
+Delete selected content
+Xóa nội dung đã chọn
+
+Move selection
+Di chuyển vùng chọn
+
+Move selection farther
+Di chuyển vùng chọn xa hơn
+
+Arrow keys
+Các phím mũi tên
+
+Shift+Arrow keys
+Shift + phím mũi tên
+
+1–8
+1–8
+
+Gradient
+Chuyển sắc
+
+Scroll / + −
+Cuộn / + −
+
+Numpad 1 3 7
+Phím số 1 3 7
+
+Numpad 1
+Phím số 1
+
+Numpad 3
+Phím số 3
+
+Numpad 7
+Phím số 7
+
+0 / Home
+0 / Home
+
+Del / Backspace
+Del / Backspace
+
+Course navigation
+Điều hướng khóa học
+
+Next step
+Bước tiếp theo
+
+Back to lessons
+Quay lại danh sách bài học
+
+Pan
+Dịch chuyển khung nhìn
+
+0 / Home / Num 0 / Num .
+0 / Home / phím số 0 / phím số .
+
+Linear
+Tuyến tính
+
+Radial
+Tỏa tròn
+
+Gradient colors and transparency
+Màu và độ trong suốt của chuyển sắc
+
+Gradient settings
+Thiết lập chuyển sắc
+
+Two colors
+Hai màu
+
+Fade to transparent
+Mờ dần trong suốt
+
+End gray
+Xám ở điểm cuối
+
+Start opacity
+Độ đậm đầu
+
+End opacity
+Độ đậm cuối
+
+Mask gradients: black hides, white reveals
+Chuyển sắc mặt nạ: đen che, trắng hiện
+
+Use the two colors in the palette for the stops
+Dùng hai màu trong bảng màu làm màu đầu và cuối
+
+Reset gradient
+Đặt lại chuyển sắc
+
+Apply gradient (Enter)
+Áp dụng chuyển sắc (Enter)
+
+Cancel gradient (Esc)
+Hủy chuyển sắc (Esc)
+
+Drag to create a gradient, move its handles, then Enter to apply
+Kéo để tạo chuyển sắc, chỉnh các điểm điều khiển rồi nhấn Enter để áp dụng
+
+Preview · Enter to apply · Esc to cancel
+Xem trước · Enter áp dụng · Esc hủy
+
+Color preview in toolbar · Enter to apply to layer
+Xem màu ở thanh công cụ · Enter áp dụng vào lớp
+
+Use the flat texture pane for gradients
+Dùng ô texture phẳng để tạo chuyển sắc
+
+Choose a visible paint layer or mask for gradients
+Chọn lớp vẽ hoặc mặt nạ đang hiện để tạo chuyển sắc
+
+Adjustment layer
+Lớp điều chỉnh
+
+New adjustment layer
+Lớp điều chỉnh mới
+
+Hue / Saturation
+Sắc độ / Độ bão hòa
+
+Brightness / Contrast
+Độ sáng / Độ tương phản
+
+Levels
+Mức sáng tối
+
+Changes colors below without changing the paint, alpha or material.
+Điều chỉnh màu các lớp bên dưới mà không đổi nét vẽ, độ trong suốt hay chất liệu.
+
+Hue shift
+Dịch sắc độ
+
+Saturation
+Độ bão hòa
+
+Brightness
+Độ sáng
+
+Contrast
+Độ tương phản
+
+Black point
+Điểm đen
+
+White point
+Điểm trắng
+
+Midtone gamma
+Gamma vùng trung gian
+
+Reset adjustment
+Đặt lại điều chỉnh
+
+Use a mask to limit where the adjustment acts.
+Dùng mặt nạ để giới hạn vùng điều chỉnh.
+
+Adjustment is enabled
+Điều chỉnh đang bật
+
+Adjustment is disabled
+Điều chỉnh đang tắt
+
+Change hue and color intensity.
+Thay đổi sắc độ và độ đậm của màu.
+
+Lighten, darken or change contrast.
+Làm sáng, tối hoặc đổi độ tương phản.
+
+Set the black, white and midpoint tones.
+Đặt mức đen, trắng và vùng sáng tối ở giữa.
+
+Adjustment opacity
+Độ mờ điều chỉnh
+
+Turn off adjustment layers to export editable SVG, or export PNG.
+Tắt các lớp điều chỉnh để xuất SVG chỉnh sửa được, hoặc xuất PNG.
+
+Choose a paint layer, or edit the adjustment's mask.
+Chọn lớp vẽ, hoặc sửa mặt nạ của lớp điều chỉnh.

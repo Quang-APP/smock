@@ -2,6 +2,7 @@
 pub mod brush;
 pub mod comp;
 pub mod doc;
+pub mod gradient;
 pub mod pipes;
 pub mod pool;
 
@@ -30,8 +31,20 @@ pub struct Ink { pub color: [f32; 3], pub pattern: Option<Pattern> }
 pub enum Mode { Paint, Erase }
 
 #[derive(Clone, Copy, Default, PartialEq, Debug)]
-pub struct Mirror { pub x: bool, pub y: bool, /// Turned copies around the middle; 0 or 1 = none.
-    pub turns: u32 }
+pub struct Mirror { pub x: bool, pub y: bool, /// Turned copies around the pivot; 0 or 1 = none.
+    pub turns: u32,
+    /// Optional 2D pivot as fractions of the document dimensions. The model's X-plane stays unchanged.
+    pub origin: Option<Vec2>,
+}
+impl Mirror {
+    pub fn active(self) -> bool { self.x || self.y || self.turns > 1 }
+    pub fn center(self, size: Vec2) -> Vec2 { self.origin.filter(|p| p.is_finite()).unwrap_or(Vec2::splat(0.5)).clamp(Vec2::ZERO, Vec2::ONE) * size }
+    pub fn set_center(&mut self, size: Vec2, center: Vec2) {
+        if !center.is_finite() || size.min_element() <= 0.0 { return; }
+        let p = (center / size).clamp(Vec2::ZERO, Vec2::ONE);
+        self.origin = (p != Vec2::splat(0.5)).then_some(p);
+    }
+}
 
 #[repr(C)]
 #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
@@ -363,6 +376,7 @@ impl Engine {
     /// `smear`: drag existing paint along instead of laying new, 0 to 1.
     pub fn stroke_begin(&mut self, brush: Brush, ink: Ink, mode: Mode, smear: Option<f32>) {
         self.finish();
+        if self.state.layer().is_some_and(|l| l.adjustment().is_some()) { return; }
         let before = self.state.clone();
         let layer = self.paintable();
         let l = self.state.layer().unwrap();
@@ -404,14 +418,18 @@ impl Engine {
         let r = s.brush.radius(t.p);
         let step = s.brush.step(r);
         if let Some(l) = s.last && l.distance_squared(t.at) > 0.04 { s.angle = (t.at - l).to_angle(); }
+        let c = if s.mirror.active() { s.mirror.center(Vec2::new(self.state.w as f32, self.state.h as f32)) } else { Vec2::ZERO };
+        let flow = s.brush.strength(t.p);
         if let Some(sm) = &mut s.smear {
-            if let Some(l) = sm.last { sm.marks.push((t.at, t.at - l, r, s.brush.strength(t.p))); }
+            if let Some(l) = sm.last {
+                let d = t.at - l;
+                copies(s.mirror, c, t.at, |_, p, x| sm.marks.push((p, x.vector(d), r, flow)));
+            }
             sm.last = Some(t.at);
             return (r * 0.12).max(1.0);
         }
         s.last = Some(t.at);
-        let c = Vec2::new(self.state.w as f32, self.state.h as f32) * 0.5;
-        for (n, (p, a)) in copies(s.mirror, c, t.at).into_iter().enumerate() { self.lay(s, n, p, r, s.brush.strength(t.p), a); }
+        copies(s.mirror, c, t.at, |n, p, x| self.lay(s, n, p, r, flow, |a| x.angle(a)));
         step
     }
     fn lay(&self, s: &mut Stroke, n: usize, p: Vec2, r: f32, flow: f32, turn: impl Fn(f32) -> f32) {
@@ -714,6 +732,7 @@ impl Engine {
     /// Fills through a mask of the picture's size (one byte per pixel).
     pub fn fill(&mut self, label: &'static str, mask: &[u8], ink: &Ink, opacity: f32, erase: bool) {
         self.finish();
+        if self.state.layer().is_some_and(|l| l.adjustment().is_some()) { return; }
         let before = self.state.clone();
         self.paintable();
         let (w, h) = (self.state.w, self.state.h);
@@ -989,17 +1008,59 @@ fn placing(c: Vec2, half: Vec2, angle: f32, pic: Vec2) -> (Mat3, [f32; 4], f32) 
     (m.inverse(), [lo.x - 1.0, lo.y - 1.0, hi.x + 1.0, hi.y + 1.0], lod)
 }
 
-/// The places a mark is repeated at, and how its angle turns there.
-fn copies(m: Mirror, c: Vec2, p: Vec2) -> Vec<(Vec2, Box<dyn Fn(f32) -> f32>)> {
-    let n = m.turns.max(1);
-    let mut out: Vec<(Vec2, Box<dyn Fn(f32) -> f32>)> = vec![];
+/// Transform for a symmetric copy: rotate around the pivot, then reflect.
+#[derive(Clone, Copy)]
+struct CopyTurn { a: f32, x: bool, y: bool }
+impl CopyTurn {
+    fn vector(self, d: Vec2) -> Vec2 {
+        let v = if self.a == 0.0 { d } else { Vec2::from_angle(self.a).rotate(d) };
+        Vec2::new(if self.x { -v.x } else { v.x }, if self.y { -v.y } else { v.y })
+    }
+    fn angle(self, a: f32) -> f32 {
+        let a = a + self.a;
+        match (self.x, self.y) { (false, false) => a, (true, false) => std::f32::consts::PI - a, (false, true) => -a, (true, true) => std::f32::consts::PI + a }
+    }
+}
+/// Visit in stable order, so pixel brushes keep a distinct continuous path for each copy.
+/// No temporary vector or boxed callback is allocated for a dab (including the common unsymmetrical one).
+fn copies(m: Mirror, c: Vec2, p: Vec2, mut visit: impl FnMut(usize, Vec2, CopyTurn)) {
+    let n = m.turns.clamp(1, 16);
+    if n == 1 && !m.x && !m.y {
+        visit(0, p, CopyTurn { a: 0.0, x: false, y: false });
+        return;
+    }
+    let mut index = 0;
     for i in 0..n {
         let a = i as f32 * std::f32::consts::TAU / n as f32;
-        let q = c + Vec2::from_angle(a).rotate(p - c);
-        out.push((q, Box::new(move |t| t + a)));
-        if m.x { out.push((Vec2::new(2.0 * c.x - q.x, q.y), Box::new(move |t| std::f32::consts::PI - t - a))); }
-        if m.y { out.push((Vec2::new(q.x, 2.0 * c.y - q.y), Box::new(move |t| -t - a))); }
-        if m.x && m.y { out.push((Vec2::new(2.0 * c.x - q.x, 2.0 * c.y - q.y), Box::new(move |t| std::f32::consts::PI + t + a))); }
+        let q = if i == 0 { p } else { c + Vec2::from_angle(a).rotate(p - c) };
+        let mut one = |x, y| {
+            let at = Vec2::new(if x { 2.0 * c.x - q.x } else { q.x }, if y { 2.0 * c.y - q.y } else { q.y });
+            visit(index, at, CopyTurn { a, x, y }); index += 1;
+        };
+        one(false, false);
+        if m.x { one(true, false); }
+        if m.y { one(false, true); }
+        if m.x && m.y { one(true, true); }
     }
-    out
+}
+
+#[cfg(test)]
+mod symmetry_test {
+    use super::*;
+    #[test]
+    fn offset_reflections_and_radial_turns() {
+        let size = Vec2::new(120.0, 80.0);
+        let mut m = Mirror { x: true, y: true, ..Default::default() };
+        m.set_center(size, Vec2::new(40.0, 30.0));
+        let c = m.center(size);
+        let mut found = Vec::new();
+        copies(m, c, Vec2::new(20.5, 10.5), |_, p, t| found.push((p, t.vector(Vec2::new(2.0, 3.0)))));
+        assert_eq!(found, vec![(Vec2::new(20.5,10.5),Vec2::new(2.,3.)),(Vec2::new(59.5,10.5),Vec2::new(-2.,3.)),(Vec2::new(20.5,49.5),Vec2::new(2.,-3.)),(Vec2::new(59.5,49.5),Vec2::new(-2.,-3.))]);
+        m.x=false; m.y=false; m.turns=4;
+        let mut p=Vec::new();
+        copies(m,c,c+Vec2::new(10.,0.), |_,at,_| p.push(at));
+        for (a,b) in p.into_iter().zip([Vec2::new(50.,30.),Vec2::new(40.,40.),Vec2::new(30.,30.),Vec2::new(40.,20.)]) { assert!(a.distance(b)<1e-4); }
+        assert_eq!(m.center(size*2.), c*2.);
+        m.origin=None; assert_eq!(m.center(size),size*0.5);
+    }
 }

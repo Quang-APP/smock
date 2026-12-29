@@ -3,7 +3,7 @@ use super::{icons::*, theme::*, widgets::*, *};
 use crate::{engine::{Pattern, brush::{Brush, Tip}, doc::Place}, stock, studio::{FillKind, SelKind, ShapeKind, Studio, Tool, Want, layers::tr_name}, vector::Geo};
 use egui::{Color32, Sense, Stroke};
 
-pub const TOOLS: [(Tool, Icon, &str, &str); 10] = [(Tool::Brush, BRUSH, "Brush", "B"), (Tool::Eraser, ERASER, "Eraser", "E"), (Tool::Blend, BLEND, "Smudge", "S"), (Tool::Fill, BUCKET, "Fill", "G"), (Tool::Pick, PICK, "Pick color", "I"), (Tool::Select, SELECT, "Select", "M"), (Tool::Move, MOVE, "Move", "V"), (Tool::Shape, SHAPES, "Shapes", "U"), (Tool::Sticker, STICKER, "Stickers", "K"), (Tool::Guide, PERSPECTIVE, "Perspective", "P")];
+pub const TOOLS: [(Tool, Icon, &str, &str); 11] = [(Tool::Brush, BRUSH, "Brush", "B"), (Tool::Eraser, ERASER, "Eraser", "E"), (Tool::Blend, BLEND, "Smudge", "S"), (Tool::Fill, BUCKET, "Fill", "G"), (Tool::Gradient, GRADIENT, "Gradient", "D"), (Tool::Pick, PICK, "Pick color", "I"), (Tool::Select, SELECT, "Select", "M"), (Tool::Move, MOVE, "Move", "V"), (Tool::Shape, SHAPES, "Shapes", "U"), (Tool::Sticker, STICKER, "Stickers", "K"), (Tool::Guide, PERSPECTIVE, "Perspective", "P")];
 
 pub fn rail(ctx: &egui::Context, st: &mut Studio, area: Rect, k: f32) {
     let t = theme();
@@ -14,27 +14,23 @@ pub fn rail(ctx: &egui::Context, st: &mut Studio, area: Rect, k: f32) {
             ui.set_width(38.0);
             // The white tile slides from the old tool to the new one.
             let top = ui.cursor().top();
-            let gap = |i: usize| [4usize, 7].iter().filter(|g| i >= **g).count() as f32 * 9.0;
+            let gap = |i: usize| [5usize, 8].iter().filter(|g| i >= **g).count() as f32 * 9.0;
             let i = TOOLS.iter().position(|x| x.0 == st.tool).unwrap_or(0);
             let y = ctx.animate_value_with_time(Id::unique("rail-y"), top + i as f32 * 40.0 + gap(i), if motion::calm() { 0.0 } else { 0.14 });
             ui.painter().rect_filled(Rect::from_min_size(pos2(ui.cursor().left(), y), vec2(38.0, 38.0)), 10.0, t.on);
             for (i, (tool_, icon, name, key)) in TOOLS.into_iter().enumerate() {
-                if i == 4 || i == 7 { let (r, _) = ui.allocate_exact_size(vec2(38.0, 7.0), Sense::hover()); ui.painter().hline(r.shrink2(vec2(9.0, 0.0)).x_range(), r.center().y, Stroke::new(1.0, t.line)); }
+                if i == 5 || i == 8 { let (r, _) = ui.allocate_exact_size(vec2(38.0, 7.0), Sense::hover()); ui.painter().hline(r.shrink2(vec2(9.0, 0.0)).x_range(), r.center().y, Stroke::new(1.0, t.line)); }
                 let (r, resp) = ui.allocate_exact_size(vec2(38.0, 38.0), Sense::click());
                 let on = st.tool == tool_;
                 let c = motion::ease(ctx, resp.id.with("on"), on, 0.14);
                 let h = motion::ease(ctx, resp.id.with("h"), resp.hovered() && !on, 0.12);
                 ui.painter().rect_filled(r, 10.0, t.hover.gamma_multiply(h));
                 icon.live(ui.painter(), &resp, r.center(), 21.0, false, t.text.lerp_to_gamma(t.on_text, c));
-                resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tr(name)));
-                if resp.clicked() { st.go(tool_); }
-                let tip = format!("{}\n{key}", tr(name));
-                resp.on_hover_ui(|ui| hint(ui, &tip));
+                if shortcut(resp,tr(name),key).clicked() { if tool_ == Tool::Gradient { st.gradient_tool(); } else { st.go(tool_); } }
             }
         });
     });
 }
-fn hint(ui: &mut Ui, tip: &str) { let (a, b) = tip.split_once('\n').unwrap_or((tip, "")); ui.horizontal(|ui| { ui.label(egui::RichText::new(a).font(bold(13.0))); ui.label(egui::RichText::new(b).color(theme().dim)); }); }
 
 /// Which options there are, so the bar can change its content softly.
 fn key(st: &Studio) -> (Tool, u8) { (st.tool, match st.tool { Tool::Sticker | Tool::Move => st.box_now().is_some() as u8 | (st.sticker_now().is_some() as u8) << 1 | (st.engine.lifted() as u8) << 2 | (st.tracing as u8) << 3, Tool::Guide => st.block.is_some() as u8, Tool::Shape => (st.set.shape == ShapeKind::Edit) as u8 | (st.shape_now().is_some() as u8) << 1, _ => 0 }) }
@@ -56,6 +52,7 @@ pub fn show(ctx: &egui::Context, st: &mut Studio, area: Rect, k: f32, shelf: &mu
                 match st.tool {
                     Tool::Brush | Tool::Eraser | Tool::Blend => brush(ui, st, shelf),
                     Tool::Fill => fill(ui, st, shelf),
+                    Tool::Gradient => super::gradient::options(ui,st),
                     Tool::Pick => { ui.add_space(6.0); note(ui, tr("Click to pick a color. While painting, just hold Alt")); ui.add_space(6.0); }
                     Tool::Select => select(ui, st),
                     Tool::Move if st.tracing => tracing(ui, st),
@@ -94,7 +91,7 @@ fn brush(ui: &mut Ui, st: &mut Studio, shelf: &mut Shelf) {
                 ui.painter().image(img.id(), Rect::from_min_size(r.min + vec2(18.0, 0.0), vec2(96.0, 38.0)), full_uv(), Color32::WHITE);
                 ui.painter().text(pos2(r.left() + 9.0, r.bottom() - 11.0), Align2::LEFT_CENTER, tr(stock::BRUSHES[i].name), font(11.5), t.text);
                 ui.painter().text(pos2(r.right() - 9.0, r.bottom() - 11.0), Align2::RIGHT_CENTER, i + 1, font(11.0), t.dim);
-                if b.clicked() { st.set.kind = i; ui.close(); }
+                if shortcut(b,tr(stock::BRUSHES[i].name),if i<8{["1","2","3","4","5","6","7","8"][i]}else{""}).clicked() { st.set.kind = i; ui.close(); }
                 if i % 2 == 1 { ui.end_row(); }
             });
         });
@@ -259,11 +256,17 @@ fn perspective(ui: &mut Ui, st: &mut Studio) {
 fn mirror(ui: &mut Ui, st: &mut Studio) {
     let m = st.engine.mirror;
     let model = st.has_model();
-    let b = tool(ui, MIRROR_V, m.x || m.y || m.turns > 1, 32.0, &format!("{}\nH", tr("Symmetry")));
+    let b = tool(ui, MIRROR_V, m.active(), 32.0, &format!("{}\n{}", tr("Symmetry"), tr("H toggles left/right symmetry")));
     popup(&b, 236.0, |ui| {
         toggle(ui, &mut st.engine.mirror.x, if model { tr("Left and right, on the model") } else { tr("Left and right") });
         if !model || st.pane() != crate::studio::Pane::Model { toggle(ui, &mut st.engine.mirror.y, if model { tr("Up and down, on the texture") } else { tr("Up and down") }); }
-        if !model { let mut n = st.engine.mirror.turns.max(1) as f32; if slide(ui, &mut n, Slide { name: tr("Around the center"), min: 1.0, max: 16.0, curve: false, show: &|v| if v < 1.5 { tr("off").into() } else { format!("{v:.0}") } }, 236.0).changed() { st.engine.mirror.turns = n.round() as u32; } }
+        if !model { let mut n = st.engine.mirror.turns.max(1) as f32; if slide(ui, &mut n, Slide { name: tr("Around the pivot"), min: 1.0, max: 16.0, curve: false, show: &|v| if v < 1.5 { tr("off").into() } else { format!("{v:.0}") } }, 236.0).changed() { st.engine.mirror.turns = n.round() as u32; } }
+        if !model || st.pane()!=crate::studio::Pane::Model {
+            rule(ui);
+            note(ui,tr("Drag the blue handles to move the symmetry guides."));
+            let changed=st.engine.mirror.origin.is_some();
+            if ui.add_enabled_ui(changed, |ui|button_w(ui,Some(RESET),tr("Reset symmetry center"),false,Some(236.0))).inner.clicked(){ st.engine.mirror.origin=None; ui.close(); }
+        }
     });
 }
 
@@ -295,7 +298,7 @@ fn moving(ui: &mut Ui, st: &mut Studio) {
     if st.box_now().is_none() && st.sticker_now().is_none() { ui.add_space(6.0); note(ui, tr("Click something on this layer to move it")); ui.add_space(6.0); return; }
     turns(ui, st);
     if st.engine.lifted() {
-        if button(ui, Some(CHECK), tr("Apply"), true).on_hover_text("Enter").clicked() { st.go(Tool::Brush); }
+        if shortcut(button(ui, Some(CHECK), tr("Apply"), true),tr("Apply"),"Enter").clicked() { st.go(Tool::Brush); }
         if tool(ui, X, false, 32.0, &format!("{}\nEsc", tr("Cancel move"))).clicked() { st.undo(); }
     }
 }
@@ -341,11 +344,11 @@ fn shape(ui: &mut Ui, st: &mut Studio) {
             if slide(ui, &mut a, Slide { name: tr("Opacity"), min: 0.02, max: 1.0, curve: false, show: &percent }, 230.0).changed() { let i = st.shape.unwrap(); let g = st.again == Some("Shape opacity"); st.shapes("Shape opacity", g, |v| v[i].alpha = a); st.again = Some("Shape opacity"); }
             if item(ui, Some(LAYERS), tr("Bring forward"), "").clicked() { st.shape_up(true); }
             if item(ui, Some(LAYERS), tr("Send backward"), "").clicked() { st.shape_up(false); }
-            if item(ui, Some(COPY), tr("Duplicate"), "Ctrl+C").clicked() { let mut c = s.clone(); let f = glam::Vec2::splat(st.size().max_element() * 0.02); c.place(glam::Vec2::from(c.c) + f, c.half.into(), c.angle); st.add_shape(c); st.set.shape = ShapeKind::Edit; ui.close(); }
+            if item(ui, Some(COPY), tr("Duplicate"), "").clicked() { let mut c = s.clone(); let f = glam::Vec2::splat(st.size().max_element() * 0.02); c.place(glam::Vec2::from(c.c) + f, c.half.into(), c.angle); st.add_shape(c); st.set.shape = ShapeKind::Edit; ui.close(); }
             if item(ui, Some(MIRROR_V), tr("Flip horizontal"), "").clicked() { st.flip(true); }
             if item(ui, Some(STICKER), tr("Use layer as a sticker"), "").clicked() { st.shapes_to_sticker(); ui.close(); }
             rule(ui);
-            if item(ui, Some(TRASH), tr("Delete"), "Del").clicked() { st.drop_shape(); ui.close(); }
+            if item(ui, Some(TRASH), tr("Delete"), if st.nodes{""}else{"Del"}).clicked() { st.drop_shape(); ui.close(); }
         });
     }
 }

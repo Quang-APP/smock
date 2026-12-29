@@ -4,6 +4,10 @@ use super::{motion::ease, theme::*};
 use egui::{Align2, Color32, CornerRadius, Rect, Response, Sense, Stroke, StrokeKind, Ui, Vec2, pos2, vec2};
 
 fn mix(a: Color32, b: Color32, k: f32) -> Color32 { a.lerp_to_gamma(b, k) }
+// A keyboard-opened dialog must not leave a tooltip from the covered toolbar above it.
+thread_local! { static MODAL_HINT_BLOCK: std::cell::Cell<bool> = const { std::cell::Cell::new(false) }; }
+pub fn block_background_hints(on: bool) { MODAL_HINT_BLOCK.set(on); }
+
 
 /// A round-cornered square with a sign in it. White when chosen.
 pub fn tool(ui: &mut Ui, icon: Icon, on: bool, size: f32, tip: &str) -> Response {
@@ -28,10 +32,26 @@ pub fn small(ui: &mut Ui, icon: Icon, on: bool, tip: &str) -> Response {
     icon.live(ui.painter(), &resp, r.center(), 16.0, on, c);
     named(resp, tip)
 }
-fn named(r: Response, tip: &str) -> Response {
-    if tip.is_empty() { return r; }
-    r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tip));
-    r.on_hover_ui(|ui| { ui.set_max_width(260.0); match tip.split_once('\n') { Some((a, b)) => { ui.label(egui::RichText::new(a).font(bold(13.0))); ui.label(egui::RichText::new(b).color(theme().dim)); } None => { ui.label(tip); } } })
+pub fn named(r: Response, tip: &str) -> Response {
+    let (label,detail)=tip.split_once('\n').unwrap_or((tip,""));
+    hover_hint(r,label,detail)
+}
+/// Consistent title + key label for text buttons, icon buttons and menu rows.
+pub fn shortcut(r: Response, label: &str, keys: &str) -> Response {
+    hover_hint(r,label,crate::i18n::find(keys))
+}
+fn hover_hint(r: Response, label: &str, detail: &str) -> Response {
+    if label.is_empty(){return r;}
+    let enabled=r.enabled();
+    r.widget_info(||egui::WidgetInfo::labeled(egui::Role::Button,enabled,label));
+    if MODAL_HINT_BLOCK.get() && matches!(r.layer_id.order,egui::Order::Background|egui::Order::Middle){return r;}
+
+    let show=|ui:&mut Ui|{
+        ui.set_max_width(260.0);
+        ui.label(egui::RichText::new(label).font(bold(13.0)));
+        if !detail.is_empty(){ui.label(egui::RichText::new(detail).font(font(12.0)).color(theme().dim));}
+    };
+    if enabled {r.on_hover_ui(show)}else{r.on_disabled_hover_ui(show)}
 }
 
 pub fn button(ui: &mut Ui, icon: Option<Icon>, text: &str, main: bool) -> Response { button_w(ui, icon, text, main, None) }
@@ -67,8 +87,8 @@ pub fn item_on(ui: &mut Ui, icon: Option<Icon>, text: &str, keys: &str, on: bool
     if let Some(i) = icon { i.live(ui.painter(), &resp, pos2(x + 7.0, r.center().y), 16.0, on, c); x += 24.0; }
     ui.painter().galley(pos2(x, r.center().y - g.size().y * 0.5), g, c);
     if let Some(k) = k { ui.painter().galley(pos2(r.right() - 10.0 - k.size().x, r.center().y - k.size().y * 0.5), k, t.dim); }
-    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, text));
-    resp
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, ui.is_enabled(), text));
+    if keys.is_empty(){resp}else{shortcut(resp,text,keys)}
 }
 
 /// One of a few choices, side by side.

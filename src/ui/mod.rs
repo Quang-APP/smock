@@ -2,6 +2,7 @@
 pub mod bar;
 pub mod canvas;
 pub mod dialogs;
+pub mod gradient;
 pub mod home;
 pub mod icons;
 pub mod motion;
@@ -35,6 +36,7 @@ pub const BAR: f32 = 44.0;
 pub const SIDE: f32 = 264.0;
 
 pub fn show(ui: &mut Ui, st: &mut Studio, win: &mut Win, shelf: &mut Shelf) {
+    block_background_hints(st.dialog.is_some());
     let ctx = ui.ctx().clone();
     let full = ui.max_rect();
     let show = !st.zen || st.doc.is_none();

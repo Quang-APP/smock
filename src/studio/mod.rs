@@ -1,12 +1,14 @@
 //! What the app does, without its window: the open picture, the tools and everything the buttons call.
 pub mod class;
 pub mod files;
+pub mod gradient;
 pub mod hand;
 pub mod layers;
 pub mod paint;
 pub mod refs;
 pub mod scene;
 pub mod settings;
+pub mod symmetry;
 
 use crate::{engine::{Engine, Ink, Mirror, Mode, Pattern, brush::Brush, doc::*}, gpu::Gpu, i18n::tr, mesh::Mesh, stock, view::{Camera, Look, Sheet, View}};
 use glam::{Vec2, vec2};
@@ -15,7 +17,7 @@ use settings::Settings;
 use std::{path::PathBuf, rc::Rc, sync::{Arc, mpsc}, time::{Instant, SystemTime}};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
-pub enum Tool { Brush, Eraser, Blend, Fill, Pick, Select, Move, Shape, Sticker, Guide }
+pub enum Tool { Brush, Eraser, Blend, Fill, Gradient, Pick, Select, Move, Shape, Sticker, Guide }
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
 pub enum FillKind { Area, Face, Piece, All }
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
@@ -160,6 +162,7 @@ pub struct Studio {
     /// The solid in hand, and the one that has only just come.
     pub block: Option<u32>,
     pub grown: Option<(u32, Instant)>,
+    pub gradient_draft: Option<gradient::Draft>,
 }
 
 impl Studio {
@@ -170,7 +173,7 @@ impl Studio {
             engine: Engine::new(gpu.clone(), 1, 1), view: View::new(&gpu, format), gpu, doc: None, tool: Tool::Brush, before_tool: None,
             sheet: Sheet::default(), cam: Camera::default(), sheet_to: None, cam_to: None, sheet_area: None, space_area: None, scale: 1.0, hand: hand::Hand::default(),
             pattern: None, mask_gray: 0.0, spare: (false, None), frame: None, shape: None, nodes: false, node: None, armed: None, stickers: vec![], patterns: vec![], toasts: vec![], dialog: None, jobs: vec![], news, tell: tell.clone(), wake: wake.clone(),
-            kept: Default::default(), rescues: files::Rescue::left_over(), link: crate::link::Link::new(tell, wake), quit: false, class: None, zen: false, light: 0.0, wire: false, owners: None, again: None, thumbs: Default::default(), watch: Instant::now(), waiting: vec![], stir: false, refs: Default::default(), tracing: false, quick: None, guide: Default::default(), block: None, grown: None, set,
+            kept: Default::default(), rescues: files::Rescue::left_over(), link: crate::link::Link::new(tell, wake), quit: false, class: None, zen: false, light: 0.0, wire: false, owners: None, again: None, thumbs: Default::default(), watch: Instant::now(), waiting: vec![], stir: false, refs: Default::default(), tracing: false, quick: None, guide: Default::default(), block: None, grown: None, gradient_draft: None, set,
         };
         s.load_library();
         s
@@ -255,6 +258,7 @@ impl Studio {
     fn swap_pattern(&mut self) { let f = self.tool == Tool::Fill; if f != self.spare.0 { self.spare.0 = f; std::mem::swap(&mut self.pattern, &mut self.spare.1); } }
     /// Puts down what is being moved, ends a curve under way.
     pub fn settle_down(&mut self) {
+        self.cancel_gradient();
         self.end_curve();
         if self.engine.lifted() { self.engine.drop_lift(true); }
         self.engine.finish();
@@ -287,6 +291,7 @@ impl Studio {
         self.set.last.truncate(12);
     }
     pub fn undo(&mut self) {
+        if self.cancel_gradient() { return; }
         self.again = None;
         if self.hand.curve.is_some() { self.hand.back_curve(); return; }
         if self.engine.lifted() { self.engine.drop_lift(false); self.frame = None; if self.tool == Tool::Move { self.go(Tool::Brush); } return; }
@@ -294,7 +299,7 @@ impl Studio {
         self.engine.undo();
         self.after_history(mesh);
     }
-    pub fn redo(&mut self) { self.again = None; let mesh = self.engine.state.mesh.clone(); self.engine.redo(); self.after_history(mesh); }
+    pub fn redo(&mut self) { if self.cancel_gradient() { return; } self.again = None; let mesh = self.engine.state.mesh.clone(); self.engine.redo(); self.after_history(mesh); }
     fn after_history(&mut self, mesh: Option<Rc<Mesh>>) {
         self.frame = None;
         if self.editing_mask() && matches!(self.tool, Tool::Shape | Tool::Sticker | Tool::Guide) { self.tool = Tool::Brush; }

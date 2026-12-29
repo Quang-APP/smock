@@ -14,11 +14,77 @@ pub fn show(ui: &mut Ui, st: &mut Studio, shelf: &mut Shelf) {
     let mut u = ui.new_child(egui::UiBuilder::new().id_salt("in").max_rect(r.shrink2(vec2(12.0, 12.0))));
     u.spacing_mut().item_spacing.y = 6.0;
     if st.editing_mask() { mask_colors(&mut u, st); }
+    else if let Some(l) = st.engine.state.layer().cloned() && let Some(a) = l.adjustment() { adjustment_panel(&mut u, st, l.id, a); }
     else { color(&mut u, st); line(&mut u); surface(&mut u, st, shelf); }
     line(&mut u);
     layers(&mut u, st, shelf);
 }
 fn line(ui: &mut Ui) { let (r, _) = ui.allocate_exact_size(vec2(W, 7.0), Sense::hover()); ui.painter().hline(egui::Rangef::new(r.left() - 12.0, r.right() + 12.0), r.center().y, Stroke::new(1.0, theme().line)); }
+
+fn adjustment_panel(ui: &mut Ui, st: &mut Studio, id: u32, old: Adjustment) {
+    let t=theme();
+    title(ui,tr("Adjustment layer"));
+    ui.label(egui::RichText::new(tr(old.name())).font(bold(15.0)).color(t.text));
+    ui.label(egui::RichText::new(tr("Changes colors below without changing the paint, alpha or material.")).font(font(12.0)).color(t.dim));
+    let mut a=old;
+    let signed = |v:f32| format!("{:+.0}%",v*100.0);
+    let degrees = |v:f32| format!("{:+.0}°",v);
+    let number = |v:f32| format!("{v:.0}");
+    let gamma_text = |v:f32| format!("{v:.2}");
+    let (mut dragging,mut started,mut stopped)=(false,false,false);
+    let mut track=|r:egui::Response| { dragging |= r.dragged(); started |= r.drag_started(); stopped |= r.drag_stopped(); };
+    match &mut a {
+        Adjustment::HueSaturation { hue, saturation } => {
+            track(slide(ui,hue,Slide{name:tr("Hue shift"),min:-180.0,max:180.0,curve:false,show:&degrees},W));
+            track(slide(ui,saturation,Slide{name:tr("Saturation"),min:-1.0,max:1.0,curve:false,show:&signed},W));
+        }
+        Adjustment::BrightnessContrast { brightness,contrast } => {
+            track(slide(ui,brightness,Slide{name:tr("Brightness"),min:-1.0,max:1.0,curve:false,show:&signed},W));
+            track(slide(ui,contrast,Slide{name:tr("Contrast"),min:-1.0,max:1.0,curve:false,show:&signed},W));
+        }
+        Adjustment::Levels { black,white,gamma } => {
+            // Input levels use familiar 0..255 values, including typed values.
+            // Keep a small gap between the two end points.
+            let (mut b,mut w) = (*black*255.0,*white*255.0);
+            let bmax=(w-2.55).clamp(0.0,252.45);
+            let r=slide(ui,&mut b,Slide{name:tr("Black point"),min:0.0,max:bmax.max(0.001),curve:false,show:&number},W);
+            if r.changed() { *black = (b/255.0).clamp(0.0,(*white-0.01).max(0.0)); }
+            track(r);
+            let wmin=(*black*255.0+2.55).clamp(2.55,255.0);
+            let r=slide(ui,&mut w,Slide{name:tr("White point"),min:wmin.min(254.999),max:255.0,curve:false,show:&number},W);
+            if r.changed() { *white = (w/255.0).clamp((*black+0.01).min(1.0),1.0); }
+            track(r);
+            track(slide(ui,gamma,Slide{name:tr("Midtone gamma"),min:0.2,max:5.0,curve:true,show:&gamma_text},W));
+        }
+    }
+    if started { st.again=None; }
+    if a!=old { st.change_adjustment(id,a,dragging); }
+    if stopped { st.again=None; }
+    if ui.add_enabled_ui(!a.is_identity(),|ui| button_w(ui,Some(RESET),tr("Reset adjustment"),false,Some(W))).inner.clicked() {
+        st.again=None; st.change_adjustment(id,a.neutral(),false);
+    }
+    let has_mask=st.engine.state.mask_for(id).is_some();
+    if button_w(ui,Some(GRAY),if has_mask {tr("Edit layer mask")} else {tr("Add layer mask")},false,Some(W)).on_hover_text(tr("Use a mask to limit where the adjustment acts.")).clicked() {st.add_layer_mask(id);}
+    // This status line is always present so toggling the eye doesn't move
+    // the controls or layer rows.
+    let enabled=st.engine.state.index(id).is_some_and(|i|st.engine.state.layers[i].visible);
+    ui.label(egui::RichText::new(tr(if enabled {"Adjustment is enabled"} else {"Adjustment is disabled"})).font(font(12.0)).color(t.dim));
+}
+
+fn adjustment_choices(ui: &mut Ui, st: &mut Studio) {
+    for a in Adjustment::ALL {
+        let help=match a {
+            Adjustment::HueSaturation{..}=>tr("Change hue and color intensity."),
+            Adjustment::BrightnessContrast{..}=>tr("Lighten, darken or change contrast."),
+            Adjustment::Levels{..}=>tr("Set the black, white and midpoint tones."),
+        };
+        if item(ui,Some(TUNE),tr(a.name()),"").on_hover_text(help).clicked() {
+            st.add_adjustment(a);
+            if let Some(g)=st.engine.state.layer().and_then(|l|l.group) {ui.data_mut(|d|d.insert_temp(Id::unique(("group-closed",g)),false));}
+            ui.close();
+        }
+    }
+}
 
 pub fn hsv(c: [f32; 3]) -> [f32; 3] {
     let (hi, lo) = (c[0].max(c[1]).max(c[2]), c[0].min(c[1]).min(c[2]));
@@ -67,7 +133,7 @@ fn color(ui: &mut Ui, st: &mut Studio) {
         ui.painter().rect(f, 7.0, color32(st.set.color), Stroke::new(2.0, t.panel), StrokeKind::Outside);
         ui.painter().rect_stroke(f, 7.0, Stroke::new(1.0, t.line), StrokeKind::Inside);
         resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tr("Swap colors")));
-        if resp.on_hover_text(format!("{} (X)", tr("Swap colors"))).clicked() { swap(st); }
+        if shortcut(resp,tr("Swap colors"),"X").clicked() { swap(st); }
         hex(ui, st);
         if small(ui, PLUS, false, tr("Save this color")).clicked() { let c = st.set.color; if !st.set.palette.contains(&c) { st.set.palette.push(c); } }
     });
@@ -252,6 +318,8 @@ fn layers(ui: &mut Ui, st: &mut Studio, shelf: &mut Shelf) {
             // Masks have their own menu action and a direct button, so the
             // new workflow is visible without hunting through preferences.
             if ui.add_enabled_ui(now.mask_of.is_none(), |ui| mask_button(ui)).inner.clicked() { st.add_layer_mask(now.id); }
+            let adjustment = small(ui,TUNE,false,tr("New adjustment layer"));
+            popup(&adjustment,236.0,|ui| adjustment_choices(ui,st));
             let d = small(ui, DOTS, false, tr("Layer options"));
             popup(&d, 236.0, |ui| layer_menu(ui, st, &now));
         });
@@ -259,6 +327,12 @@ fn layers(ui: &mut Ui, st: &mut Studio, shelf: &mut Shelf) {
     if now.mask_of.is_some() {
         let mut o = now.opacity;
         if slide(ui, &mut o, Slide { name: tr("Mask strength"), min: 0.0, max: 1.0, curve: false, show: &percent }, W).changed() { st.layer(now.id, "Mask strength", |l| l.opacity = o); }
+    } else if now.adjustment().is_some() {
+        let mut o=now.opacity;
+        let r=slide(ui,&mut o,Slide{name:tr("Adjustment opacity"),min:0.0,max:1.0,curve:false,show:&percent},W);
+        if r.drag_started() {st.again=None;}
+        if r.changed() {st.layer(now.id,"Adjustment opacity",|l|l.opacity=o);}
+        if r.drag_stopped() || (r.changed() && !r.dragged()) {st.again=None;}
     } else { ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 6.0;
         let half = (W - 6.0) * 0.5;
@@ -399,8 +473,13 @@ fn layer_row(ui: &mut Ui, st: &mut Studio, l: &Rc<Layer>, r: Rect, held: bool, n
     let clip = if l.clip { 14.0 } else { 0.0 };
     if l.clip { CLIP.paint(&p, pos2(r.left() + 6.0, r.center().y), 13.0, false, t.dim); }
     let th = Rect::from_min_size(pos2(r.left() + clip, r.center().y - 16.0), vec2(32.0, 32.0));
-    checks(&p, th, 6.0);
-    if let Some(tex) = thumb(ui.ctx(), st, l) { let s = st.size(); let s = vec2(s.x, s.y) * (32.0 / s.max_element()); p.image(tex.id(), Rect::from_center_size(th.center(), s), Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), Color32::from_white_alpha(if shown { 255 } else { 90 })); }
+    if l.adjustment().is_some() {
+        p.rect_filled(th,6.0,t.raised);
+        TUNE.paint(&p,th.center(),19.0,false,if shown {t.text} else {t.dim});
+    } else {
+        checks(&p, th, 6.0);
+        if let Some(tex) = thumb(ui.ctx(), st, l) { let s = st.size(); let s = vec2(s.x, s.y) * (32.0 / s.max_element()); p.image(tex.id(), Rect::from_center_size(th.center(), s), Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), Color32::from_white_alpha(if shown { 255 } else { 90 })); }
+    }
     round_corners(&p, th, 6.0, if held { t.hover } else { t.panel.lerp_to_gamma(t.raised, 0.6 * h).lerp_to_gamma(t.hover, k) });
     let mut right = r.right() - 28.0;
     let eye = ui.interact(Rect::from_center_size(pos2(r.right() - 13.0, r.center().y), vec2(26.0, 30.0)), id.with("eye"), Sense::click());
@@ -409,7 +488,7 @@ fn layer_row(ui: &mut Ui, st: &mut Studio, l: &Rc<Layer>, r: Rect, held: bool, n
     eye.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tr(if l.mask_of.is_some() { "Enable or disable mask" } else { "Show or hide" })));
     let eye = eye.on_hover_text(tr(if l.mask_of.is_some() { "Enable or disable mask" } else { "Show or hide" }));
     if eye.clicked() { let v = !l.visible; st.again = None; st.layer(l.id, "Show or hide", |l| l.visible = v); st.again = None; }
-    let sign = match l.kind { Kind::Vector(_) => Some(SHAPES), Kind::Sticker(_) => Some(STICKER), Kind::Paint => None };
+    let sign = match l.kind { Kind::Vector(_) => Some(SHAPES), Kind::Sticker(_) => Some(STICKER), Kind::Paint | Kind::Adjustment(_) => None };
     for s in [l.lock.then_some(LOCK), sign].into_iter().flatten() { s.paint(&p, pos2(right - 6.0, r.center().y), 13.0, false, t.dim); right -= 18.0; }
     let edit = id.with("name");
     let tx = th.right() + 9.0;
@@ -420,11 +499,13 @@ fn layer_row(ui: &mut Ui, st: &mut Studio, l: &Rc<Layer>, r: Rect, held: bool, n
         if !e.has_focus() && !e.lost_focus() { e.request_focus(); }
         if e.lost_focus() { ui.data_mut(|d| d.remove::<String>(edit)); let s = s.trim().to_string(); if !s.is_empty() && s != l.name && !ui.input(|i| i.key_pressed(egui::Key::Escape)) { st.again = None; st.layer(l.id, "Rename", |l| l.name = s); st.again = None; } } else { ui.data_mut(|d| d.insert_temp(edit, s)); }
     } else {
-        let two = l.mat.on;
+        let effect = l.adjustment().map(|a|tr(a.name()));
+        let sub = if l.mat.on { Some(tr(stock::STUFF[(l.mat.preset as usize).saturating_sub(1).min(15)].name)) } else { effect.filter(|n|*n != l.name) };
+        let two = sub.is_some();
         let c = if shown { t.text } else { t.dim };
         let q = p.with_clip_rect(name.expand2(vec2(0.0, 8.0)).intersect(p.clip_rect()));
         q.text(pos2(tx, r.center().y - if two { 7.0 } else { 0.0 }), Align2::LEFT_CENTER, &l.name, if on { bold(12.5) } else { font(12.5) }, c);
-        if two { q.text(pos2(tx, r.center().y + 8.0), Align2::LEFT_CENTER, tr(stock::STUFF[(l.mat.preset as usize).saturating_sub(1).min(15)].name), font(10.5), t.dim); }
+        if let Some(sub)=sub { q.text(pos2(tx, r.center().y + 8.0), Align2::LEFT_CENTER, sub, font(10.5), t.dim); }
     }
     resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, on, &l.name));
     if resp.clicked() { st.pick_layer(l.id); }
@@ -442,6 +523,7 @@ fn layer_menu(ui: &mut Ui, st: &mut Studio, l: &Rc<Layer>) {
         if done { ui.close(); }
         return;
     }
+    ui.menu_button(tr("New adjustment layer"),|ui| adjustment_choices(ui,st));
     if st.engine.state.mask_for(id).is_none() {
         if item(ui, Some(GRAY), tr("Add layer mask"), "").clicked() { st.add_layer_mask(id); done = true; }
     } else if item(ui, Some(GRAY), tr("Edit layer mask"), "").clicked() { st.add_layer_mask(id); done = true; }
@@ -457,10 +539,10 @@ fn layer_menu(ui: &mut Ui, st: &mut Studio, l: &Rc<Layer>) {
     rule(ui);
     if item(ui, Some(COPY), tr("Duplicate layer"), "Ctrl+J").clicked() { st.copy_layer(id); done = true; }
     if ui.add_enabled_ui(st.can_merge(id), |ui| item(ui, Some(MERGE), tr("Merge down"), "Ctrl+M")).inner.clicked() { st.merge(id); done = true; }
-    if !matches!(l.kind, Kind::Paint) && item(ui, Some(BRUSH), tr("Convert to paint"), "").on_hover_text(tr("Lets you paint and erase on it, but its shapes can no longer be edited")).clicked() { st.to_paint(id); done = true; }
+    if matches!(l.kind, Kind::Vector(_) | Kind::Sticker(_)) && item(ui, Some(BRUSH), tr("Convert to paint"), "").on_hover_text(tr("Lets you paint and erase on it, but its shapes can no longer be edited")).clicked() { st.to_paint(id); done = true; }
     if item(ui, Some(PEN_), tr("Rename"), "").clicked() { ui.data_mut(|d| d.insert_temp(Id::unique(("layer", id)).with("name"), l.name.clone())); done = true; }
     rule(ui);
-    if item_on(ui, Some(CLIP), tr("Clip to layer below"), "", l.clip).on_hover_text(tr("Shows only where the layer below has paint")).clicked() { let v = !l.clip; st.again = None; st.layer(id, "Clip to layer below", |l| l.clip = v); st.again = None; done = true; }
+    if l.adjustment().is_none() && item_on(ui, Some(CLIP), tr("Clip to layer below"), "", l.clip).on_hover_text(tr("Shows only where the layer below has paint")).clicked() { let v = !l.clip; st.again = None; st.layer(id, "Clip to layer below", |l| l.clip = v); st.again = None; done = true; }
     if matches!(l.kind, Kind::Paint) && item_on(ui, Some(LOCK), tr("Lock transparency"), "", l.lock).on_hover_text(tr("Paint only where this layer already has paint")).clicked() { let v = !l.lock; st.again = None; st.layer(id, "Lock transparency", |l| l.lock = v); st.again = None; done = true; }
     rule(ui);
     if ui.add_enabled_ui(st.can_drop_layer(id), |ui| item(ui, Some(TRASH), tr("Delete layer"), "")).inner.clicked() { st.drop_layer(id); done = true; }

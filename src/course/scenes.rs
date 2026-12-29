@@ -85,6 +85,78 @@ pub fn draw(name: &str, b: &Bag, s: &mut Stage<'_>) -> f32 {
             s.seg(vec2(775., 370.), vec2(815., 370.), 5., GREY);
             8.2
         }
+        "softgradient" => {
+            // Two different distances make two different kinds of transition.
+            let warm = Color32::from_rgb(245, 209, 123);
+            let cool = Color32::from_rgb(47, 71, 130);
+            let rect = |a: Vec2, z: Vec2, c: Color32| s.p.rect_filled(egui::Rect::from_min_max((s.to)(a), (s.to)(z)), 0., c);
+            let end = 290. + 205. * go(t, 0.7, 2.8);
+            s.text(vec2(290., 105.), say2("Linear", "Tuyến tính"), 28., INK);
+            let mut m = egui::Mesh::default();
+            let xs = [80., 135., end, 500.];
+            let colors = [warm, warm, cool, cool];
+            for (x, c) in xs.into_iter().zip(colors) {
+                m.colored_vertex((s.to)(vec2(x, 205.)), c);
+                m.colored_vertex((s.to)(vec2(x, 490.)), c);
+            }
+            for i in 0..3 { let k = i * 2; m.add_triangle(k, k + 1, k + 2); m.add_triangle(k + 1, k + 3, k + 2); }
+            s.p.add(egui::Shape::mesh(m));
+            s.seg(vec2(135., 347.), vec2(end, 347.), 3., PAPER);
+            s.dot(vec2(135., 347.), 10., PAPER);
+            s.dot(vec2(end, 347.), 10., PAPER);
+            s.dot(vec2(135., 347.), 5., INK);
+            s.dot(vec2(end, 347.), 5., INK);
+            s.text(vec2(290., 555.), say2("Longer means softer", "Kéo dài thì chuyển dịu"), 22., BLUE);
+
+            s.text(vec2(910., 105.), say2("Radial", "Tỏa tròn"), 28., INK);
+            rect(vec2(675., 205.), vec2(1145., 490.), cool);
+            let c = vec2(910., 347.);
+            let radius = 64. + 75. * go(t, 3.3, 5.5);
+            for i in (1..=48).rev() {
+                let part = i as f32 / 48.;
+                s.dot(c, radius * part, warm.lerp_to_gamma(cool, part));
+            }
+            s.seg(c, c + vec2(radius, 0.), 3., PAPER);
+            s.dot(c, 10., PAPER);
+            s.dot(c + vec2(radius, 0.), 10., PAPER);
+            s.dot(c, 5., INK);
+            s.dot(c + vec2(radius, 0.), 5., INK);
+            s.text(vec2(910., 555.), say2("Light falls away from a point", "Ánh sáng dịu dần từ một điểm"), 21., BLUE);
+            s.text(vec2(600., 665.), say2("The distance, not the number of strokes, shapes the transition.", "Khoảng cách quyết định độ chuyển, không phải số nét."), 21., INK);
+            7.4
+        }
+        "adjustcolour" => {
+            // The same painted objects remain underneath an editable color effect.
+            let cold = [Color32::from_rgb(73, 125, 198), Color32::from_rgb(47, 76, 128), Color32::from_rgb(166, 205, 238)];
+            let warm = [Color32::from_rgb(202, 124, 68), Color32::from_rgb(133, 69, 48), Color32::from_rgb(251, 209, 162)];
+            let shift = go(t, 1.5, 3.5) * (1. - go(t, 5.5, 7.0));
+            let cup = |x: f32, palette: [Color32; 3]| {
+                let rect = |a: Vec2, z: Vec2, c: Color32| s.p.rect_filled(egui::Rect::from_min_max((s.to)(a), (s.to)(z)), 14. * s.k, c);
+                // three tones of a cup stay fixed while the color changes.
+                s.p.circle_stroke((s.to)(vec2(x + 115., 343.)), 65. * s.k, egui::Stroke::new(25. * s.k, palette[0]));
+                rect(vec2(x - 130., 245.), vec2(x + 105., 470.), palette[0]);
+                rect(vec2(x + 46., 245.), vec2(x + 105., 470.), palette[1]);
+                rect(vec2(x - 102., 268.), vec2(x - 78., 438.), palette[2]);
+            };
+            s.text(vec2(240., 125.), say2("Original paint", "Tranh gốc"), 27., INK);
+            cup(225., cold);
+            s.text(vec2(240., 545.), say2("Unchanged", "Không đổi"), 23., BLUE);
+            s.text(vec2(600., 125.), say2("Adjustment layer", "Lớp điều chỉnh"), 25., INK);
+            let card = egui::Rect::from_min_max((s.to)(vec2(475., 236.)), (s.to)(vec2(730., 462.)));
+            s.p.rect_filled(card, 12. * s.k, see(INK, 0.08));
+            s.text(vec2(600., 272.), say2("Hue", "Sắc màu"), 22., INK);
+            s.seg(vec2(513., 323.), vec2(687., 323.), 8., GREY);
+            s.dot(vec2(513. + 174. * shift, 323.), 13., BLUE);
+            s.text(vec2(600., 397.), if t < 5.5 { say2("Effect on", "Hiện hiệu ứng") } else { say2("Effect off", "Ẩn hiệu ứng") }, 22., INK);
+            s.seg(vec2(411., 350.), vec2(458., 350.), 4., GREY);
+            s.seg(vec2(743., 350.), vec2(790., 350.), 4., GREY);
+            let after = std::array::from_fn(|i| cold[i].lerp_to_gamma(warm[i], shift));
+            s.text(vec2(995., 125.), say2("What you see", "Kết quả hiển thị"), 27., INK);
+            cup(980., after);
+            s.text(vec2(995., 545.), if t < 5.5 { say2("New mood, same shapes", "Đổi tông, giữ hình") } else { say2("Back to the original", "Trở về màu gốc") }, 21., BLUE);
+            s.text(vec2(600., 660.), say2("Change the effect, not the original pixels.", "Chỉnh hiệu ứng, không sửa pixel gốc."), 24., INK);
+            8.2
+        }
         "tablet" => {
             let round = |c: Vec2, h: Vec2| { let r = 22.0; let mut v: Vec<Vec2> = (0..=36).map(|i| { let q = (i / 9).min(3); let a = -PI * 0.5 + (i - q) as f32 / 8.25 * PI * 0.5; let k = [vec2(1., -1.), vec2(1., 1.), vec2(-1., 1.), vec2(-1., -1.)][q]; let a = if i == 36 { PI * 1.5 } else { -PI * 0.5 + (q as f32 + (i % 9) as f32 / 8.0) * PI * 0.5 + 0.0 * a }; c + k * (h - r) + Vec2::from_angle(a) * r }).collect(); v.push(v[0]); v };
             let (sc, tb) = ((vec2(600., 260.), vec2(330., 190.)), (vec2(600., 650.), vec2(170., 98.)));

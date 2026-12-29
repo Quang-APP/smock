@@ -8,6 +8,23 @@ pub struct Thumb { pub tex: egui::TextureHandle, pub of: usize, pub at: Instant 
 
 impl Studio {
     pub fn add_layer(&mut self) { self.settle_down(); let n = self.engine.state.layers.len() + 1; self.engine.change("New layer", |s| { s.add(format!("{} {n}", tr("Layer"))); }); }
+    pub fn add_adjustment(&mut self, value: Adjustment) {
+        if !value.valid() { return; }
+        self.settle_down(); self.shape = None;
+        if self.tracing { self.go(Tool::Brush); }
+        self.engine.change("New adjustment layer", |s| { s.add_adjustment(tr(value.name()), value); });
+        let full=self.engine.state.mesh.is_some() || self.engine.state.layers.iter().any(|l|l.mat.on);
+        self.engine.pipes.prepare_adjust(full);
+    }
+    pub fn change_adjustment(&mut self, id: u32, value: Adjustment, dragging: bool) {
+        if !value.valid() || self.engine.state.index(id).and_then(|i|self.engine.state.layers[i].adjustment()).is_none_or(|a|a==value) { return; }
+        if self.engine.lifted() { self.settle_down(); }
+        let label = "Adjustment layer";
+        self.engine.adjust(label, dragging && self.again == Some(label), |s| {
+            if let Some(l)=s.edit(id) { l.kind=Kind::Adjustment(value); }
+        });
+        self.again = if dragging { Some(label) } else { None };
+    }
     pub fn can_drop_layer(&self, id: u32) -> bool { self.engine.state.index(id).is_some_and(|i| self.engine.state.layers[i].mask_of.is_some() || self.engine.state.paint_count() > 1) }
     pub fn drop_layer(&mut self, id: u32) {
         if !self.can_drop_layer(id) { return; }
@@ -68,7 +85,7 @@ impl Studio {
     }
     pub fn can_merge(&self, id: u32) -> bool {
         let s = &self.engine.state;
-        s.index(id).is_some_and(|i| i > 0 && { let (a, b) = (&s.layers[i], &s.layers[i - 1]); matches!(b.kind, Kind::Paint) && (!a.mat.on || a.mat == b.mat) && a.visible && b.visible && a.group.is_none() && b.group.is_none() && a.mask_of.is_none() && b.mask_of.is_none() && s.mask_for(a.id).is_none() && s.mask_for(b.id).is_none() })
+        s.index(id).is_some_and(|i| i > 0 && { let (a, b) = (&s.layers[i], &s.layers[i - 1]); matches!(b.kind, Kind::Paint) && a.adjustment().is_none() && (!a.mat.on || a.mat == b.mat) && a.visible && b.visible && a.group.is_none() && b.group.is_none() && a.mask_of.is_none() && b.mask_of.is_none() && s.mask_for(a.id).is_none() && s.mask_for(b.id).is_none() })
     }
     pub fn merge(&mut self, id: u32) {
         self.settle_down();
@@ -89,9 +106,12 @@ impl Studio {
         self.engine.change("Merge", |s| { s.layers.remove(i); let l = Rc::make_mut(&mut s.layers[i - 1]); l.cels = cels; s.active = l.id; });
     }
     /// Shapes or a sticker become ordinary paint.
-    pub fn to_paint(&mut self, id: u32) { self.settle_down(); self.shape = None; self.engine.change("Convert to paint", |s| if let Some(l) = s.edit(id) { l.kind = Kind::Paint; }); }
+    pub fn to_paint(&mut self, id: u32) {
+        if self.engine.state.index(id).is_some_and(|i| self.engine.state.layers[i].adjustment().is_some()) { return; }
+        self.settle_down(); self.shape = None; self.engine.change("Convert to paint", |s| if let Some(l) = s.edit(id) { l.kind = Kind::Paint; });
+    }
     pub fn set_material(&mut self, id: u32, i: Option<usize>) {
-        if self.engine.state.index(id).is_some_and(|i| self.engine.state.layers[i].mask_of.is_some()) { return; }
+        if self.engine.state.index(id).is_some_and(|i| self.engine.state.layers[i].mask_of.is_some() || self.engine.state.layers[i].adjustment().is_some()) { return; }
         self.again = None;
         let mat = i.map_or(Material::default(), |i| stock::STUFF[i].mat);
         let Some(l) = self.engine.state.layers.iter().find(|l| l.id == id).cloned() else { return };
@@ -133,7 +153,7 @@ impl Studio {
             match &mut n.kind {
                 Kind::Vector(v) => for s in Rc::make_mut(v) { let (c, half, a) = (Vec2::from(s.c), Vec2::from(s.half), s.angle); if scale { s.width *= k.min_element(); s.place(c * k, half * k, a); } else { s.place(c + off, half, a); } },
                 Kind::Sticker(s) => if let Place::Flat { x, y, w, h, .. } = &mut Rc::make_mut(s).place { if scale { *x *= k.x; *y *= k.y; *w *= k.x; *h *= k.y; } else { *x += off.x; *y += off.y; } },
-                Kind::Paint => {}
+                Kind::Paint | Kind::Adjustment(_) => {}
             }
             if !paint { continue; }
             let first = match l.cels.first() { Some(Cel::Solid(c)) if l.cels.iter().all(|x| matches!(x, Cel::Solid(d) if d == c)) => Some(*c), _ => None };
@@ -144,7 +164,7 @@ impl Studio {
             Rc::make_mut(&mut next.layers[i]).cels = cels;
         }
         self.engine.change("Resize", |s| *s = next);
-        let ids: Vec<u32> = self.engine.state.layers.iter().filter(|l| !matches!(l.kind, Kind::Paint)).map(|l| l.id).collect();
+        let ids: Vec<u32> = self.engine.state.layers.iter().filter(|l| matches!(l.kind, Kind::Vector(_) | Kind::Sticker(_))).map(|l| l.id).collect();
         for id in ids {
             match self.engine.state.layers[self.engine.state.index(id).unwrap()].kind.clone() {
                 Kind::Vector(v) => { let mut c = vec![Cel::Empty; next_count(w, h)]; vector::raster(&self.engine.pool, &self.engine.state, &v, &mut c, None); self.engine.state.edit(id).unwrap().cels = Rc::new(c); }
@@ -209,7 +229,7 @@ impl Studio {
         let cels = Rc::new(self.engine.cels_from(&px));
         self.engine.change("Shade creases", |s| {
             let old = s.active;
-            if let Some(l) = s.layers.iter_mut().find(|l| l.name == tr("Crease shading")) { Rc::make_mut(l).cels = cels; return; }
+            if let Some(l) = s.layers.iter_mut().find(|l| l.name == tr("Crease shading") && matches!(l.kind,Kind::Paint) && l.mask_of.is_none()) { Rc::make_mut(l).cels = cels; return; }
             s.active = s.layers.last().map_or(0, |l| l.id);
             let l = s.add(tr("Crease shading"));
             (l.cels, l.blend, l.opacity) = (cels, Blend::Multiply, 0.75);

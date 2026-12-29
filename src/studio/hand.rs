@@ -20,9 +20,11 @@ pub enum Drag {
     None,
     Stroke { model: bool, erase: bool, tool: Option<Tool> },
     Pan, Turn, Orbit, Shift, Zoom,
+    Gradient { start: bool, offset: Vec2 },
     /// The brush's width, by moving sideways.
     Size { from: f32, x: f32 },
     Pick,
+    Symmetry { grip: super::symmetry::Grip, before: Option<Vec2>, offset: Vec2 },
     /// The other button is down: held and moved it picks, let go at once it brings the colours.
     Ask(Vec2),
     Scene { part: super::scene::Part, from: Rc<super::scene::Scene>, at: Vec2, again: bool },
@@ -66,7 +68,7 @@ impl Hand {
     /// What is being dragged, for measuring.
     pub fn doing(&self) -> &'static str {
         match self.drag {
-            Drag::None => "", Drag::Stroke { .. } => "stroke", Drag::Pan => "pan", Drag::Turn => "turn", Drag::Orbit | Drag::Shift | Drag::Zoom => "model view", Drag::Size { .. } | Drag::Pick | Drag::Ask(_) | Drag::Handle => "other", Drag::Scene { .. } => "solid",
+            Drag::Gradient { .. } => "gradient", Drag::None => "", Drag::Stroke { .. } => "stroke", Drag::Pan => "pan", Drag::Turn => "turn", Drag::Orbit | Drag::Shift | Drag::Zoom => "model view", Drag::Size { .. } | Drag::Pick | Drag::Ask(_) | Drag::Handle => "other", Drag::Scene { .. } => "solid", Drag::Symmetry { .. } => "symmetry",
             Drag::Rect(..) | Drag::Lasso(..) => "select", Drag::Box { .. } => "box", Drag::New { .. } | Drag::Free(_) => "new shape", Drag::Node { .. } => "point", Drag::Sticker { .. } | Drag::StickerSize { .. } | Drag::StickerNew { .. } => "sticker",
         }
     }
@@ -98,7 +100,7 @@ impl Studio {
         let b = self.brush();
         let r = b.size * 0.5;
         if let Some((_, x)) = self.hand.sizing { let at = vec2(x, at.y); return self.ring_at(at, r, b.tip); }
-        if !self.paints() || !matches!(self.hand.drag, Drag::None | Drag::Stroke { .. }) || self.hand.space || self.hand.mods.alt { return None; }
+        if !self.paints() || !matches!(self.hand.drag, Drag::None | Drag::Stroke { .. }) || self.hand.space || self.hand.mods.alt || self.symmetry_grip(at).is_some() { return None; }
         self.ring_at(at, r, b.tip)
     }
     fn ring_at(&self, at: Vec2, r: f32, tip: Tip) -> Option<(Vec2, f32, u32)> {
@@ -151,10 +153,17 @@ impl Studio {
             self.pick(at);
             return;
         }
+        if b == Button::Main && let Some(grip) = self.symmetry_grip(at) {
+            let size=self.size();
+            let offset=self.engine.mirror.center(size)-self.to_sheet(at);
+            self.hand.drag=Drag::Symmetry{grip,before:self.engine.mirror.origin,offset};
+            return;
+        }
         match self.tool {
             _ if rubber => self.begin_stroke(at, p, t, Some(Tool::Eraser)),
             Tool::Brush | Tool::Eraser | Tool::Blend => self.begin_stroke(at, p, t, None),
             Tool::Pick => {}
+            Tool::Gradient => self.gradient_press(at),
             Tool::Guide => if space { self.hand.drag = Drag::Orbit } else { self.press_scene(at) },
             Tool::Fill => if space && self.aim(at).is_none() { self.hand.drag = Drag::Orbit } else { self.settle_down(); self.fill_at(at, m.ctrl) },
             Tool::Select => {
@@ -169,6 +178,7 @@ impl Studio {
         let model = self.over_space(at);
         if model && self.aim(at).is_none() { self.hand.drag = Drag::Orbit; return; }
         if !self.engine.state.layer().is_some_and(|l| l.visible) && !self.engine.state.layers.is_empty() { self.say(tr("This layer is hidden. Show it or pick another one")); return; }
+        if self.engine.state.layer().is_some_and(|l| l.adjustment().is_some()) { self.say(tr("Choose a paint layer, or edit the adjustment's mask.")); return; }
         self.settle_down();
         let back = tool.map(|n| std::mem::replace(&mut self.tool, n));
         let b = *self.brush();
@@ -358,7 +368,9 @@ impl Studio {
         match &mut drag {
             Drag::None => {}
             Drag::Stroke { .. } => { let p = self.pressure(p); self.rail(Touch { at, p, t }); }
+            Drag::Gradient { start, offset } => self.gradient_moved(*start,*offset,at),
             Drag::Ask(from) => if from.distance(at) > 8.0 * self.scale { drag = Drag::Pick; self.pick(at); },
+            Drag::Symmetry { grip, offset, .. } => self.shift_symmetry(*grip, at, *offset),
             Drag::Scene { part, from, at: start, again } => *again = self.drag_scene(*part, from, *start, at, *again),
             Drag::Pan => self.sheet.pan += by,
             Drag::Turn => if let Some(a) = self.sheet_area { let m = vec2(a[0] + a[2] * 0.5, a[1] + a[3] * 0.5); let d = (at - m).to_angle() - (at - by - m).to_angle(); self.sheet.turn_at(a, m, wrap(d)); },
@@ -421,6 +433,7 @@ impl Studio {
         self.hand.quiet_since = Instant::now();
         if let Some(c) = &mut self.class { c.release(); return; }
         match std::mem::take(&mut self.hand.drag) {
+            Drag::Gradient { start, offset } => self.gradient_released(start,offset,at),
             Drag::Ask(at) => self.quick = Some(crate::ui::quick::Quick::new(at)),
             Drag::Stroke { model, tool, .. } => {
                 self.rail_end();
@@ -449,11 +462,16 @@ impl Studio {
     }
     /// Escape, or the window lost the pen: as if it had not been pressed.
     pub fn cancel(&mut self) -> bool {
+        if self.cancel_gradient() { return true; }
         if let Some((from, _)) = self.hand.sizing.take() { self.brush_mut().size = from; return true; }
         self.hand.touches.clear();
         self.hand.rail = None;
         let had = self.hand.busy();
-        if let Drag::Stroke { tool, .. } = std::mem::take(&mut self.hand.drag) { self.engine.stroke_cancel(); if let Some(t) = tool { self.tool = t; } }
+        match std::mem::take(&mut self.hand.drag) {
+            Drag::Stroke { tool, .. } => { self.engine.stroke_cancel(); if let Some(t) = tool { self.tool = t; } }
+            Drag::Symmetry { before, .. } => self.engine.mirror.origin=before,
+            _ => {}
+        }
         had
     }
     /// Gives the engine what the hand did since the last picture.

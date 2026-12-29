@@ -49,7 +49,9 @@ fn over(ui: &mut Ui, st: &mut Studio, area: Rect, k: f32) {
     let mouse = st.hand.at.map(at);
     let hot = |c: Pos2| mouse.is_some_and(|m| m.distance(c) < 10.0);
 
+    if st.tool == Tool::Gradient { super::gradient::overlay(&sheet,st,k); }
     helpers(&sheet, st, &at, k, mouse);
+    symmetry(&sheet, st, &at);
     match &st.hand.drag {
         Drag::Rect(a, b, _) => line(&p, vec![at(*a), at(glam::vec2(b.x, a.y)), at(*b), at(glam::vec2(a.x, b.y))], true),
         Drag::Lasso(v, _) => line(&p, v.iter().map(|v| at(*v)).collect(), true),
@@ -99,6 +101,52 @@ fn over(ui: &mut Ui, st: &mut Studio, area: Rect, k: f32) {
     // The new width is shown in numbers while it changes.
     if (st.hand.sizing.is_some()) && let Some((c, r, _)) = st.ring() { let c = at(c); tag(&p, c + vec2(0.0, -(r / k) - 18.0), &format!("{:.0}", st.brush().size)); }
 }
+/// Symmetry uses the same document-space pivot as the engine. Lines are
+/// passive; the small grips alone can change the guides.
+fn symmetry(p: &egui::Painter, st: &Studio, at: &dyn Fn(Vec2) -> Pos2) {
+    let Some(g)=st.symmetry_guides() else{return};
+    let m=st.engine.mirror;
+    let size=st.size();
+    let c=m.center(size);
+    let col=Color32::from_rgb(82,171,232);
+    let line=|a:Vec2,b:Vec2,alpha:f32|{
+        let l=[at(a),at(b)];
+        p.line_segment(l,Stroke::new(2.4,Color32::from_black_alpha((100.*alpha) as u8)));
+        p.line_segment(l,Stroke::new(1.0,col.gamma_multiply(alpha)));
+    };
+    // Radial spokes stop at the paper's own edges, even on a rotated view.
+    if m.turns>1 {
+        for i in 0..m.turns.min(16) {
+            let d=Vec2::from_angle(i as f32*std::f32::consts::TAU/m.turns.min(16) as f32);
+            let length=|p:f32,d:f32,max:f32| if d>1e-6{(max-p)/d}else if d< -1e-6{-p/d}else{f32::INFINITY};
+            let f=length(c.x,d.x,size.x).min(length(c.y,d.y,size.y)).max(0.);
+            if f.is_finite(){line(st.from_sheet(c),st.from_sheet(c+d*f),0.36);}
+        }
+    }
+    let held=if let Drag::Symmetry{grip,..}=st.hand.drag{Some(grip)}else{None};
+    use crate::studio::symmetry::Grip;
+    for (axis,kind) in [(g.x,Grip::X),(g.y,Grip::Y)] {
+        if let Some(a)=axis {
+            line(a.line[0],a.line[1],0.85);
+            let q=at(a.grip);
+            let r=if held==Some(kind){8.5}else{7.};
+            p.circle(q,r,col,Stroke::new(1.4,Color32::from_white_alpha(230)));
+            p.circle_stroke(q,r+1.2,Stroke::new(1.0,Color32::from_black_alpha(160)));
+            // Opposed marks indicate the movement direction in transformed screen space.
+            let d=if kind==Grip::X{Vec2::X}else{Vec2::Y};
+            let v=(st.from_sheet(c+d)-st.from_sheet(c)).normalize_or_zero();
+            let v=egui::vec2(v.x,v.y);
+            p.line_segment([q-v*3.0,q+v*3.0],Stroke::new(1.6,Color32::WHITE));
+        }
+    }
+    if let Some(c)=g.pivot {
+        let q=at(c);let r=if held==Some(Grip::Pivot){9.}else{7.5};
+        p.circle(q,r,col,Stroke::new(1.4,Color32::WHITE));
+        p.circle_stroke(q,r+1.2,Stroke::new(1.0,Color32::from_black_alpha(160)));
+        for d in [vec2(4.,0.),vec2(0.,4.)] {p.line_segment([q-d,q+d],Stroke::new(1.6,Color32::WHITE));}
+    }
+}
+
 /// The grid of the reference pictures, and the perspective.
 fn helpers(p: &egui::Painter, st: &Studio, at: &dyn Fn(Vec2) -> Pos2, k: f32, mouse: Option<Pos2>) {
     let ctx = p.ctx().clone();
@@ -184,17 +232,19 @@ pub fn cursor(st: &Studio) -> Option<winit::cursor::CursorIcon> {
         Drag::Zoom => return Some(C::ZoomIn),
         Drag::Stroke { .. } => return None,
         Drag::Pick => return Some(C::Crosshair),
-        Drag::Scene { .. } => return Some(C::Grabbing),
+        Drag::Gradient { .. } | Drag::Scene { .. } | Drag::Symmetry { .. } => return Some(C::Grabbing),
         Drag::Box { grip, .. } => return Some(grip_cursor(st, *grip)),
         Drag::Sticker { .. } => return Some(C::Grabbing),
         _ => {}
     }
     if st.hand.space { return Some(C::Grab); }
     if st.hand.mods.alt && (st.paints() || st.tool == Tool::Fill) { return Some(C::Crosshair); }
+    if st.symmetry_grip(at).is_some() { return Some(C::Grab); }
     let off = space && st.aim(at).is_none();
     Some(match st.tool {
         Tool::Brush | Tool::Eraser | Tool::Blend => return if off { Some(C::Grab) } else { None },
         Tool::Fill => if off { C::Grab } else { C::Crosshair },
+        Tool::Gradient => if space { C::Grab } else if st.gradient_handle(at).is_some() { C::Move } else { C::Crosshair },
         Tool::Pick => C::Crosshair,
         Tool::Guide => { use crate::studio::scene::Part as P; if space { C::Grab } else if st.signs().iter().any(|s| s.1.distance(at) < 18.0 * st.scale) { C::Pointer } else { match st.part_at(at) { Some(P::Point(_) | P::Body(_)) => C::Move, Some(P::Horizon) => C::NsResize, Some(P::Side(1, _)) => C::NsResize, Some(P::Side(..)) => C::EwResize, Some(P::Turn(_)) => C::Alias, None => C::Grab } } }
         Tool::Select => if off && st.set.sel == SelKind::Wand { C::Grab } else { C::Crosshair },

@@ -518,6 +518,7 @@ impl App {
         }
         if e.logical_key == Key::Named(NamedKey::F11) && down && !e.repeat { self.full_screen(); return; }
         if self.st.dialog.is_some() { self.touch(); return; }
+        if e.logical_key == Key::Named(NamedKey::F1) && down && !e.repeat && !ctrl { self.st.dialog=Some(crate::studio::Dialog::Keys); return; }
         if self.st.class.is_some() && self.st.doc.is_none() && !(ctrl && matches!(e.key_without_modifiers.as_ref(), Key::Character("q" | "w" | ","))) { class_key(&mut self.st, &e, ctrl, shift); self.touch(); return; }
         let s = &mut self.st;
         if e.physical_key == PhysicalKey::Code(KeyCode::Space) { if s.doc.is_some() { s.hand.space = down; } return; }
@@ -554,7 +555,6 @@ impl App {
             }
             return;
         }
-        if e.logical_key == Key::Named(NamedKey::F1) { s.dialog = Some(crate::studio::Dialog::Keys); return; }
         if s.doc.is_none() { return; }
         if let PhysicalKey::Code(c) = e.physical_key { match c {
             KeyCode::Numpad1 => return ui::bar::look(s, 0.0, 0.0), KeyCode::Numpad3 => return ui::bar::look(s, 90.0, 0.0), KeyCode::Numpad7 => return ui::bar::look(s, 0.0, 88.9),
@@ -568,20 +568,20 @@ impl App {
                 if s.tool == Tool::Guide && s.block.take().is_some() { return; }
                 if s.hand.curve.is_some() { s.hand.curve = None; } else if s.tracing { s.go(Tool::Brush); } else if s.engine.lifted() { s.undo(); } else if s.armed.take().is_some() {} else if s.shape.take().is_some() { s.nodes = false; } else if s.engine.state.sel.is_some() { s.select(None); } else if s.zen { s.zen = false; }
             }
-            Key::Named(NamedKey::Enter) => { if s.hand.curve.is_some() { s.end_curve(); } else if s.engine.lifted() || s.tracing { s.go(Tool::Brush); } }
+            Key::Named(NamedKey::Enter) => { if s.tool == Tool::Gradient { if s.apply_gradient() { self.painting = None; } } else if s.hand.curve.is_some() { s.end_curve(); } else if s.engine.lifted() || s.tracing { s.go(Tool::Brush); } }
             Key::Named(NamedKey::Tab) => if !e.repeat { s.zen = !s.zen; },
             Key::Named(NamedKey::Delete | NamedKey::Backspace) => s.delete_part(),
             Key::Named(n @ (NamedKey::ArrowLeft | NamedKey::ArrowRight | NamedKey::ArrowUp | NamedKey::ArrowDown)) => { let d = match n { NamedKey::ArrowLeft => vec2(-1.0, 0.0), NamedKey::ArrowRight => vec2(1.0, 0.0), NamedKey::ArrowUp => vec2(0.0, -1.0), _ => vec2(0.0, 1.0) } * if shift { 10.0 } else { 1.0 }; if let Some(mut f) = s.box_now() { f.c += d; s.place(f, e.repeat); } }
             Key::Character(c) => match c.to_lowercase().as_str() {
-                "b" => s.go(Tool::Brush), "e" => s.go(Tool::Eraser), "s" => s.go(Tool::Blend), "g" => s.go(Tool::Fill), "i" => s.go(Tool::Pick), "m" => s.go(Tool::Select), "v" => s.go(Tool::Move), "u" => s.go(Tool::Shape), "k" => s.go(Tool::Sticker), "p" => s.go(Tool::Guide),
+                "b" => s.go(Tool::Brush), "e" => s.go(Tool::Eraser), "s" => s.go(Tool::Blend), "g" => s.go(Tool::Fill), "d" => s.gradient_tool(), "i" => s.go(Tool::Pick), "m" => s.go(Tool::Select), "v" => s.go(Tool::Move), "u" => s.go(Tool::Shape), "k" => s.go(Tool::Sticker), "p" => s.go(Tool::Guide),
                 "c" => if !e.repeat { if s.quick.is_some() { s.shut_quick(); } else { s.quick = Some(ui::quick::Quick::new(self.at)); } },
                 "[" | "," => s.step_size(false), "]" | "." => s.step_size(true),
                 "f" => if !e.repeat { s.start_sizing() },
-                "x" => ui::side::swap(s),
-                "h" => { let m = &mut s.engine.mirror; m.x = !m.x; let t = if m.x { crate::i18n::tr("Symmetry on") } else { crate::i18n::tr("Symmetry off") }; s.say(t); }
-                "l" => s.next_look(),
-                "w" => s.wire = !s.wire,
-                "r" => s.toggle_refs(),
+                "x" => if !e.repeat { if s.tool == Tool::Gradient { s.swap_gradient_colors(); } else { ui::side::swap(s); } },
+                "h" => if !e.repeat && !s.hand.busy() { let m = &mut s.engine.mirror; m.x = !m.x; let t = if m.x { crate::i18n::tr("Left/right symmetry on") } else { crate::i18n::tr("Left/right symmetry off") }; s.say(t); }
+                "l" => if !e.repeat { s.next_look(); },
+                "w" => if !e.repeat { s.wire = !s.wire; },
+                "r" => if !e.repeat { s.toggle_refs(); },
                 "0" => s.fit(true),
                 "=" | "+" | "-" => { let (at, by) = (self.at, if c == "-" { -2.0 } else { 2.0 }); s.wheel(at, Vec2::new(0.0, by), false); }
                 d if d.len() == 1 && ("1"..="8").contains(&d) => { s.set.kind = d.parse::<usize>().unwrap() - 1; s.go(Tool::Brush); }

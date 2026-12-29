@@ -522,7 +522,7 @@ impl Run {
         let bad = done && self.judged() && !self.redo && self.verdict.as_ref().is_some_and(|v| v.level != Level::Good && v.fault != Some(Fault::Unread));
         let (name, on) = if self.finished { (if self.id + 1 < plan().lessons.len() && !plan().lessons[self.id + 1].steps.is_empty() { say2("Next lesson", "Bài tiếp theo") } else { say2("Finish", "Kết thúc") }, true) } else { match (&step, self.phase) { (Step::Drill { .. }, Phase::Show) => (say2("My turn", "Tới lượt mình"), true), (Step::Drill { .. }, Phase::Draw) => (say2("Check it", "Xem kết quả"), self.ready()), (Step::Drill { .. }, Phase::Guess) => (say2("Show me", "Cho mình xem"), true), (Step::Key { key, .. }, _) if !self.pressed(key) => (say2("Skip", "Bỏ qua"), true), (Step::Free { .. }, Phase::Draw) => (say2("I'm done", "Vẽ xong"), self.strokes.len() > 1), _ => (say2("Next", "Tiếp"), true) } };
         let mut go = false;
-        d.add_enabled_ui(on, |d| if button_w(d, None, name, !bad, Some(w)).on_hover_text("Enter").clicked() { go = true; });
+        d.add_enabled_ui(on, |d| if crate::ui::widgets::shortcut(button_w(d, None, name, !bad, Some(w)),name,"Enter").clicked() { go = true; });
         if bad && button_w(&mut d, Some(icons::RESET), say2("Draw it once more", "Vẽ lại một lần"), true, Some(w)).clicked() { self.again(); return; }
         let mut z = self.phase == Phase::Show && !self.finished;
         if z && button_w(&mut d, Some(icons::RESET), say2("Play again", "Xem lại"), false, Some(w)).clicked() { self.clock = 0.0; self.playing = true; }

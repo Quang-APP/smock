@@ -1,6 +1,6 @@
 //! What the app remembers between two evenings.
 use super::{FillKind, Pane, SelKind, ShapeKind};
-use crate::{engine::brush::{Brush, Tip}, i18n::Lang, stock, view::Look};
+use crate::{engine::{brush::{Brush, Tip}, gradient::GradientKind}, i18n::Lang, stock, view::Look};
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 
@@ -31,6 +31,11 @@ pub struct Settings {
     pub recent: Vec<Recent>,
     pub fill: FillKind,
     pub tolerance: f32,
+    pub gradient_kind: GradientKind,
+    pub gradient_fade: bool,
+    pub gradient_start_alpha: f32,
+    pub gradient_end_alpha: f32,
+    pub gradient_mask_end: f32,
     pub sel: SelKind,
     pub shape: ShapeKind,
     pub shape_fill: bool,
@@ -62,7 +67,7 @@ impl Default for Settings {
             lang: Lang::En, dark: true, calm: false, brushes: stock::BRUSHES.iter().map(|b| b.brush).collect(), kind: 0,
             eraser: Brush { size: 40.0, thin: 0.3, hard: 0.9, ..Brush::new(Tip::Round, 40.0) }, smear: Brush { hard: 0.4, thin: 0.6, faint: 0.3, steady: 0.2, ..Brush::new(Tip::Round, 60.0) }, smear_by: 0.7,
             color: f([232, 78, 62]), other: f([40, 38, 46]), last: vec![], palette: stock::PALETTE.map(f).to_vec(), recent: vec![],
-            fill: FillKind::Area, tolerance: 0.12, sel: SelKind::Rect, shape: ShapeKind::Rect, shape_fill: true, shape_line: false, shape_width: 8.0, material_new: true, shape_round: 0.0, shape_sides: 5,
+            fill: FillKind::Area, tolerance: 0.12, gradient_kind: GradientKind::Linear, gradient_fade:false, gradient_start_alpha:1.0, gradient_end_alpha:1.0, gradient_mask_end:1.0, sel: SelKind::Rect, shape: ShapeKind::Rect, shape_fill: true, shape_line: false, shape_width: 8.0, material_new: true, shape_round: 0.0, shape_sides: 5,
             pane: Pane::Both, split: 0.56, look: Look::Lit, press: 1.0, pen: PenButton::View, material_open: false, window: None, large: false, blender: false, refs_width: 320.0, boards: None, refs_hint: true,
         }
     }
@@ -76,6 +81,9 @@ impl Settings {
         if s.brushes.len() != d.brushes.len() || s.brushes.iter().zip(&d.brushes).any(|(a, b)| a.tip != b.tip) { s.brushes = d.brushes; }
         s.kind = s.kind.min(s.brushes.len() - 1);
         s.split = s.split.clamp(0.2, 0.8);
+        s.gradient_start_alpha = s.gradient_start_alpha.clamp(0.,1.);
+        s.gradient_end_alpha = s.gradient_end_alpha.clamp(0.,1.);
+        s.gradient_mask_end = s.gradient_mask_end.clamp(0.,1.);
         s
     }
     pub fn save(&self) {

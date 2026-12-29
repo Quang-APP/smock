@@ -13,7 +13,7 @@ pub fn show(ui: &mut Ui, st: &mut Studio, win: &mut Win) {
     if back.double_clicked() { win.max = true; } else if back.drag_started() { win.drag = true; }
     let mut left = ui.new_child(egui::UiBuilder::new().id_salt("left").max_rect(r.shrink2(vec2(8.0, 0.0))).layout(egui::Layout::left_to_right(egui::Align::Center)));
     left.spacing_mut().item_spacing.x = 4.0;
-    menu(&mut left, st);
+    menu(&mut left, st, win);
     if st.doc.is_some() {
         left.add_space(4.0);
         let name = st.doc.as_ref().unwrap().name.clone();
@@ -28,26 +28,26 @@ pub fn show(ui: &mut Ui, st: &mut Studio, win: &mut Win) {
         if st.dirty() { dr.on_hover_text(tr("Unsaved changes")); }
         left.add_space(4.0);
         let (u, re) = (st.engine.can_undo(), st.engine.can_redo());
-        let tip = |a: &str, k: &str, l: Option<&'static str>| l.map_or(a.to_string(), |l| format!("{a}: {}\n{k}", tr(l)));
+        let tip = |a: &str, k: &str, l: Option<&'static str>| l.map_or_else(||format!("{a}\n{k}"), |l| format!("{a}: {}\n{k}", tr(l)));
         if left.add_enabled_ui(u.is_some() || st.engine.lifted(), |ui| tool(ui, UNDO, false, 32.0, &tip(tr("Undo"), "Ctrl+Z", u))).inner.clicked() { st.undo(); }
-        if left.add_enabled_ui(re.is_some(), |ui| tool(ui, REDO, false, 32.0, &tip(tr("Redo"), "Ctrl+Shift+Z", re))).inner.clicked() { st.redo(); }
+        if left.add_enabled_ui(re.is_some(), |ui| tool(ui, REDO, false, 32.0, &tip(tr("Redo"), "Ctrl+Shift+Z / Ctrl+Y", re))).inner.clicked() { st.redo(); }
     }
     let used = left.min_rect().right();
 
     let mut right = ui.new_child(egui::UiBuilder::new().id_salt("right").max_rect(r.shrink2(vec2(6.0, 0.0))).layout(egui::Layout::right_to_left(egui::Align::Center)));
     right.spacing_mut().item_spacing.x = 2.0;
-    if window_button(&mut right, X, tr("Close"), true).clicked() { win.close = true; }
+    if window_button(&mut right, X, &format!("{}\nCtrl+Q / Ctrl+W",tr("Close")), true).clicked() { win.close = true; }
     if window_button(&mut right, MAXIMIZE, if win.maximized { tr("Restore size") } else { tr("Maximize") }, false).clicked() { win.max = true; }
     if window_button(&mut right, MINUS, tr("Minimize"), false).clicked() { win.min = true; }
     right.add_space(8.0);
     if st.doc.is_some() {
-        if button(&mut right, Some(EXPORT), tr("Export"), true).on_hover_text("Ctrl+Shift+E").clicked() { st.ask_export(); }
+        if shortcut(button(&mut right, Some(EXPORT), tr("Export"), true),tr("Export"),"Ctrl+Shift+E").clicked() { st.ask_export(); }
         right.add_space(6.0);
         blender(&mut right, st);
         right.add_space(4.0);
         if tool(&mut right, IMAGES, st.refs.open, 32.0, &format!("{}\nR", tr("Reference pictures"))).clicked() { st.toggle_refs(); }
     } else {
-        if tool(&mut right, SETTINGS, false, 32.0, tr("Settings")).clicked() { st.dialog = Some(Dialog::Settings); }
+        if tool(&mut right, SETTINGS, false, 32.0, &format!("{}\nCtrl+,",tr("Settings"))).clicked() { st.dialog = Some(Dialog::Settings); }
         blender(&mut right, st);
     }
     let end = right.min_rect().left();
@@ -67,8 +67,7 @@ fn window_button(ui: &mut Ui, icon: Icon, tip: &str, close: bool) -> egui::Respo
     let h = motion::ease(ui.ctx(), resp.id, resp.hovered(), 0.12);
     ui.painter().rect_filled(r, 8.0, if close { Color32::from_rgb(214, 64, 52) } else { t.hover }.gamma_multiply(h));
     icon.paint(ui.painter(), r.center(), if icon == MAXIMIZE { 13.0 } else { 16.0 }, false, if close && h > 0.5 { Color32::WHITE } else { t.dim.lerp_to_gamma(t.text, h) });
-    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tip));
-    resp
+    named(resp,tip)
 }
 
 fn looks(ui: &mut Ui, st: &mut Studio) {
@@ -92,8 +91,8 @@ fn looks(ui: &mut Ui, st: &mut Studio) {
         if item(ui, Some(SYNC), tr("Update model…"), "").on_hover_text(tr("Loads a new version of the model. Your paint stays on it")).clicked() { st.choose(Want::Model, None); ui.close(); }
         if item_on(ui, Some(GRID), tr("Show edges"), "W", st.wire).clicked() { st.wire = !st.wire; }
         rule(ui);
-        ui.horizontal(|ui| { ui.spacing_mut().item_spacing.x = 4.0; for (n, k, yaw, pitch) in [("Front", "1", 0.0, 0.0), ("Right", "3", 90f32, 0.0), ("Back", "", 180.0, 0.0), ("Left", "", 270.0, 0.0), ("Top", "7", 0.0, 88.9)] { let _ = k; if button_w(ui, None, tr(n), false, Some(46.8)).clicked() { look(st, yaw, pitch); } } });
-        if item(ui, Some(FIT), tr("Fit to view"), "0").clicked() { st.fit(true); ui.close(); }
+        ui.horizontal(|ui| { ui.spacing_mut().item_spacing.x = 4.0; for (n, k, yaw, pitch) in [("Front", "1", 0.0, 0.0), ("Right", "3", 90f32, 0.0), ("Back", "", 180.0, 0.0), ("Left", "", 270.0, 0.0), ("Top", "7", 0.0, 88.9)] { let keys=match k{"1"=>"Numpad 1","3"=>"Numpad 3","7"=>"Numpad 7",_=>""}; if shortcut(button_w(ui, None, tr(n), false, Some(46.8)),tr(n),keys).clicked() { look(st, yaw, pitch); } } });
+        if item(ui, Some(FIT), tr("Fit to view"), "0 / Home").clicked() { st.fit(true); ui.close(); }
     });
 }
 pub fn look(st: &mut Studio, yaw: f32, pitch: f32) { let Some(m) = &st.engine.state.mesh else { return }; let c = Camera { yaw: yaw.to_radians(), pitch: pitch.to_radians(), ..Camera::fit(m) }; st.look_from(c); }
@@ -113,7 +112,7 @@ fn blender(ui: &mut Ui, st: &mut Studio) {
     if resp.on_hover_text(if on { tr("Your strokes appear in Blender as you paint") } else { tr("Send a character from Blender with one button") }).clicked() { st.dialog = Some(Dialog::Blender); }
 }
 
-fn menu(ui: &mut Ui, st: &mut Studio) {
+fn menu(ui: &mut Ui, st: &mut Studio, win: &mut Win) {
     let b = tool(ui, MENU, false, 32.0, tr("Menu"));
     popup(&b, 250.0, |ui| {
         let mut close = false;
@@ -133,6 +132,7 @@ fn menu(ui: &mut Ui, st: &mut Studio) {
             if go(ui, LEFT, "Home", "") { st.next(crate::studio::Next::Home); }
         }
         rule(ui);
+        if go(ui, MAXIMIZE, if win.full {"Exit full screen"}else{"Full screen"}, "F11") { win.full_toggle=true; }
         if go(ui, KEYBOARD, "Keyboard shortcuts", "F1") { st.dialog = Some(Dialog::Keys); }
         if go(ui, SETTINGS, "Settings", "Ctrl+,") { st.dialog = Some(Dialog::Settings); }
         if close { ui.close(); }
