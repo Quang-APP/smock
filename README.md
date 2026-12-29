@@ -1,10 +1,37 @@
 # Smock
 
-A light drawing and painting app for illustration, pixel art, and game textures, written in Rust. It paints on flat images and straight on low-poly models, draws editable vector shapes, and stays connected to Blender while you work. Linux and Windows. English and Vietnamese.
+A light, native drawing and painting app for illustration, pixel art, and game textures, written in Rust. Paint on a flat canvas or directly on a low-poly model, with the same tools and a live connection to Blender.
 
-Non-destructive color adjustments, movable symmetry guides, editable gradient drafts, layer groups and masks, a resizable Properties and Layers sidebar, and a 137-lesson drawing course. [Download an installer](https://github.com/Quang-APP/smock/releases/latest).
+**[Download Smock for Linux or Windows](https://github.com/Quang-APP/smock/releases/latest)** · English and Vietnamese · [Hướng dẫn tiếng Việt](HUONG-DAN.md)
 
-Hướng dẫn tiếng Việt, từ Blender tới Godot: [HUONG-DAN.md](HUONG-DAN.md)
+![Smock painting workspace with a coastal illustration, atmospheric glow layer, masked Hue and Saturation adjustment, and the Properties and Layers sidebar](docs/screenshots/painting.png)
+
+*Illustration workspace: an imported original coastal illustration with a new radial glow, a non-destructive color adjustment, and its painted layer mask.*
+
+## What you can do
+
+- **Draw and paint:** pressure-sensitive brushes, sharp pixel art, seamless patterns, and editable vector shapes.
+- **Refine non-destructively:** layer groups, masks, color adjustments, editable gradient drafts, movable symmetry guides, and a resizable Properties and Layers sidebar.
+- **Paint game assets:** work on a low-poly model and its UV texture side by side, import GLB files, and connect to Blender while you paint.
+- **Learn as you go:** 137 drawing lessons, from line control to form, light and shadow, color, perspective, and game art.
+
+### Paint on models and textures together
+
+![Smock's dual model and texture workspace showing a low-poly field terminal painted orange and teal, with a mint signal trace on the model and matching UV texture](docs/screenshots/texture-painting.png)
+
+*The original field terminal model was imported as GLB, unwrapped automatically, and colored in Smock. Part fills and a hand-painted signal trace appear on both the model and the UV texture.*
+
+### Edit a gradient before committing
+
+![Smock's radial gradient draft over the setting sun, showing its movable center and radius handles and the Apply button](docs/screenshots/gradient.png)
+
+*Place a radial gradient, adjust its handles, and apply it only when the light is right.*
+
+### Build drawing fundamentals in Learn
+
+![Smock's Shadows of a lamp lesson with rays from a nearby light source and a cast shadow on a perspective demonstration](docs/screenshots/learn.png)
+
+*One of the built-in lessons explains how a nearby light source changes the shape of a cast shadow. Exercises use the app's own feedback and practice tools.*
 
 ## Build
 
@@ -48,3 +75,4 @@ The name is only in `src/brand.rs`, `Cargo.toml`, `blender/` and `packaging/`, s
 ## License
 
 MIT, see [LICENSE](LICENSE). What it is made with: [LICENSES.txt](LICENSES.txt).
+
