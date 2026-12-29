@@ -82,8 +82,10 @@ Do not promise a shortcut for a button that does not actually invoke the same
 action; update the F1 list, command dispatch and translations together. Keycaps
 do not replace visible numeric values, button labels and selection indicators.
 
+Context submenus use the same full-height menu row, leading icon, text padding and trailing chevron as ordinary items. The chevron follows actual popup placement, the submenu is compact, and long context menus scroll within the viewport.
+
 Examples: Ctrl+N creates a new document; Ctrl+Shift+N creates a layer in the
-current document, expanding its group if needed. X swaps colors or the mask
+current document, expanding its group if needed; Ctrl+G groups an ungrouped layer, Ctrl+Shift+M adds or edits its mask, and Ctrl+M merges down. Show New Layer in the main menu and layer context menu as well as the plus button. X swaps colors or the mask
 brush value (Gradient has its actual endpoint swap). The shortcut is inactive
 when editing text or when its operation is not safe. Repeated keydown does not
 create repeated layers.

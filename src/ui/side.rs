@@ -5,6 +5,7 @@ use egui::{Color32, Mesh, Sense, Stroke, StrokeKind, TextureHandle, epaint::Vert
 use std::rc::Rc;
 
 const W: f32 = super::SIDE - 24.0;
+const LAYER_MENU_WIDTH: f32 = 246.0;
 
 // The divider is independent of the selected layer. Keep enough room for
 // compact properties, the layer controls and at least two visible rows.
@@ -144,11 +145,11 @@ fn adjustment_panel(ui: &mut Ui, st: &mut Studio, id: u32, old: Adjustment) {
     if started || reset {st.again=None;}
     if a!=old {st.change_adjustment(id,a,dragging && !reset);}
     if stopped || reset {st.again=None;}
-    if mask {st.add_layer_mask(id);}
+    if mask {mask_layer(ui.ctx(),st,id);}
 }
 
 
-fn adjustment_choices(ui: &mut Ui, st: &mut Studio) {
+fn adjustment_choices(ui: &mut Ui, st: &mut Studio, target: Option<u32>) {
     for a in Adjustment::ALL {
         let help=match a {
             Adjustment::HueSaturation{..}=>tr("Change hue and color intensity."),
@@ -156,6 +157,7 @@ fn adjustment_choices(ui: &mut Ui, st: &mut Studio) {
             Adjustment::Levels{..}=>tr("Set the black, white and midpoint tones."),
         };
         if item(ui,Some(TUNE),tr(a.name()),"").on_hover_text(help).clicked() {
+            if let Some(id)=target {st.pick_layer(id);}
             st.add_adjustment(a);
             if let Some(g)=st.engine.state.layer().and_then(|l|l.group) {ui.data_mut(|d|d.insert_temp(Id::unique(("group-closed",g)),false));}
             ui.close();
@@ -398,11 +400,29 @@ fn mask_button(ui: &mut Ui, label: &str) -> egui::Response {
     let box_=Rect::from_center_size(r.center(),vec2(15.0,12.0));
     ui.painter().rect_stroke(box_,2.0,Stroke::new(1.4,c),StrokeKind::Inside);
     ui.painter().circle_stroke(box_.center(),3.4,Stroke::new(1.3,c));
-    hint(resp,label,tr("Black hides, white reveals. Gray partially reveals. Erase to reveal."))
+    shortcut_hint(resp,label,"Ctrl+Shift+M",tr("Black hides, white reveals. Gray partially reveals. Erase to reveal."))
+}
+fn open_group_of(ctx:&egui::Context,st:&Studio,id:u32) {
+    let owner=st.engine.state.owner(id).unwrap_or(id);
+    if let Some(g)=st.engine.state.index(owner).and_then(|i|st.engine.state.layers[i].group) {
+        ctx.data_mut(|d|d.insert_temp(Id::unique(("group-closed",g)),false));
+    }
 }
 pub fn new_layer(ctx: &egui::Context, st: &mut Studio) {
     st.add_layer();
-    if let Some(g)=st.engine.state.layer().and_then(|l|l.group) {ctx.data_mut(|d|d.insert_temp(Id::unique(("group-closed",g)),false));}
+    open_group_of(ctx,st,st.engine.state.active);
+}
+pub fn group_layer(ctx:&egui::Context,st:&mut Studio,id:u32) {
+    if st.engine.state.index(id).is_some_and(|i|st.engine.state.layers[i].mask_of.is_none() && st.engine.state.layers[i].group.is_none()) {
+        st.make_group(id);
+        open_group_of(ctx,st,id);
+    }
+}
+pub fn mask_layer(ctx:&egui::Context,st:&mut Studio,id:u32) {
+    if st.engine.state.index(id).is_some_and(|i|st.engine.state.layers[i].mask_of.is_none()) {
+        st.add_layer_mask(id);
+        open_group_of(ctx,st,id);
+    }
 }
 fn layers(ui: &mut Ui, st: &mut Studio, shelf: &mut Shelf) {
     let t = theme();
@@ -412,14 +432,14 @@ fn layers(ui: &mut Ui, st: &mut Studio, shelf: &mut Shelf) {
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             ui.spacing_mut().item_spacing.x = 2.0;
             if shortcut(small(ui,PLUS,false,""),tr("New layer"),"Ctrl+Shift+N").clicked(){new_layer(ui.ctx(),st);}
-            if ui.add_enabled_ui(now.mask_of.is_none() && now.group.is_none(), |ui| small(ui, FOLDER, false, tr("New layer group"))).inner.clicked() { st.make_group(now.id); }
+            if ui.add_enabled_ui(now.mask_of.is_none() && now.group.is_none(), |ui| shortcut(small(ui,FOLDER,false,""),tr("New layer group"),"Ctrl+G")).inner.clicked() { group_layer(ui.ctx(),st,now.id); }
             // Masks have their own menu action and a direct button, so the
             // new workflow is visible without hunting through preferences.
-            if ui.add_enabled_ui(now.mask_of.is_none(), |ui| mask_button(ui,tr(if st.engine.state.mask_for(now.id).is_some() {"Edit layer mask"}else{"Add layer mask"}))).inner.clicked() { st.add_layer_mask(now.id); }
+            if ui.add_enabled_ui(now.mask_of.is_none(), |ui| mask_button(ui,tr(if st.engine.state.mask_for(now.id).is_some() {"Edit layer mask"}else{"Add layer mask"}))).inner.clicked() { mask_layer(ui.ctx(),st,now.id); }
             let adjustment = small(ui,TUNE,false,tr("New adjustment layer"));
-            popup(&adjustment,236.0,|ui| adjustment_choices(ui,st));
+            popup(&adjustment,LAYER_MENU_WIDTH,|ui| adjustment_choices(ui,st,None));
             let d = small(ui, DOTS, false, tr("Layer options"));
-            popup(&d, 236.0, |ui| layer_menu(ui, st, &now));
+            popup(&d, LAYER_MENU_WIDTH, |ui| layer_menu(ui, st, &now));
         });
     });
     if now.mask_of.is_some() {
@@ -614,11 +634,22 @@ fn layer_row(ui: &mut Ui, st: &mut Studio, l: &Rc<Layer>, r: Rect, held: bool, n
     if resp.clicked() { st.pick_layer(l.id); }
     if resp.double_clicked() { ui.data_mut(|d| d.insert_temp(edit, l.name.clone())); }
     if l.mask_of.is_none() && resp.dragged() && n > 1 && let Some(q) = resp.interact_pointer_pos() { if st.engine.state.active != l.id { st.pick_layer(l.id); } ui.data_mut(|d| d.insert_temp(Id::unique("pull-layer"), (l.id, q.y))); }
-    resp.context_menu(|ui| { ui.set_width(236.0); layer_menu(ui, st, l) });
+    resp.context_menu(|ui| { ui.set_width(LAYER_MENU_WIDTH); layer_menu(ui, st, l) });
 }
 fn layer_menu(ui: &mut Ui, st: &mut Studio, l: &Rc<Layer>) {
+    ui.set_width(LAYER_MENU_WIDTH);
+    let max_height=(ui.ctx().content_rect().height()-30.0).max(90.0);
+    egui::ScrollArea::vertical().id_salt("layer-menu-scroll").auto_shrink([false,true]).max_height(max_height).show(ui,|ui| {
+        ui.set_width(LAYER_MENU_WIDTH);
+        layer_menu_items(ui,st,l);
+    });
+}
+fn layer_menu_items(ui: &mut Ui, st: &mut Studio, l: &Rc<Layer>) {
     let id = l.id;
     let mut done = false;
+    if item(ui,Some(PLUS),tr("New layer"),"Ctrl+Shift+N").clicked() {
+        st.pick_layer(id);new_layer(ui.ctx(),st);done=true;
+    }
     if let Some(owner) = l.mask_of {
         if item(ui, Some(BRUSH), tr("Edit layer mask"), "").clicked() { st.pick_layer(id); done = true; }
         if item(ui, None, tr("Select masked layer"), "").clicked() { st.pick_layer(owner); done = true; }
@@ -626,11 +657,11 @@ fn layer_menu(ui: &mut Ui, st: &mut Studio, l: &Rc<Layer>) {
         if done { ui.close(); }
         return;
     }
-    ui.menu_button(tr("New adjustment layer"),|ui| adjustment_choices(ui,st));
+    let _=submenu(ui,TUNE,tr("New adjustment layer"),LAYER_MENU_WIDTH,|ui| adjustment_choices(ui,st,Some(id)));
     if st.engine.state.mask_for(id).is_none() {
-        if item(ui, Some(GRAY), tr("Add layer mask"), "").clicked() { st.add_layer_mask(id); done = true; }
-    } else if item(ui, Some(GRAY), tr("Edit layer mask"), "").clicked() { st.add_layer_mask(id); done = true; }
-    if l.group.is_none() && item(ui, Some(FOLDER), tr("New layer group"), "").clicked() { st.make_group(id); done = true; }
+        if item(ui, Some(GRAY), tr("Add layer mask"), "Ctrl+Shift+M").clicked() { mask_layer(ui.ctx(),st,id); done = true; }
+    } else if item(ui, Some(GRAY), tr("Edit layer mask"), "Ctrl+Shift+M").clicked() { mask_layer(ui.ctx(),st,id); done = true; }
+    if l.group.is_none() && item(ui, Some(FOLDER), tr("New layer group"), "Ctrl+G").clicked() { group_layer(ui.ctx(),st,id); done = true; }
     let groups = st.engine.state.groups.clone();
     if !groups.is_empty() {
         for g in groups.iter().filter(|g| l.group != Some(g.id)) {

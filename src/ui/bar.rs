@@ -123,6 +123,7 @@ fn menu(ui: &mut Ui, st: &mut Studio, win: &mut Win) {
             if go(ui, SAVE, "Save", "Ctrl+S") { st.save(None); }
             if go(ui, COPY, "Save as…", "Ctrl+Shift+S") { st.choose(Want::Save, None); }
             rule(ui);
+            if go(ui, PLUS, "New layer", "Ctrl+Shift+N") { super::side::new_layer(ui.ctx(),st); }
             if go(ui, IMAGE, "Add image…", "") { st.choose(Want::Picture, None); }
             if go(ui, CROP, "Canvas size…", "") { let s = &st.engine.state; st.dialog = Some(Dialog::Size { w: s.w, h: s.h, scale: true }); }
             if !st.has_model() && item_on(ui, Some(TILE), tr("Tiles seamlessly"), "", st.engine.state.tiling).clicked() { st.settle_down(); st.engine.change("Seamless", |s| s.tiling = !s.tiling); st.engine.comp.forget(); }

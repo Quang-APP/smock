@@ -115,15 +115,56 @@ pub fn item_on(ui: &mut Ui, icon: Option<Icon>, text: &str, keys: &str, on: bool
     let k = (!keys.is_empty()).then(|| ui.painter().layout_no_wrap(keys.into(), font(11.5), t.dim));
     let need = g.size().x + if icon.is_some() { 30.0 } else { 12.0 } + k.as_ref().map_or(0.0, |k| k.size().x + 24.0) + 12.0;
     let (r, resp) = ui.allocate_exact_size(vec2(need.max(ui.available_width().min(400.0)), 30.0), Sense::click());
-    let hot = resp.hovered() && ui.is_enabled();
+    let hot = (resp.hovered() || resp.has_focus()) && ui.is_enabled();
     if hot || on { ui.painter().rect_filled(r, 7.0, if hot { t.hover } else { t.raised }); }
     let c = if ui.is_enabled() { t.text } else { t.dim.gamma_multiply(0.6) };
     let mut x = r.left() + 10.0;
     if let Some(i) = icon { i.live(ui.painter(), &resp, pos2(x + 7.0, r.center().y), 16.0, on, c); x += 24.0; }
     ui.painter().galley(pos2(x, r.center().y - g.size().y * 0.5), g, c);
-    if let Some(k) = k { ui.painter().galley(pos2(r.right() - 10.0 - k.size().x, r.center().y - k.size().y * 0.5), k, t.dim); }
+    if let Some(k) = k {
+        let chip=Rect::from_center_size(pos2(r.right()-10.0-(k.size().x+12.0)*0.5,r.center().y),k.size()+vec2(12.0,6.0));
+        ui.painter().rect_filled(chip,6.0,t.raised);
+        ui.painter().rect_stroke(chip,6.0,Stroke::new(1.0,t.line),StrokeKind::Inside);
+        ui.painter().galley(chip.center()-k.size()*0.5,k,t.dim);
+    }
     resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, ui.is_enabled(), text));
     if keys.is_empty(){resp}else{shortcut(resp,text,keys)}
+}
+
+/// Direction for the trailing submenu chevron. Use the actual popup rect
+/// when open and predict the same right-then-left viewport fit when closed.
+fn submenu_points_left(row: Rect, viewport: Rect, width: f32, opened: Option<Rect>) -> bool {
+    if let Some(child)=opened.filter(|r|r.is_positive()) {return child.center().x<row.center().x;}
+    let right=viewport.right()-row.right();
+    let left=row.left()-viewport.left();
+    right<width+20.0 && left>right
+}
+
+/// A native egui submenu with the same row geometry, icon and type as item().
+/// The menu library still manages hover intent, click, keyboard and dismissal.
+/// Set the child width explicitly: its default justified layout is too wide
+/// for the layer actions and can change the apparent open direction.
+pub fn submenu<R>(ui:&mut Ui, icon:Icon, text:&str, width:f32, add:impl FnOnce(&mut Ui)->R)->Option<R> {
+    let t=theme();
+    let title=ui.painter().layout_no_wrap(text.into(),font(13.0),Color32::PLACEHOLDER);
+    let need=title.size().x+60.0;
+    let (r,resp)=ui.allocate_exact_size(vec2(need.max(ui.available_width().min(400.0)),30.0),Sense::click());
+    resp.widget_info(||egui::WidgetInfo::labeled(egui::Role::Button,ui.is_enabled(),text));
+    if !ui.is_rect_visible(r) {return None;}
+    let opened=egui::containers::menu::SubMenu::new().show(ui,&resp,|ui| {
+        ui.set_width(width);
+        add(ui)
+    });
+    let hot=(resp.hovered() || resp.has_focus()) && ui.is_enabled();
+    if hot || opened.is_some() {ui.painter().rect_filled(r,7.0,if hot{t.hover}else{t.raised});}
+    let c=if ui.is_enabled(){t.text}else{t.dim.gamma_multiply(0.6)};
+    icon.live(ui.painter(),&resp,pos2(r.left()+17.0,r.center().y),16.0,false,c);
+    let label=Rect::from_min_max(pos2(r.left()+34.0,r.top()),pos2(r.right()-26.0,r.bottom()));
+    ui.painter().with_clip_rect(label).galley(pos2(label.left(),r.center().y-title.size().y*0.5),title,c);
+    let left=submenu_points_left(r,ui.ctx().content_rect(),width,opened.as_ref().map(|p|p.response.rect));
+    let chevron=if left{super::icons::LEFT}else{super::icons::RIGHT};
+    chevron.paint(ui.painter(),pos2(r.right()-12.0,r.center().y),14.0,false,t.dim);
+    opened.map(|p|p.inner)
 }
 
 /// One of a few choices, side by side.
@@ -370,5 +411,22 @@ mod ramp_tests {
         assert_eq!(v,old,"typing is not an undo step or live change");
         frame(&ctx,&mut v,vec![key(Key::Enter,Modifiers::NONE)]);
         assert!((v-0.37).abs()<0.001);
+    }
+}
+
+
+#[cfg(test)]
+mod submenu_tests {
+    use super::*;
+    #[test]
+    fn chevron_tracks_real_popup_or_available_side() {
+        let viewport=Rect::from_min_size(pos2(0.,0.),vec2(820.,560.));
+        let left=Rect::from_min_size(pos2(20.,50.),vec2(246.,30.));
+        let right=Rect::from_min_size(pos2(550.,50.),vec2(246.,30.));
+        assert!(!submenu_points_left(left,viewport,246.,None));
+        assert!(submenu_points_left(right,viewport,246.,None));
+        let actual=Rect::from_min_size(pos2(270.,50.),vec2(246.,90.));
+        assert!(submenu_points_left(right,viewport,246.,Some(actual)));
+        assert!(!submenu_points_left(left,viewport,246.,Some(actual)));
     }
 }

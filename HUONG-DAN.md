@@ -72,7 +72,7 @@ Với model 3D, vẽ chuyển sắc trên ô texture phẳng (UV), không phải
 
 **Thuộc tính** ở trên hiển thị màu/chất liệu, điều chỉnh hoặc mặt nạ đang chọn. **Layer** ở dưới luôn giữ vị trí, có cuộn độc lập. Kéo thanh phân cách để chia lại chiều cao hoặc nhấp đúp để đặt lại. Khi chỉnh mặt nạ, dùng nút mũi tên **Về lớp gốc** cạnh hình thu nhỏ ở đầu bảng để quay lại lớp được che mà không cần tìm lại dòng lớp.
 
-Nhấn **Ctrl+Shift+N** hoặc nút **+** để thêm lớp mới ngay trong tài liệu; Ctrl+N vẫn tạo tài liệu mới. Trong bảng thuộc tính, kéo điểm điều khiển trên dải màu hoặc nhập trực tiếp giá trị ở ô số.
+Nhấn **Ctrl+Shift+N**, nút **+** hoặc chọn **Lớp mới** trong menu chính/menu ngữ cảnh để thêm lớp ngay trong tài liệu; Ctrl+N vẫn tạo tài liệu mới. **Ctrl+G** tạo nhóm cho lớp chưa có nhóm, **Ctrl+Shift+M** thêm hoặc chỉnh mặt nạ của lớp đang chọn. **Ctrl+M** vẫn gộp lớp xuống. Trong bảng thuộc tính, kéo điểm điều khiển trên dải màu hoặc nhập trực tiếp giá trị ở ô số.
 
 ## Nhóm lớp và mặt nạ lớp
 
@@ -126,7 +126,7 @@ Chọn lại lớp điều chỉnh bất cứ lúc nào để chỉnh thông s�
 
 ## Mã nguồn và GitHub
 
-Giải nén `smock-0.4.5-source.zip` vào chỗ bạn muốn giữ lâu dài, rồi:
+Giải nén `smock-0.4.6-source.zip` vào chỗ bạn muốn giữ lâu dài, rồi:
 
 ```sh
 ./up.sh

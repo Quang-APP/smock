@@ -1737,3 +1737,6 @@ Black hides
 
 White reveals
 Trắng hiện
+
+Add or edit layer mask
+Thêm hoặc sửa mặt nạ lớp

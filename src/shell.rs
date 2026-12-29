@@ -551,7 +551,9 @@ impl App {
                 ("d", _) => s.select(None),
                 ("i", _) => s.select_not(),
                 ("j", _) => { let id = s.engine.state.active; s.copy_layer(id) }
-                ("m", _) => { let id = s.engine.state.active; s.merge(id) }
+                ("g", false) => if !e.repeat { let id=s.engine.state.active; ui::side::group_layer(&self.ctx,s,id); },
+                ("m", true) => if !e.repeat { let id=s.engine.state.active; ui::side::mask_layer(&self.ctx,s,id); },
+                ("m", false) => { let id = s.engine.state.active; s.merge(id) }
                 ("c", _) => if let Some((w, h, px)) = s.cut_out() { copy_picture(el, w, h, &px); },
                 ("x", _) => if let Some((w, h, px)) = s.cut_out() { copy_picture(el, w, h, &px); s.delete_part(); },
                 ("=" | "+" | ";", _) => s.wheel(middle(s), vec2(0.0, 2.0), false),
