@@ -101,7 +101,10 @@ fn color(ui: &mut Ui, st: &mut Studio) {
     let mut c: [f32; 3] = ui.data(|d| d.get_temp(id)).unwrap_or_else(|| hsv(st.set.color));
     if (0..3).any(|i| (rgb(c)[i] - st.set.color[i]).abs() > 0.003) { let n = hsv(st.set.color); c = [if n[1] < 0.004 { c[0] } else { n[0] }, if n[2] < 0.004 { c[1] } else { n[1] }, n[2]]; }
     let old = c;
-    let (r, resp) = ui.allocate_exact_size(vec2(W, 148.0), Sense::click_and_drag());
+    // Leave room for the layer rows when large controls are enabled
+    // on a short display. The palette keeps its full height normally.
+    let tall = (ui.available_height()-350.0).clamp(64.0,148.0);
+    let (r, resp) = ui.allocate_exact_size(vec2(W, tall), Sense::click_and_drag());
     let quad = |c: [Color32; 4], r: Rect| { let mut m = Mesh::default(); for (p, c) in [r.left_top(), r.right_top(), r.right_bottom(), r.left_bottom()].into_iter().zip(c) { m.vertices.push(Vertex { pos: p, uv: egui::epaint::WHITE_UV, color: c }); } m.indices = vec![0, 1, 2, 0, 2, 3]; m };
     let hue = color32(rgb([c[0], 1.0, 1.0]));
     ui.painter().add(quad([Color32::WHITE, hue, hue, Color32::WHITE], r));

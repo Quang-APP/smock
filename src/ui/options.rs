@@ -7,25 +7,34 @@ pub const TOOLS: [(Tool, Icon, &str, &str); 11] = [(Tool::Brush, BRUSH, "Brush",
 
 pub fn rail(ctx: &egui::Context, st: &mut Studio, area: Rect, k: f32) {
     let t = theme();
-    egui::Area::new(Id::unique("rail")).order(Order::Middle).pivot(Align2::LEFT_CENTER).fixed_pos(pos2(area.left() + 12.0 - 70.0 * (1.0 - k), area.center().y)).constrain(false).show(ctx, |ui| {
+    // Keep the rail clear of the options bar even at the minimum window
+    // height or when large controls cause options to wrap onto two rows.
+    let opts = ctx.memory(|m| m.area_rect(Id::unique("options")));
+    let top = opts.map_or(area.top()+60.0, |r| r.bottom()+8.0).max(area.top()+60.0);
+    let bottom = area.bottom()-10.0;
+    let n = TOOLS.len() as f32;
+    let tile = ((bottom-top-10.0-18.0-2.0*(n-1.0))/n).clamp(22.0,38.0);
+    let h = n*tile+2.0*(n-1.0)+18.0+10.0;
+    let y = area.center().y.max(top+h*0.5).min(bottom-h*0.5);
+    egui::Area::new(Id::unique("rail")).order(Order::Middle).pivot(Align2::LEFT_CENTER).fixed_pos(pos2(area.left() + 12.0 - 70.0 * (1.0 - k), y)).constrain(false).show(ctx, |ui| {
         ui.set_opacity(k);
         card().inner_margin(5).show(ui, |ui| {
             ui.spacing_mut().item_spacing.y = 2.0;
-            ui.set_width(38.0);
+            ui.set_width(tile);
             // The white tile slides from the old tool to the new one.
             let top = ui.cursor().top();
             let gap = |i: usize| [5usize, 8].iter().filter(|g| i >= **g).count() as f32 * 9.0;
             let i = TOOLS.iter().position(|x| x.0 == st.tool).unwrap_or(0);
-            let y = ctx.animate_value_with_time(Id::unique("rail-y"), top + i as f32 * 40.0 + gap(i), if motion::calm() { 0.0 } else { 0.14 });
-            ui.painter().rect_filled(Rect::from_min_size(pos2(ui.cursor().left(), y), vec2(38.0, 38.0)), 10.0, t.on);
+            let y = ctx.animate_value_with_time(Id::unique("rail-y"), top + i as f32 * (tile+2.0) + gap(i), if motion::calm() { 0.0 } else { 0.14 });
+            ui.painter().rect_filled(Rect::from_min_size(pos2(ui.cursor().left(), y), vec2(tile, tile)), 10.0, t.on);
             for (i, (tool_, icon, name, key)) in TOOLS.into_iter().enumerate() {
-                if i == 5 || i == 8 { let (r, _) = ui.allocate_exact_size(vec2(38.0, 7.0), Sense::hover()); ui.painter().hline(r.shrink2(vec2(9.0, 0.0)).x_range(), r.center().y, Stroke::new(1.0, t.line)); }
-                let (r, resp) = ui.allocate_exact_size(vec2(38.0, 38.0), Sense::click());
+                if i == 5 || i == 8 { let (r, _) = ui.allocate_exact_size(vec2(tile, 7.0), Sense::hover()); ui.painter().hline(r.shrink2(vec2(9.0, 0.0)).x_range(), r.center().y, Stroke::new(1.0, t.line)); }
+                let (r, resp) = ui.allocate_exact_size(vec2(tile, tile), Sense::click());
                 let on = st.tool == tool_;
                 let c = motion::ease(ctx, resp.id.with("on"), on, 0.14);
                 let h = motion::ease(ctx, resp.id.with("h"), resp.hovered() && !on, 0.12);
                 ui.painter().rect_filled(r, 10.0, t.hover.gamma_multiply(h));
-                icon.live(ui.painter(), &resp, r.center(), 21.0, false, t.text.lerp_to_gamma(t.on_text, c));
+                icon.live(ui.painter(), &resp, r.center(), (tile*0.55).clamp(16.0,21.0), false, t.text.lerp_to_gamma(t.on_text, c));
                 if shortcut(resp,tr(name),key).clicked() { if tool_ == Tool::Gradient { st.gradient_tool(); } else { st.go(tool_); } }
             }
         });
@@ -42,11 +51,13 @@ pub fn show(ctx: &egui::Context, st: &mut Studio, area: Rect, k: f32, shelf: &mu
     // The left end stays put whatever is shown, so nothing slips away from under the pointer.
     let wide = ctx.memory(|m| m.area_rect(id)).map_or(510.0, |r| r.width());
     let left = (area.center().x - 255.0).min(area.right() - 12.0 - wide).max(area.left() + 12.0);
+    let max = (area.right()-left-12.0-10.0).max(100.0);
     egui::Area::new(id).order(Order::Middle).fixed_pos(pos2(left.round(), area.top() + 12.0 - 60.0 * (1.0 - k))).constrain(false).show(ctx, |ui| {
         ui.set_opacity(k);
         card().inner_margin(5).show(ui, |ui| {
             ui.set_height(32.0);
-            ui.horizontal(|ui| {
+            ui.set_max_width(max);
+            ui.horizontal_wrapped(|ui| {
                 ui.set_opacity(0.25 + 0.75 * u);
                 ui.spacing_mut().item_spacing.x = 5.0;
                 match st.tool {

@@ -25,6 +25,42 @@ impl Stage<'_> {
     pub fn ell(&self, e: &Ell, w: f32, c: Color32, share: f32) { self.line(&e.all(), w, c, share) }
 }
 
+// Layout dimensions shared by the drawing and its geometry regression test.
+const CUP_CENTRES: [f32; 2] = [210., 990.];
+const CUP_SCALE: f32 = 0.84;
+const CUP_X_MIN: f32 = -130.;
+const CUP_X_MAX: f32 = 115. + 65. + 25. / 2.;
+const CUP_X_MID: f32 = (CUP_X_MIN + CUP_X_MAX) / 2.;
+const ADJUST_CARD: [f32; 2] = [475., 730.];
+const ADJUST_ARROWS: [f32; 2] = [414., 792.];
+const MASK_ARROWS: [f32; 2] = [405., 795.];
+const ARROW_HALF: f32 = 20.;
+const ARROW_STROKE: f32 = 4.;
+const LINEAR_END_MAX: f32 = 465.;
+const LINEAR_RIGHT: f32 = 500.;
+const GRADIENT_HANDLE_RADIUS: f32 = 10.;
+
+#[cfg(test)]
+mod diagram_layout_tests {
+    use super::*;
+    #[test]
+    fn diagram_arrows_and_handles_have_clearance() {
+        // Account for the round handle, line width, and the outer bounds of the arrow.
+        let cup_half = (CUP_X_MAX - CUP_X_MIN) * CUP_SCALE / 2.;
+        let arrow_half = ARROW_HALF + ARROW_STROKE / 2.;
+        let min_gap = 20.;
+        assert!(ADJUST_ARROWS[0] - arrow_half - (CUP_CENTRES[0] + cup_half) >= min_gap);
+        assert!(ADJUST_CARD[0] - (ADJUST_ARROWS[0] + arrow_half) >= min_gap);
+        assert!(ADJUST_ARROWS[1] - arrow_half - ADJUST_CARD[1] >= min_gap);
+        assert!(CUP_CENTRES[1] - cup_half - (ADJUST_ARROWS[1] + arrow_half) >= min_gap);
+        assert!(CUP_CENTRES[0] - cup_half >= min_gap && 1200. - (CUP_CENTRES[1] + cup_half) >= min_gap);
+        for (x, left, right) in [(MASK_ARROWS[0], 360., 450.), (MASK_ARROWS[1], 750., 840.)] {
+            assert!(x - arrow_half - left >= min_gap && right - (x + arrow_half) >= min_gap);
+        }
+        assert!(LINEAR_RIGHT - LINEAR_END_MAX - GRADIENT_HANDLE_RADIUS >= min_gap);
+    }
+}
+
 /// Draws one; answers how long it lasts. A still end stays on the page.
 pub fn draw(name: &str, b: &Bag, s: &mut Stage<'_>) -> f32 {
     if let Some(d) = super::views::draw(name, b, s).or_else(|| super::light::draw(name, b, s)).or_else(|| super::color::draw(name, b, s)).or_else(|| super::body::draw(name, b, s)).or_else(|| super::game::draw(name, b, s)) { return d; }
@@ -38,15 +74,16 @@ pub fn draw(name: &str, b: &Bag, s: &mut Stage<'_>) -> f32 {
             let shadow = Color32::from_rgb(45, 79, 128);
             let rect = |a: Vec2, z: Vec2, c: Color32| s.p.rect_filled(egui::Rect::from_min_max((s.to)(a), (s.to)(z)), 8. * s.k, c);
             let visible = t < 2.8 || t >= 5.5;
+            let muted = Color32::from_rgb(103, 101, 97);
             s.text(vec2(280., 100.), say2("Layers", "Các lớp"), 26., INK);
             rect(vec2(70., 155.), vec2(490., 225.), see(BLUE, 0.16));
-            s.text(vec2(282., 190.), say2("Clothing group", "Nhóm quần áo"), 23., if visible { INK } else { GREY });
+            s.text(vec2(282., 190.), say2("Clothing group", "Nhóm quần áo"), 23., if visible { INK } else { muted });
+            s.seg(vec2(105., 225.), vec2(105., 409.), 3., muted);
             for (i, (en, vi, c)) in [("Details", "Chi tiết", gold), ("Shadows", "Bóng", shadow), ("Base colour", "Màu nền", blue)].into_iter().enumerate() {
                 let y = 265. + i as f32 * 72.;
-                s.seg(vec2(105., y - 22.), vec2(105., y + 22.), 3., GREY);
-                s.seg(vec2(105., y), vec2(140., y), 3., GREY);
+                s.seg(vec2(105., y), vec2(140., y), 3., muted);
                 rect(vec2(150., y - 25.), vec2(200., y + 25.), see(c, if visible { 1. } else { 0.25 }));
-                s.text(vec2(325., y), say2(en, vi), 20., if visible { INK } else { GREY });
+                s.text(vec2(325., y), say2(en, vi), 20., if visible { INK } else { muted });
             }
             rect(vec2(70., 490.), vec2(490., 555.), see(INK, 0.09));
             s.text(vec2(280., 522.), say2("Body (outside group)", "Thân (ngoài nhóm)"), 20., INK);
@@ -81,8 +118,12 @@ pub fn draw(name: &str, b: &Bag, s: &mut Stage<'_>) -> f32 {
             s.text(vec2(210., 565.), say2("The original stays", "Nét gốc vẫn còn"), 20., BLUE);
             s.text(vec2(600., 565.), say2("Black hides, white shows", "Đen che, trắng hiện"), 20., INK);
             s.text(vec2(990., 565.), if t < 5.6 { say2("Nothing is erased", "Không xóa nét nào") } else { say2("Paint white to restore", "Tô trắng để hiện lại") }, 20., BLUE);
-            s.seg(vec2(385., 370.), vec2(425., 370.), 5., GREY);
-            s.seg(vec2(775., 370.), vec2(815., 370.), 5., GREY);
+            // Mark the operation, not the painted stripe: arrows sit entirely in the gutters.
+            for x in MASK_ARROWS {
+                let c = Color32::from_rgb(103, 101, 97);
+                s.seg(vec2(x - ARROW_HALF, 370.), vec2(x + ARROW_HALF, 370.), ARROW_STROKE, c);
+                s.line(&[vec2(x + 7., 357.), vec2(x + ARROW_HALF, 370.), vec2(x + 7., 383.)], ARROW_STROKE, c, 1.);
+            }
             8.2
         }
         "softgradient" => {
@@ -90,10 +131,10 @@ pub fn draw(name: &str, b: &Bag, s: &mut Stage<'_>) -> f32 {
             let warm = Color32::from_rgb(245, 209, 123);
             let cool = Color32::from_rgb(47, 71, 130);
             let rect = |a: Vec2, z: Vec2, c: Color32| s.p.rect_filled(egui::Rect::from_min_max((s.to)(a), (s.to)(z)), 0., c);
-            let end = 290. + 205. * go(t, 0.7, 2.8);
+            let end = 290. + (LINEAR_END_MAX - 290.) * go(t, 0.7, 2.8);
             s.text(vec2(290., 105.), say2("Linear", "Tuyến tính"), 28., INK);
             let mut m = egui::Mesh::default();
-            let xs = [80., 135., end, 500.];
+            let xs = [80., 135., end, LINEAR_RIGHT];
             let colors = [warm, warm, cool, cool];
             for (x, c) in xs.into_iter().zip(colors) {
                 m.colored_vertex((s.to)(vec2(x, 205.)), c);
@@ -102,23 +143,29 @@ pub fn draw(name: &str, b: &Bag, s: &mut Stage<'_>) -> f32 {
             for i in 0..3 { let k = i * 2; m.add_triangle(k, k + 1, k + 2); m.add_triangle(k + 1, k + 3, k + 2); }
             s.p.add(egui::Shape::mesh(m));
             s.seg(vec2(135., 347.), vec2(end, 347.), 3., PAPER);
-            s.dot(vec2(135., 347.), 10., PAPER);
-            s.dot(vec2(end, 347.), 10., PAPER);
+            s.dot(vec2(135., 347.), GRADIENT_HANDLE_RADIUS, PAPER);
+            s.dot(vec2(end, 347.), GRADIENT_HANDLE_RADIUS, PAPER);
             s.dot(vec2(135., 347.), 5., INK);
             s.dot(vec2(end, 347.), 5., INK);
             s.text(vec2(290., 555.), say2("Longer means softer", "Kéo dài thì chuyển dịu"), 22., BLUE);
 
             s.text(vec2(910., 105.), say2("Radial", "Tỏa tròn"), 28., INK);
-            rect(vec2(675., 205.), vec2(1145., 490.), cool);
+            rect(vec2(700., 205.), vec2(1120., 490.), cool);
             let c = vec2(910., 347.);
-            let radius = 64. + 75. * go(t, 3.3, 5.5);
-            for i in (1..=48).rev() {
-                let part = i as f32 / 48.;
-                s.dot(c, radius * part, warm.lerp_to_gamma(cool, part));
+            let radius = 64. + 60. * go(t, 3.3, 5.5);
+            // Interpolate from the centre to a matching outer colour in a single mesh.
+            // This is smooth at any scale rather than painting dozens of concentric bands.
+            let mut m = egui::Mesh::default();
+            m.colored_vertex((s.to)(c), warm);
+            for i in 0..72 {
+                let p = c + Vec2::from_angle(TAU * i as f32 / 72.) * radius;
+                m.colored_vertex((s.to)(p), cool);
             }
+            for i in 0..72 { m.add_triangle(0, i + 1, (i + 1) % 72 + 1); }
+            s.p.add(egui::Shape::mesh(m));
             s.seg(c, c + vec2(radius, 0.), 3., PAPER);
-            s.dot(c, 10., PAPER);
-            s.dot(c + vec2(radius, 0.), 10., PAPER);
+            s.dot(c, GRADIENT_HANDLE_RADIUS, PAPER);
+            s.dot(c + vec2(radius, 0.), GRADIENT_HANDLE_RADIUS, PAPER);
             s.dot(c, 5., INK);
             s.dot(c + vec2(radius, 0.), 5., INK);
             s.text(vec2(910., 555.), say2("Light falls away from a point", "Ánh sáng dịu dần từ một điểm"), 21., BLUE);
@@ -129,31 +176,40 @@ pub fn draw(name: &str, b: &Bag, s: &mut Stage<'_>) -> f32 {
             // The same painted objects remain underneath an editable color effect.
             let cold = [Color32::from_rgb(73, 125, 198), Color32::from_rgb(47, 76, 128), Color32::from_rgb(166, 205, 238)];
             let warm = [Color32::from_rgb(202, 124, 68), Color32::from_rgb(133, 69, 48), Color32::from_rgb(251, 209, 162)];
-            let shift = go(t, 1.5, 3.5) * (1. - go(t, 5.5, 7.0));
+            let shift = go(t, 1.5, 3.5);
+            let enabled = t < 5.5;
             let cup = |x: f32, palette: [Color32; 3]| {
-                let rect = |a: Vec2, z: Vec2, c: Color32| s.p.rect_filled(egui::Rect::from_min_max((s.to)(a), (s.to)(z)), 14. * s.k, c);
-                // three tones of a cup stay fixed while the color changes.
-                s.p.circle_stroke((s.to)(vec2(x + 115., 343.)), 65. * s.k, egui::Stroke::new(25. * s.k, palette[0]));
-                rect(vec2(x - 130., 245.), vec2(x + 105., 470.), palette[0]);
-                rect(vec2(x + 46., 245.), vec2(x + 105., 470.), palette[1]);
-                rect(vec2(x - 102., 268.), vec2(x - 78., 438.), palette[2]);
+                // Centre the *entire* silhouette, including its handle, in its own column.
+                // Outer bounds are (-130, 192.5), so a centred, 84%-scale cup
+                // leaves over 100 design units of clearance from the adjustment panel.
+                let z = CUP_SCALE;
+                let place = |p: Vec2| (s.to)(vec2(x, 349.) + (p - vec2(CUP_X_MID, 349.)) * z);
+                let rect = |a: Vec2, b: Vec2, c: Color32| s.p.rect_filled(egui::Rect::from_min_max(place(a), place(b)), 14. * s.k * z, c);
+                s.p.circle_stroke(place(vec2(115., 343.)), 65. * s.k * z, egui::Stroke::new(25. * s.k * z, palette[0]));
+                rect(vec2(CUP_X_MIN, 245.), vec2(105., 470.), palette[0]);
+                rect(vec2(46., 245.), vec2(105., 470.), palette[1]);
+                rect(vec2(-102., 268.), vec2(-78., 438.), palette[2]);
             };
-            s.text(vec2(240., 125.), say2("Original paint", "Tranh gốc"), 27., INK);
-            cup(225., cold);
-            s.text(vec2(240., 545.), say2("Unchanged", "Không đổi"), 23., BLUE);
+            s.text(vec2(CUP_CENTRES[0], 125.), say2("Original paint", "Tranh gốc"), 27., INK);
+            cup(CUP_CENTRES[0], cold);
+            s.text(vec2(CUP_CENTRES[0], 545.), say2("Unchanged", "Không đổi"), 23., BLUE);
             s.text(vec2(600., 125.), say2("Adjustment layer", "Lớp điều chỉnh"), 25., INK);
-            let card = egui::Rect::from_min_max((s.to)(vec2(475., 236.)), (s.to)(vec2(730., 462.)));
+            let card = egui::Rect::from_min_max((s.to)(vec2(ADJUST_CARD[0], 236.)), (s.to)(vec2(ADJUST_CARD[1], 462.)));
             s.p.rect_filled(card, 12. * s.k, see(INK, 0.08));
             s.text(vec2(600., 272.), say2("Hue", "Sắc màu"), 22., INK);
             s.seg(vec2(513., 323.), vec2(687., 323.), 8., GREY);
-            s.dot(vec2(513. + 174. * shift, 323.), 13., BLUE);
-            s.text(vec2(600., 397.), if t < 5.5 { say2("Effect on", "Hiện hiệu ứng") } else { say2("Effect off", "Ẩn hiệu ứng") }, 22., INK);
-            s.seg(vec2(411., 350.), vec2(458., 350.), 4., GREY);
-            s.seg(vec2(743., 350.), vec2(790., 350.), 4., GREY);
-            let after = std::array::from_fn(|i| cold[i].lerp_to_gamma(warm[i], shift));
-            s.text(vec2(995., 125.), say2("What you see", "Kết quả hiển thị"), 27., INK);
-            cup(980., after);
-            s.text(vec2(995., 545.), if t < 5.5 { say2("New mood, same shapes", "Đổi tông, giữ hình") } else { say2("Back to the original", "Trở về màu gốc") }, 21., BLUE);
+            let muted = Color32::from_rgb(103, 101, 97);
+            s.dot(vec2(513. + 174. * shift, 323.), 13., if enabled { BLUE } else { muted });
+            s.text(vec2(600., 397.), if enabled { say2("Effect on", "Hiện hiệu ứng") } else { say2("Effect off", "Ẩn hiệu ứng") }, 22., if enabled { INK } else { muted });
+            for x in ADJUST_ARROWS {
+                s.seg(vec2(x - ARROW_HALF, 349.), vec2(x + ARROW_HALF, 349.), ARROW_STROKE, muted);
+                s.line(&[vec2(x + 7., 336.), vec2(x + ARROW_HALF, 349.), vec2(x + 7., 362.)], ARROW_STROKE, muted, 1.);
+            }
+            // Bypass restores the original immediately; the slider's setting is retained.
+            let after = std::array::from_fn(|i| cold[i].lerp_to_gamma(warm[i], if enabled { shift } else { 0. }));
+            s.text(vec2(CUP_CENTRES[1], 125.), say2("What you see", "Kết quả hiển thị"), 27., INK);
+            cup(CUP_CENTRES[1], after);
+            s.text(vec2(CUP_CENTRES[1], 545.), if enabled { say2("New mood, same shapes", "Đổi tông, giữ hình") } else { say2("Back to the original", "Trở về màu gốc") }, 21., BLUE);
             s.text(vec2(600., 660.), say2("Change the effect, not the original pixels.", "Chỉnh hiệu ứng, không sửa pixel gốc."), 24., INK);
             8.2
         }

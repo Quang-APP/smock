@@ -4,7 +4,7 @@ use crate::course::tone::{self, BLEND, BRUSH, FILL, H, Pic, RUB, Rgb, Sheet, W};
 use egui::{ColorImage, TextureHandle, TextureOptions};
 
 pub struct Easel { pub sheet: Sheet, tex: Option<TextureHandle>, pub tool: u8, last: u8, pub col: usize, pub pal: Vec<Rgb>, pub wide: f32, picking: bool, pub can_pick: bool, wrong: tone::Wrong, places: Vec<std::rc::Rc<Vec<bool>>>, demo: Vec<(f32, f32, Stroke)>, shown: usize, long: f32, ghost: Option<Sheet>, ghost_tex: Option<TextureHandle>, free: bool, /// Any colour can be mixed; the set then holds what was used last.
-    mix: bool, pub own: Rgb, /// Shown without colour.
+    pub(super) mix: bool, pub own: Rgb, /// Shown without colour.
     grey: bool }
 fn rgb(c: Rgb) -> Color32 { Color32::from_rgb(c[0], c[1], c[2]) }
 /// Puts what changed of a sheet on the graphics card.
@@ -133,10 +133,31 @@ impl Run {
             if e.can_pick && tool(d, icons::PICK, e.picking, z, &format!("{}\nI", say2("Take a colour from the page", "Lấy màu trên trang"))).clicked() { act = Some(Act::Pick); }
         });
         if e.free && (e.mix || e.pal.iter().any(|c| crate::course::color::parts(*c).1 > 0.03)) { let mut g = e.grey; if button_w(d, Some(icons::GRAY), if g { say2("Back to colour", "Xem lại màu") } else { say2("Look at it without colour", "Xem thử không màu") }, false, Some(w)).clicked() { g = !g; } if g != e.grey { e.grey = g; e.sheet.dirty = Some([0, 0, W, H]); } }
-        let cols = if e.mix || e.pal.len() > 10 { 8 } else { e.pal.len().max(1) }; let n = if e.mix { 1 + e.free as usize } else { e.pal.len().div_ceil(cols) }; let g = 6.0; let z = ((w - g * (cols as f32 - 1.0)) / cols as f32).min(44.0); let h = z.min(36.0);
+        let cols = if e.mix || e.pal.len() > 10 { 8 } else { e.pal.len().max(1) }; let n = e.pal.len().div_ceil(cols); let g = 6.0; let z = ((w - g * (cols as f32 - 1.0)) / cols as f32).min(44.0); let h = z.min(36.0);
+        if n > 0 {
         let (r, _) = d.allocate_exact_size(ev(w, n as f32 * (h + g)), egui::Sense::hover());
         for i in 0..e.pal.len() { let q = Rect::from_min_size(r.min + ev((i % cols) as f32 * (z + g), (i / cols) as f32 * (h + g)), ev(z, h)); let a = d.interact(q, d.scope_id().with(("pal", i)), egui::Sense::click()); let on = if e.mix { e.pal[i] == e.own } else { i == e.col && e.tool != 0 }; let lift = motion::ease(d.ctx(), a.id, on || a.hovered(), 0.12); let t = theme(); if on { d.painter().rect_stroke(q.expand(1.5), 9.5, egui::Stroke::new(2.0, t.text), egui::StrokeKind::Middle); } d.painter().rect_filled(q.shrink(2.5 - lift), 7.0, rgb(e.pal[i])); a.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, format!("{} {}", say2("Colour", "Màu"), i + 1))); if a.clicked() { if e.mix { e.own = e.pal[i]; } e.col = i; self.rub = false; if matches!(e.tool, 0 | BLEND) { e.tool = BRUSH; e.last = BRUSH; } } }
-        if e.mix { let c = e.own.map(|v| v as f32 / 255.0); let mut n = c; d.add_space(2.0); { let z = (d.available_height() - (under - d.max_rect().top()) - 10.0).min(w).clamp(96.0, 216.0); d.allocate_ui_with_layout(ev(w, z), egui::Layout::top_down(egui::Align::Center), |d| crate::ui::quick::ring(d, egui::Id::unique("course-ring"), z, &mut n)); } if n != c { e.own = n.map(|v| (v * 255.0 + 0.5) as u8); if matches!(e.tool, 0 | BLEND) { e.tool = BRUSH; e.last = BRUSH; } self.rub = false; } }
+        }
+        if e.mix {
+            let c = e.own;
+            let mut n = c;
+            // The bottom-up cursor has already reserved the buttons and actual swatch rows.
+            // Never enlarge the ring beyond the remaining gap to the instructions.
+            let room = d.available_rect_before_wrap().bottom() - under - 10.0;
+            let z = room.min(w).min(216.0);
+            if z >= 96.0 {
+                let mut rgb = c.map(|v| v as f32 / 255.0);
+                d.allocate_ui_with_layout(ev(w, z), egui::Layout::top_down(egui::Align::Center), |d| crate::ui::quick::ring(d, egui::Id::unique("course-ring"), z, &mut rgb));
+                n = rgb.map(|v| (v * 255.0 + 0.5) as u8);
+            } else {
+                // In a cramped panel a compact swatch opens a full colour picker on demand.
+                d.allocate_ui_with_layout(ev(w, 26.0), egui::Layout::left_to_right(egui::Align::Center), |d| {
+                    d.color_edit_button_srgb(&mut n).on_hover_text(say2("Choose colour", "Chọn màu"));
+                    d.label(say2("Choose colour", "Chọn màu"));
+                });
+            }
+            if n != c { e.own = n; if matches!(e.tool, 0 | BLEND) { e.tool = BRUSH; e.last = BRUSH; } self.rub = false; }
+        }
         if let Some(a) = act { self.key(a, s); }
     }
 }

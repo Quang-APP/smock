@@ -467,6 +467,15 @@ impl Run {
         let t = theme();
         let step = self.steps[self.step].clone();
         let mut u = ui.new_child(egui::UiBuilder::new().id_salt("coach").max_rect(r.shrink2(ev(20.0, 18.0))).layout(egui::Layout::top_down(egui::Align::Min)));
+        // In short colour exercises, keep the instructions scrollable above the fixed
+        // tools. This reserves the minimum controls even for long localized text.
+        let compact = self.phase == Phase::Draw && !self.finished && self.easel.as_ref().filter(|e| e.mix).is_some() && r.height() < 640.0;
+        let reserve = self.easel.as_ref().filter(|e| e.mix).map_or(0.0, |e| {
+            let rows = e.pal.len().div_ceil(8) as f32;
+            172.0 + rows * 38.0
+        });
+        let words_id = ("course-coach-words", self.id, self.step);
+        let mut words = |u: &mut Ui| {
         u.spacing_mut().item_spacing = ev(8.0, 10.0);
         // Where one is in the lesson.
         let n = self.steps.len(); let w = u.available_width();
@@ -477,12 +486,12 @@ impl Run {
         let k = motion::enter(u.ctx(), id, 0.0, 0.28); u.set_opacity(k);
         let head = |u: &mut Ui, x: &str| { u.label(egui::RichText::new(x).font(bold(19.0))); };
         let body = |u: &mut Ui, x: &str| { u.add(egui::Label::new(egui::RichText::new(x).font(font(14.5)).color(t.text.lerp_to_gamma(t.dim, 0.25)).line_height(Some(21.0)))); };
-        if self.finished { let l = &plan().lessons[self.id]; head(&mut u, say2("Lesson done", "Xong bài này")); body(&mut u, l.goal.s()); if let (Some(a), Some(b)) = (self.first_miss.first(), self.first_miss.last()) && self.first_miss.len() > 1 && *b < a * 0.9 { body(&mut u, &format!("{} {:.0}%.", say2("From the first page to the last, your misses went down by", "Từ trang đầu tới trang cuối, chỗ lệch giảm"), (1.0 - b / a.max(0.01)) * 100.0)); } }
+        if self.finished { let l = &plan().lessons[self.id]; head(u, say2("Lesson done", "Xong bài này")); body(u, l.goal.s()); if let (Some(a), Some(b)) = (self.first_miss.first(), self.first_miss.last()) && self.first_miss.len() > 1 && *b < a * 0.9 { body(u, &format!("{} {:.0}%.", say2("From the first page to the last, your misses went down by", "Từ trang đầu tới trang cuối, chỗ lệch giảm"), (1.0 - b / a.max(0.01)) * 100.0)); } }
         else { match &step {
-            Step::Learn { text, .. } => { head(&mut u, say2("See how it works", "Hiểu trước đã")); body(&mut u, text.s()); }
+            Step::Learn { text, .. } => { head(u, say2("See how it works", "Hiểu trước đã")); body(u, text.s()); }
             Step::Key { key, text } => {
                 let q = KEYS.iter().find(|q| q.0 == *key).unwrap();
-                head(&mut u, q.3.s()); body(&mut u, text.s()); u.add_space(4.0);
+                head(u, q.3.s()); body(u, text.s()); u.add_space(4.0);
                 let known = s.p.keys.get(*key).is_some_and(|k| k.sure > 0); let done = self.pressed(key);
                 // Someone who has learnt it is asked first and told only when it takes long.
                 let tell = !known || done || self.clock > 6.0; self.clock += u.input(|i| i.stable_dt).min(0.1); if !tell { u.ctx().request_repaint_after_secs(0.3); }
@@ -490,31 +499,36 @@ impl Run {
                 if done { u.add_space(4.0); u.horizontal(|u| { let (r, _) = u.allocate_exact_size(ev(18.0, 18.0), egui::Sense::hover()); icons::CHECK.paint(u.painter(), r.center(), 17.0, true, t.good); u.label(egui::RichText::new(say2("That's it. It works the same when you paint.", "Đúng rồi. Lúc tô màu cũng dùng y vậy.")).color(t.good)); }); }
             }
             Step::Free { text, ask, with } => {
-                if self.phase == Phase::Draw { head(&mut u, say2("Your own drawing", "Vẽ của bạn")); body(&mut u, text.s()); if !with.on("mini") || r.height() > 640.0 { note(&mut u, say2("Nobody judges this one.", "Phần này không ai chấm.")); } if with.on("poses") { note(&mut u, &format!("{} {} {}", say2("Each pose stays for", "Mỗi dáng hiện trong"), with.num("poses", 60.0), say2("seconds. The clock starts with your first stroke.", "giây. Đồng hồ chạy từ nét đầu tiên của bạn."))); } if let Some(n) = with.get("mini") { self.mini(&mut u, n.parse().unwrap_or(32.0), r.height() > 640.0); } }
-                else { head(&mut u, say2("Look at it yourself", "Tự soi lại")); body(&mut u, say2("Lean back and look at it small. Then answer honestly:", "Ngả người ra nhìn từ xa. Rồi tự trả lời:")); let mut a = self.asked.clone(); for (i, q) in ask.iter().enumerate() { u.add_space(2.0); u.label(egui::RichText::new(q.s()).font(font(14.0))); let mut v = a[i]; if pick(&mut u, &mut v, &[(Some(true), say2("Yes", "Có")), (Some(false), say2("Not yet", "Chưa"))], 150.0) { a[i] = v; } } self.asked = a; if self.asked.contains(&Some(false)) { note(&mut u, say2("Good that you see it. Seeing it is the first half of fixing it.", "Thấy ra là tốt. Nhìn ra chỗ sai là được một nửa rồi.")); } }
+                if self.phase == Phase::Draw { head(u, say2("Your own drawing", "Vẽ của bạn")); body(u, text.s()); if !with.on("mini") || r.height() > 640.0 { note(u, say2("Nobody judges this one.", "Phần này không ai chấm.")); } if with.on("poses") { note(u, &format!("{} {} {}", say2("Each pose stays for", "Mỗi dáng hiện trong"), with.num("poses", 60.0), say2("seconds. The clock starts with your first stroke.", "giây. Đồng hồ chạy từ nét đầu tiên của bạn."))); } if let Some(n) = with.get("mini") { self.mini(u, n.parse().unwrap_or(32.0), r.height() > 640.0); } }
+                else { head(u, say2("Look at it yourself", "Tự soi lại")); body(u, say2("Lean back and look at it small. Then answer honestly:", "Ngả người ra nhìn từ xa. Rồi tự trả lời:")); let mut a = self.asked.clone(); for (i, q) in ask.iter().enumerate() { u.add_space(2.0); u.label(egui::RichText::new(q.s()).font(font(14.0))); let mut v = a[i]; if pick(u, &mut v, &[(Some(true), say2("Yes", "Có")), (Some(false), say2("Not yet", "Chưa"))], 150.0) { a[i] = v; } } self.asked = a; if self.asked.contains(&Some(false)) { note(u, say2("Good that you see it. Seeing it is the first half of fixing it.", "Thấy ra là tốt. Nhìn ra chỗ sai là được một nửa rồi.")); } }
             }
             Step::Drill { kind, with, text } => match self.phase {
-                Phase::Show => { head(&mut u, say2("Watch", "Xem mẫu")); let m = self.moves.iter().rev().find(|m| m.begin <= self.clock).or(self.moves.first()); body(&mut u, m.map_or(if self.easel.is_some() { say2("The darkest places first, then the middle, the light ones last. Along the form, not across it.", "Chỗ tối nhất trước, rồi tới chỗ vừa, chỗ sáng sau cùng. Đi dọc theo khối, đừng đi ngang.") } else { "" }, |m| m.say)); }
+                Phase::Show => { head(u, say2("Watch", "Xem mẫu")); let m = self.moves.iter().rev().find(|m| m.begin <= self.clock).or(self.moves.first()); body(u, m.map_or(if self.easel.is_some() { say2("The darkest places first, then the middle, the light ones last. Along the form, not across it.", "Chỗ tối nhất trước, rồi tới chỗ vừa, chỗ sáng sau cùng. Đi dọc theo khối, đừng đi ngang.") } else { "" }, |m| m.say)); }
                 Phase::Draw | Phase::Guess if self.phase == Phase::Draw => {
-                    head(&mut u, if self.redo { say2("Once more, only these", "Vẽ lại đúng mấy nét này") } else { match drills::help(with) { 0 => say2("Draw over the blue", "Vẽ đè lên nét xanh"), 1 => say2("From mark to mark", "Đi theo các mốc"), _ => say2("On your own", "Tự vẽ") } });
-                    if self.extra { note(&mut u, say2("One more page for this, it's worth it.", "Thêm một trang cho phần này, đáng công lắm.")); }
-                    body(&mut u, text.s());
-                    if self.page.form.as_ref().is_some_and(|f| f.turn) && self.strokes.is_empty() { note(&mut u, say2("You can turn the model first: drag it.", "Bạn có thể xoay mẫu trước: kéo nó.")); }
+                    head(u, if self.redo { say2("Once more, only these", "Vẽ lại đúng mấy nét này") } else { match drills::help(with) { 0 => say2("Draw over the blue", "Vẽ đè lên nét xanh"), 1 => say2("From mark to mark", "Đi theo các mốc"), _ => say2("On your own", "Tự vẽ") } });
+                    if self.extra { note(u, say2("One more page for this, it's worth it.", "Thêm một trang cho phần này, đáng công lắm.")); }
+                    body(u, text.s());
+                    if self.page.form.as_ref().is_some_and(|f| f.turn) && self.strokes.is_empty() { note(u, say2("You can turn the model first: drag it.", "Bạn có thể xoay mẫu trước: kéo nó.")); }
                     if !self.page.aims.is_empty() { u.add_space(2.0); let d = self.owner.iter().filter(|o| o.is_some()).count(); u.label(egui::RichText::new(format!("{d} / {}", self.owner.len())).font(bold(15.0)).color(t.dim)); }
-                    if *kind == "weight" && self.strokes.iter().any(|s| s.mouse) { note(&mut u, say2("This needs the pen: a mouse has no pressure.", "Bài này cần bút: chuột không có lực nhấn.")); }
+                    if *kind == "weight" && self.strokes.iter().any(|s| s.mouse) { note(u, say2("This needs the pen: a mouse has no pressure.", "Bài này cần bút: chuột không có lực nhấn.")); }
                 }
-                Phase::Guess => { head(&mut u, say2("You first", "Bạn chấm trước")); body(&mut u, say2("Which one is your best? Tap it.", "Nét nào của bạn tốt nhất? Bấm vào nét đó.")); }
+                Phase::Guess => { head(u, say2("You first", "Bạn chấm trước")); body(u, say2("Which one is your best? Tap it.", "Nét nào của bạn tốt nhất? Bấm vào nét đó.")); }
                 _ => if let Some(v) = self.verdict.clone() {
                     let (a, c) = match v.level { Level::Good => (say2("Good", "Đạt"), t.good), Level::Near => (say2("Nearly there", "Gần được rồi"), t.text), Level::Off => if v.fault == Some(Fault::Unread) { (say2("Compare it", "Tự so nhé"), t.text) } else { (say2("Not yet", "Chưa được"), t.bad) } };
                     u.label(egui::RichText::new(a).font(bold(24.0)).color(c));
                     if self.easel.is_some() && self.page.task.as_ref().is_some_and(|t| t.pick || t.answer.is_some()) { u.label(egui::RichText::new(format!("{} {}%", say2("Right tones:", "Tông đúng:"), v.good)).font(font(13.5)).color(t.dim)); } else if self.easel.is_some() { u.label(egui::RichText::new(format!("{} {} / {}", say2("Right patches:", "Số ô đúng:"), v.good, v.all)).font(font(13.5)).color(t.dim)); } else if v.all > 1 { u.label(egui::RichText::new(format!("{} {} / {}", if self.page.form.is_some() { say2("Lines that are right:", "Số nét đúng:") } else if matches!(self.page.aims.first(), Some(Aim::Pick(..) | Aim::Find(..) | Aim::Tap(_))) { say2("Right:", "Đúng:") } else { say2("Good strokes:", "Số nét đạt:") }, v.good, v.all)).font(font(13.5)).color(t.dim)); }
-                    if let Some(f) = v.fault { let (x, y) = words(f); let y = self.page.why.filter(|_| f == Fault::Choice).map_or(y, |w| w.s().into()); u.add_space(4.0); let g = egui::Frame::new().fill(t.raised).corner_radius(12).inner_margin(14); g.show(&mut u, |u| { u.set_width(u.available_width()); u.label(egui::RichText::new(x).font(bold(14.5))); u.add_space(2.0); u.add(egui::Label::new(egui::RichText::new(y).font(font(14.0)).line_height(Some(20.0)))); }); }
-                    if let (Some(g), Some(b)) = (self.guess, self.best()) { note(&mut u, if g == b { say2("You picked the same one as I did. Your eye is right.", "Bạn chọn trùng với mình. Mắt bạn nhìn đúng rồi.") } else { say2("I measured the marked one as the steadiest.", "Mình đo thì nét được đánh dấu là đều nhất.") }); }
-                    if let Some(b) = self.before && v.miss < b * 0.75 && v.level != Level::Off { note(&mut u, &format!("{} {:.0}%.", say2("Compared with your first days, your misses are smaller by", "So với những lần đầu, chỗ lệch đã giảm"), (1.0 - v.miss / b) * 100.0)); }
+                    if let Some(f) = v.fault { let (x, y) = words(f); let y = self.page.why.filter(|_| f == Fault::Choice).map_or(y, |w| w.s().into()); u.add_space(4.0); let g = egui::Frame::new().fill(t.raised).corner_radius(12).inner_margin(14); g.show(u, |u| { u.set_width(u.available_width()); u.label(egui::RichText::new(x).font(bold(14.5))); u.add_space(2.0); u.add(egui::Label::new(egui::RichText::new(y).font(font(14.0)).line_height(Some(20.0)))); }); }
+                    if let (Some(g), Some(b)) = (self.guess, self.best()) { note(u, if g == b { say2("You picked the same one as I did. Your eye is right.", "Bạn chọn trùng với mình. Mắt bạn nhìn đúng rồi.") } else { say2("I measured the marked one as the steadiest.", "Mình đo thì nét được đánh dấu là đều nhất.") }); }
+                    if let Some(b) = self.before && v.miss < b * 0.75 && v.level != Level::Off { note(u, &format!("{} {:.0}%.", say2("Compared with your first days, your misses are smaller by", "So với những lần đầu, chỗ lệch đã giảm"), (1.0 - v.miss / b) * 100.0)); }
                     if !v.right.is_empty() || !v.wrong.is_empty() { u.add_space(2.0); u.horizontal(|u| { for (c, x) in [(BLUE, say2("how it should be", "đúng ra là")), (RED, say2("look here", "xem chỗ này"))] { let (r, _) = u.allocate_exact_size(ev(16.0, 14.0), egui::Sense::hover()); u.painter().hline(r.x_range(), r.center().y, egui::Stroke::new(3.0, c)); u.label(egui::RichText::new(x).font(font(12.0)).color(t.dim)); } }); }
                 },
             },
         } }
+        };
+        if compact {
+            let h = (u.available_height() - reserve).max(54.);
+            egui::ScrollArea::vertical().id_salt(words_id).max_height(h).auto_shrink([false, true]).show(&mut u, |u| words(u));
+        } else { words(&mut u); }
         // Buttons stay at the bottom.
         let mut d = ui.new_child(egui::UiBuilder::new().id_salt("go").max_rect(r.shrink2(ev(20.0, 18.0))).layout(egui::Layout::bottom_up(egui::Align::Min)));
         d.spacing_mut().item_spacing = ev(8.0, 8.0); let w = d.available_width();

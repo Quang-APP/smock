@@ -12,8 +12,9 @@ fn color(p: [f32;4]) -> Color32 {
 
 fn percent(v: f32) -> String { format!("{:.0}%", v * 100.) }
 pub fn options(ui: &mut Ui, st: &mut Studio) {
-    pick(ui,&mut st.set.gradient_kind,&[(GradientKind::Linear,tr("Linear")),(GradientKind::Radial,tr("Radial"))],142.);
-    let (r,resp) = ui.allocate_exact_size(vec2(96.,28.),Sense::hover());
+    let compact=ui.available_width()<435.0;
+    pick(ui,&mut st.set.gradient_kind,&[(GradientKind::Linear,tr("Linear")),(GradientKind::Radial,tr("Radial"))],if compact{120.}else{142.});
+    let (r,resp) = ui.allocate_exact_size(vec2(if compact{52.}else{96.},28.),Sense::hover());
     // Checkerboard so a transparent stop is visibly transparent.
     let p=ui.painter().with_clip_rect(r);
     for y in 0..4 { for x in 0..14 {
@@ -27,7 +28,7 @@ pub fn options(ui: &mut Ui, st: &mut Studio) {
     mesh.add_triangle(0,1,2); mesh.add_triangle(0,2,3);
     p.add(egui::Shape::mesh(mesh));
     resp.on_hover_text(tr("Gradient colors and transparency"));
-    if tool(ui,SWAP,false,32.,&format!("{} (X)",tr("Swap colors"))).clicked(){st.swap_gradient_colors();}
+    if shortcut(tool(ui,SWAP,false,32.,""),tr("Swap colors"),"X").clicked(){st.swap_gradient_colors();}
     let more=tool(ui,TUNE,false,32.,tr("Gradient settings"));
     popup(&more,270.,|ui|{
         let mut fade=st.set.gradient_fade;
@@ -46,8 +47,8 @@ pub fn options(ui: &mut Ui, st: &mut Studio) {
     });
     if st.draft().is_some() {
         let ready=st.preview_gradient().is_some() && !st.hand.busy();
-        if ui.add_enabled_ui(ready,|ui|button(ui,Some(CHECK),tr("Apply"),true).on_hover_text(tr("Apply gradient (Enter)"))).inner.clicked(){ st.apply_gradient(); }
-        if tool(ui,X,false,32.,tr("Cancel gradient (Esc)")).clicked(){ st.cancel_gradient(); }
+        if ui.add_enabled_ui(ready,|ui|shortcut(button(ui,Some(CHECK),tr("Apply"),true),tr("Apply"),"Enter")).inner.clicked(){ st.apply_gradient(); }
+        if shortcut(tool(ui,X,false,32.,""),tr("Cancel"),"Esc").clicked(){ st.cancel_gradient(); }
     } else {
         let r=ui.allocate_exact_size(vec2(28.,28.),Sense::hover()).0;
         QUESTION.paint(ui.painter(),r.center(),16.,false,theme().dim);

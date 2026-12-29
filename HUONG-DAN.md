@@ -120,7 +120,7 @@ Chọn lại lớp điều chỉnh bất cứ lúc nào để chỉnh thông s�
 
 ## Mã nguồn và GitHub
 
-Giải nén `smock-0.4.2-source.zip` vào chỗ bạn muốn giữ lâu dài, rồi:
+Giải nén `smock-0.4.3-source.zip` vào chỗ bạn muốn giữ lâu dài, rồi:
 
 ```sh
 ./up.sh

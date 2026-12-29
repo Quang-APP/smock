@@ -15,7 +15,7 @@ pub fn show(ctx: &egui::Context, st: &mut Studio, win: &mut Win, full: Rect) {
     let _ = win;
     let shade = egui::Area::new(Id::unique("shade")).order(Order::Foreground).fixed_pos(full.min).show(ctx, |ui| { let (r, resp) = ui.allocate_exact_size(full.size(), Sense::click_and_drag()); ui.painter().rect_filled(r, 12.0, Color32::from_black_alpha((if t.dark { 130.0 } else { 80.0 } * k) as u8)); resp }).inner;
     let mut then = Keep;
-    let w = match &d { Dialog::Keys => 640.0, Dialog::Settings => 420.0, Dialog::Blender => 460.0, _ => 372.0 };
+    let w = match &d { Dialog::Keys => (full.width()-56.0).clamp(270.0,640.0), Dialog::Settings => 420.0, Dialog::Blender => 460.0, _ => 372.0 };
     let r = egui::Area::new(Id::unique(("dialog-body", kind))).order(Order::Foreground).pivot(Align2::CENTER_CENTER).fixed_pos(full.center() + vec2(0.0, 12.0 * (1.0 - k))).default_size(vec2(w + 40.0, full.height())).show(ctx, |ui| {
         ui.set_opacity(k);
         card().inner_margin(20).corner_radius(18).show(ui, |ui| {
@@ -236,7 +236,7 @@ fn keys(ui: &mut Ui, width: f32, course: bool) {
     head(ui,tr("Keyboard shortcuts"));
     let studio:[(&str,&[(&str,&str)]);4]=[
         ("Tools",&[("B","Brush"),("E","Eraser"),("S","Smudge"),("G","Fill"),("D","Gradient"),("I","Pick color"),("M","Select"),("V","Move"),("U","Shapes"),("K","Stickers"),("P","Perspective"),("1–8","Brushes")]),
-        ("Painting",&[("[ ] / , .","Brush size"),("F","Drag to resize the brush"),("Alt","Pick a color while painting"),("Shift","Straight line from the last stroke"),("C","Colors at the pointer"),("X","Swap colors"),("H","Toggle left/right symmetry"),("Ctrl+Z","Undo"),("Ctrl+Shift+Z / Ctrl+Y","Redo"),("Enter","Finish curve or apply move"),("Esc","Cancel current action")]),
+        ("Painting",&[("[ ] / , .","Brush size"),("F","Drag to resize the brush"),("Alt","Pick a color while painting"),("Shift","Straight line from the last stroke"),("C","Colors at the pointer"),("X","Swap colors"),("H","Toggle left/right symmetry"),("Ctrl+Z","Undo"),("Ctrl+Shift+Z / Ctrl+Y","Redo"),("Enter","Finish curve, apply move or gradient"),("Esc","Cancel current action")]),
         ("View",&[("Space","Pan the texture, orbit the model"),("Middle mouse","Same, with a mouse"),("Scroll / + −","Zoom"),("Shift+Space","Rotate view / shift model"),("Ctrl+Space","Drag to zoom"),("0 / Home / Num 0 / Num .","Fit to view"),("Numpad 1 3 7","Front, right, top"),("L","Switch lighting"),("W","Show edges"),("R","Reference pictures"),("Tab","Hide the interface"),("F11","Full screen"),("F1","Keyboard shortcuts")]),
         ("File and selection",&[("Ctrl+N","New…"),("Ctrl+O","Open…"),("Ctrl+S","Save"),("Ctrl+Shift+S","Save as…"),("Ctrl+E","Export again"),("Ctrl+Shift+E","Export…"),("Ctrl+,","Settings"),("Ctrl+Q / Ctrl+W","Close Smock"),("Ctrl+C / Ctrl+V","Copy and paste"),("Ctrl+X","Cut"),("Ctrl+A","Select all"),("Ctrl+D","Deselect"),("Ctrl+I","Invert selection"),("Del / Backspace","Delete selected content"),("Ctrl+J","Duplicate layer"),("Ctrl+M","Merge down"),("Arrow keys","Move selection"),("Shift+Arrow keys","Move selection farther")]),
     ];
@@ -247,7 +247,8 @@ fn keys(ui: &mut Ui, width: f32, course: bool) {
         ("Course navigation",&[("Enter","Next step"),("Esc","Back to lessons"),("Ctrl+,","Settings"),("Ctrl+Q / Ctrl+W","Close Smock")]),
     ];
     let list=if course{lessons}else{studio};
-    let half=(width-28.0)*0.5;
+    let columns=if width<580.0{1}else{2};
+    let half=if columns==1{width}else{(width-28.0)*0.5};
     egui::Grid::new("keys").spacing(vec2(28.0,18.0)).show(ui,|ui|for(i,(name,rows))in list.iter().enumerate(){
         ui.vertical(|ui|{
             ui.set_width(half);ui.spacing_mut().item_spacing.y=3.0;
@@ -264,7 +265,7 @@ fn keys(ui: &mut Ui, width: f32, course: bool) {
                 ui.painter().galley(b.center()-k.size()*0.5,k,t.dim);
             }
         });
-        if i%2==1{ui.end_row();}
+        if (i+1)%columns==0{ui.end_row();}
     });
 }
 

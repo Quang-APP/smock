@@ -1513,8 +1513,8 @@ Thoát toàn màn hình
 Toggle left/right symmetry
 Bật/tắt đối xứng trái/phải
 
-Finish curve or apply move
-Kết thúc đường cong hoặc áp dụng di chuyển
+Finish curve, apply move or gradient
+Kết thúc đường cong, áp dụng di chuyển hoặc chuyển sắc
 
 Cancel current action
 Hủy thao tác hiện tại
