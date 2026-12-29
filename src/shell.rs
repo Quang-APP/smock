@@ -508,7 +508,11 @@ impl App {
         let down = e.state == ElementState::Pressed;
         let (ctrl, shift) = (self.mods.control_key(), self.mods.shift_key());
         if let Some(k) = egui_key(&e) { self.input.events.push(egui::Event::Key { key: k, physical_key: None, pressed: down, repeat: e.repeat, modifiers: self.egui_mods() }); }
-        let typing = self.ctx.egui_wants_keyboard_input();
+        let ramp_focus=ui::widgets::ramp_keyboard_focus(&self.ctx);
+        // The arrow event has already been forwarded to egui. Do not also
+        // move the canvas selection or model while a ramp owns that focus.
+        if ramp_focus && matches!(e.logical_key,Key::Named(NamedKey::ArrowLeft | NamedKey::ArrowRight | NamedKey::ArrowUp | NamedKey::ArrowDown)) {self.touch();return;}
+        let typing = self.ctx.egui_wants_keyboard_input() && !ramp_focus;
         if typing {
             self.touch();
             if !down { return; }

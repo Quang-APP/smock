@@ -201,6 +201,14 @@ pub fn slide(ui: &mut Ui, v: &mut f32, o: Slide<'_>, width: f32) -> Response {
 /// are separate from engine units, so e.g. -100..100% maps to -1..1.
 pub enum Ramp { Gray, Hue, Saturation, Contrast }
 pub struct RampNumber { pub units: f32, pub suffix: &'static str, pub decimals: usize, pub step: f32 }
+// The shell distinguishes a focused ramp (arrows edit the ramp, app
+// shortcuts still work) from a numeric/text editor (typing stays local).
+fn ramp_focus_id()->egui::Id {egui::Id::unique("smock-focused-ramp")}
+pub fn ramp_keyboard_focus(ctx:&egui::Context)->bool {
+    let focused=ctx.memory(|m|m.focused());
+    focused.is_some() && focused==ctx.data(|d|d.get_temp::<egui::Id>(ramp_focus_id()))
+}
+
 
 pub fn ramp_slide(ui: &mut Ui, v: &mut f32, o: Slide<'_>, width: f32, ramp: Ramp, fmt: RampNumber) -> Response {
     let t=theme();
@@ -225,7 +233,9 @@ pub fn ramp_slide(ui: &mut Ui, v: &mut f32, o: Slide<'_>, width: f32, ramp: Ramp
         if next!=*v { *v=next; response.mark_changed(); }
     }
     if response.has_focus() {
-        let d=ui.input(|i| (i.key_pressed(egui::Key::ArrowRight) as i32-i.key_pressed(egui::Key::ArrowLeft) as i32) as f32);
+        if !ramp_keyboard_focus(ui.ctx()) {ui.data_mut(|d|d.insert_temp(ramp_focus_id(),response.id));}
+        let d=ui.input(|i| (i.key_pressed(egui::Key::ArrowRight) as i32 + i.key_pressed(egui::Key::ArrowUp) as i32
+            - i.key_pressed(egui::Key::ArrowLeft) as i32 - i.key_pressed(egui::Key::ArrowDown) as i32) as f32);
         if d!=0. { let next=(*v+d*fmt.step/fmt.units).clamp(o.min,o.max); if next!=*v {*v=next;response.mark_changed();} }
     }
     let painter=ui.painter();
@@ -343,6 +353,7 @@ mod ramp_tests {
         frame(&ctx,&mut v,vec![Event::PointerMoved(a),button(a,true)]);
         let (_,changed,dragged)=frame(&ctx,&mut v,vec![Event::PointerMoved(b)]);
         assert!(v>0.85 && changed && dragged);
+        assert!(ramp_keyboard_focus(&ctx));
         frame(&ctx,&mut v,vec![button(b,false)]);
         let old=v;
         let key=|key,modifiers| Event::Key{key,physical_key:None,pressed:true,repeat:false,modifiers};
@@ -352,6 +363,7 @@ mod ramp_tests {
         frame(&ctx,&mut v,vec![Event::PointerMoved(number),button(number,true)]);
         frame(&ctx,&mut v,vec![button(number,false)]);
         frame(&ctx,&mut v,vec![]);
+        assert!(!ramp_keyboard_focus(&ctx));
         let ctrl=Modifiers{ctrl:true,command:true,..Modifiers::NONE};
         frame(&ctx,&mut v,vec![key(Key::A,ctrl),Event::Text("37".into())]);
         frame(&ctx,&mut v,vec![key(Key::Enter,Modifiers::NONE)]);
