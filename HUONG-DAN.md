@@ -56,6 +56,12 @@ File Smock nhớ bảng của nó, lần sau mở là ảnh hiện lại. Ảnh 
 
 Bấm nút trên của bút, chuột phải, hoặc phím `C`. Chọn màu xong nó tự đóng. Giữ nút đó rồi kéo thì vẫn là lấy màu trên tranh.
 
+## Nhóm lớp và mặt nạ lớp
+
+- **Nhóm lớp (Layer Group):** chọn một lớp, bấm biểu tượng thư mục cạnh mục **Layers** (Lớp), hoặc mở dấu `…` và chọn **Nhóm lớp mới**. Các lớp mới tạo khi đang chọn một lớp trong nhóm sẽ nằm trong nhóm đó. Nhấp phải lên lớp khác, chọn **Chuyển vào nhóm** và tên nhóm. Bấm tên nhóm để thu gọn/mở, biểu tượng mắt để ẩn/hiện tất cả lớp trong nhóm; dấu `…` của nhóm có **Độ mờ của nhóm**, đổi tên, di chuyển và bỏ nhóm. Bỏ nhóm không xóa các lớp.
+- **Mặt nạ lớp (Layer Mask):** chọn lớp muốn che một phần, bấm **Thêm mặt nạ lớp** trong dấu `…` (hoặc nút cạnh thư mục). Mặt nạ nằm bên dưới lớp trong danh sách; chọn dòng mặt nạ. Bấm **Che (đen)**, phím `B` và vẽ vào nơi muốn ẩn; bấm **Hiện (trắng)** và vẽ lại để khôi phục, hoặc dùng tẩy `E`. Dùng xám để che một phần, `X` để đảo độ sáng. Bấm mắt của mặt nạ để so sánh trước/sau; nhấp phải và **Xóa mặt nạ lớp** để bỏ mặt nạ. Chọn lại dòng lớp gốc để vẽ màu. Nét gốc không bị xóa bởi mặt nạ.
+- Cả 2 tính năng dùng được khi vẽ ảnh 2D và texture 3D; lưu file `.smock` để chỉnh sửa tiếp và xuất ảnh/model theo cách bình thường. File có nhóm hoặc mặt nạ cần Smock 0.4.1 trở lên.
+
 ## Phối cảnh
 
 1. Phím `P`. Đường ngang là đường chân trời, chấm xanh và cam là hai điểm tụ. Kéo để đổi góc nhìn.
@@ -90,7 +96,7 @@ Bấm nút trên của bút, chuột phải, hoặc phím `C`. Chọn màu xong 
 
 ## Mã nguồn và GitHub
 
-Giải nén `smock-0.4.0-source.zip` vào chỗ bạn muốn giữ lâu dài, rồi:
+Giải nén `smock-0.4.1-source.zip` vào chỗ bạn muốn giữ lâu dài, rồi:
 
 ```sh
 ./up.sh

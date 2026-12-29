@@ -37,6 +37,7 @@ free colours=1 form=robot | Paint this figure as if nothing in the world gave li
 ask Is the head the lightest part? | Cái đầu có phải chỗ sáng nhất không?
 free | Now for real: start page of Smock, A character from Blender or A model file. Fill each part with G, then darker towards the feet. Come back and sketch what you learned. | Giờ làm thật: ở trang đầu của Smock, chọn nhân vật từ Blender hoặc mở file model. Đổ màu từng phần bằng G, rồi tô đậm dần về phía chân. Xong quay lại phác điều bạn học được.
 ask Did you paint on a real model? | Bạn đã tô trên một model thật chưa?
+ask Can you keep the base, shadows and details in groups, then use a mask to hide unwanted paint without deleting it? | Bạn có thể gom màu nền, bóng và chi tiết thành nhóm, rồi dùng mặt nạ để che nét thừa mà không xóa chúng không?
 
 lesson wornedges wearsign | Light on the edges | Sáng ở mép
 goal Give hard things their weight with a few thin lines. | Cho đồ cứng có sức nặng chỉ bằng vài nét mảnh.

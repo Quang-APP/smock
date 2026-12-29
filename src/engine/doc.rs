@@ -75,16 +75,25 @@ pub struct Layer {
     pub kind: Kind,
     pub mat: Material,
     pub cels: Rc<Vec<Cel>>,
+    /// A named contiguous group, if any. Masks share their owner's group.
+    pub group: Option<u32>,
+    /// This paint row is a mask for another layer, not visible paint itself.
+    pub mask_of: Option<u32>,
 }
 impl Layer {
     pub fn new(id: u32, name: impl Into<String>, count: usize) -> Self {
-        Self { id, name: name.into(), visible: true, opacity: 1.0, blend: Blend::Normal, clip: false, lock: false, kind: Kind::Paint, mat: Material::default(), cels: Rc::new(vec![Cel::Empty; count]) }
+        Self { id, name: name.into(), visible: true, opacity: 1.0, blend: Blend::Normal, clip: false, lock: false, kind: Kind::Paint, mat: Material::default(), cels: Rc::new(vec![Cel::Empty; count]), group: None, mask_of: None }
     }
     pub fn is_blank(&self) -> bool { self.cels.iter().all(Cel::is_empty) }
     fn same_look(&self, o: &Layer) -> bool {
-        self.visible == o.visible && self.opacity == o.opacity && self.blend == o.blend && self.clip == o.clip && self.mat == o.mat
+        self.visible == o.visible && self.opacity == o.opacity && self.blend == o.blend && self.clip == o.clip && self.mat == o.mat && self.group == o.group && self.mask_of == o.mask_of
     }
 }
+
+/// A non-nested group of consecutive layer/mask pairs. A pass-through group
+/// keeps the children's blend modes and mixes the entire group's result once.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Group { pub id: u32, pub name: String, pub visible: bool, pub opacity: f32 }
 
 /// A part of the picture that is picked out: how much of each pixel, 0 to 255.
 #[derive(Clone)]
@@ -129,6 +138,7 @@ pub struct State {
     pub h: u32,
     /// From the bottom up.
     pub layers: Vec<Rc<Layer>>,
+    pub groups: Rc<Vec<Group>>,
     /// The layer being worked on, by its id.
     pub active: u32,
     pub sel: Option<Rc<Selection>>,
@@ -143,7 +153,7 @@ pub struct State {
 }
 
 impl State {
-    pub fn new(w: u32, h: u32) -> Self { Self { w, h, layers: vec![], active: 0, sel: None, mesh: None, tiling: false, trace: None, scene: None, next: 1 } }
+    pub fn new(w: u32, h: u32) -> Self { Self { w, h, layers: vec![], groups: Rc::default(), active: 0, sel: None, mesh: None, tiling: false, trace: None, scene: None, next: 1 } }
     pub fn cols(&self) -> u32 { self.w.div_ceil(TILE) }
     pub fn rows(&self) -> u32 { self.h.div_ceil(TILE) }
     pub fn count(&self) -> usize { (self.cols() * self.rows()) as usize }
@@ -153,20 +163,138 @@ impl State {
     pub fn layer_mut(&mut self) -> Option<&mut Layer> { self.at().map(|i| Rc::make_mut(&mut self.layers[i])) }
     pub fn edit(&mut self, id: u32) -> Option<&mut Layer> { self.index(id).map(|i| Rc::make_mut(&mut self.layers[i])) }
     pub fn new_id(&mut self) -> u32 { let n = self.next; self.next += 1; n }
-    pub fn set_next(&mut self) { self.next = self.layers.iter().map(|l| l.id).max().unwrap_or(0) + 1; }
-    /// Puts a new, empty layer above the one being worked on, and goes to it.
+    pub fn set_next(&mut self) { self.next = self.layers.iter().map(|l| l.id).chain(self.groups.iter().map(|g| g.id)).max().unwrap_or(0) + 1; }
+    pub fn group(&self, id: u32) -> Option<&Group> { self.groups.binary_search_by_key(&id, |g| g.id).ok().map(|i| &self.groups[i]) }
+    pub fn group_mut(&mut self, id: u32) -> Option<&mut Group> { let i = self.groups.binary_search_by_key(&id, |g|g.id).ok()?; Some(&mut Rc::make_mut(&mut self.groups)[i]) }
+    pub fn owner(&self, id: u32) -> Option<u32> { self.index(id).map(|i| self.layers[i].mask_of.unwrap_or(id)) }
+    pub fn mask_for(&self, owner: u32) -> Option<u32> { self.layers.iter().find(|l| l.mask_of == Some(owner)).map(|l| l.id) }
+    pub fn paint_count(&self) -> usize { self.layers.iter().filter(|l| l.mask_of.is_none()).count() }
+    fn pair(&self, id: u32) -> Option<std::ops::Range<usize>> {
+        let id = self.owner(id)?; let i = self.index(id)?;
+        let end = i + 1 + usize::from(self.layers.get(i+1).is_some_and(|l| l.mask_of == Some(id)));
+        Some(i..end)
+    }
+    fn bounds(&self, id: u32) -> Option<std::ops::Range<usize>> {
+        let first = self.layers.iter().position(|l| l.group == Some(id))?;
+        let end = self.layers.iter().rposition(|l| l.group == Some(id))? + 1;
+        Some(first..end)
+    }
+    fn prune_groups(&mut self) { Rc::make_mut(&mut self.groups).retain(|g| self.layers.iter().any(|l| l.group == Some(g.id))); }
+
+    /// Adds a paint layer above its current owner/mask pair, inheriting the group.
     pub fn add(&mut self, name: impl Into<String>) -> &mut Layer {
         let id = self.new_id();
-        let l = Layer::new(id, name, self.count());
-        let i = self.at().map_or(self.layers.len(), |i| i + 1);
+        let mut l = Layer::new(id, name, self.count());
+        let i = if let Some(r) = self.pair(self.active) { l.group = self.layers[r.start].group; r.end } else { self.layers.len() };
         self.layers.insert(i, Rc::new(l));
         self.active = id;
         Rc::make_mut(&mut self.layers[i])
     }
+    /// An empty mask is fully revealing. The alpha-weighted darkness of the mask
+    /// will be subtracted from the owner's coverage in the compositor.
+    pub fn add_mask(&mut self, id: u32, name: impl Into<String>) -> Option<u32> {
+        let owner = self.owner(id)?;
+        if let Some(m) = self.mask_for(owner) { self.active = m; return Some(m); }
+        let i = self.index(owner)?;
+        let id = self.new_id();
+        let mut l = Layer::new(id, name, self.count());
+        l.mask_of = Some(owner);
+        l.group = self.layers[i].group;
+        self.layers.insert(i+1, Rc::new(l));
+        self.active = id;
+        Some(id)
+    }
     pub fn remove(&mut self, id: u32) {
         let Some(i) = self.index(id) else { return };
-        self.layers.remove(i);
-        if self.active == id { self.active = self.layers.get(i.saturating_sub(1)).map_or(0, |l| l.id); }
+        if let Some(owner) = self.layers[i].mask_of {
+            self.layers.remove(i);
+            if self.active == id { self.active = owner; }
+        } else {
+            let r = self.pair(id).unwrap();
+            if self.paint_count() <= 1 { return; }
+            let was = self.layers[r.clone()].iter().any(|l| l.id == self.active);
+            self.layers.drain(r);
+            if was { self.active = self.layers[..i].iter().rev().chain(self.layers[i..].iter()).find(|l| l.mask_of.is_none()).map_or(0, |l| l.id); }
+        }
+        self.prune_groups();
+    }
+    pub fn duplicate(&mut self, id: u32, suffix: &str) {
+        let Some(r) = self.pair(id) else { return };
+        let mut owner = (*self.layers[r.start]).clone();
+        owner.id = self.new_id();
+        owner.name = format!("{} {suffix}", owner.name);
+        let id = owner.id;
+        let mut pair = vec![Rc::new(owner)];
+        if r.len() == 2 {
+            let mut m = (*self.layers[r.start+1]).clone();
+            m.id = self.new_id();
+            m.mask_of = Some(id);
+            pair.push(Rc::new(m));
+        }
+        self.layers.splice(r.end..r.end, pair);
+        self.active = id;
+    }
+    /// Groups are non-nested and contiguous. Move a layer and its attached mask
+    /// together into the requested group, or just above its former group.
+    pub fn assign_group(&mut self, id: u32, group: Option<u32>) {
+        let Some(r) = self.pair(id) else { return };
+        let old = self.layers[r.start].group;
+        if old == group || group.is_some_and(|g| self.group(g).is_none()) { return; }
+        let mut pair = self.layers.drain(r.clone()).collect::<Vec<_>>();
+        for l in &mut pair { Rc::make_mut(l).group = group; }
+        let at = group.and_then(|g| self.bounds(g)).or_else(|| if group.is_none() { old.and_then(|g| self.bounds(g)) } else { None }).map_or(r.start, |r| r.end);
+        self.layers.splice(at..at, pair);
+        self.prune_groups();
+    }
+    pub fn new_group(&mut self, id: u32, name: impl Into<String>) -> Option<u32> {
+        let r = self.pair(id)?;
+        if self.layers[r.start].group.is_some() { return None; }
+        let group = self.new_id();
+        Rc::make_mut(&mut self.groups).push(Group { id: group, name: name.into(), visible: true, opacity: 1.0 });
+        for i in r { Rc::make_mut(&mut self.layers[i]).group = Some(group); }
+        Some(group)
+    }
+    pub fn ungroup(&mut self, id: u32) {
+        for l in &mut self.layers { if l.group == Some(id) { Rc::make_mut(l).group = None; } }
+        Rc::make_mut(&mut self.groups).retain(|g| g.id != id);
+    }
+    /// A drop always moves an owner and mask together. Dropping on a child
+    /// puts the moved pair into that child's group.
+    pub fn move_pair(&mut self, id: u32, to: usize) {
+        let Some(from) = self.pair(id) else { return };
+        let Some(target) = self.layers.get(to).map(|l| l.mask_of.unwrap_or(l.id)) else { return };
+        let Some(dest) = self.pair(target) else { return };
+        if from.start == dest.start { return; }
+        let group = self.layers[dest.start].group;
+        let up = from.start < dest.start;
+        let mut pair = self.layers.drain(from).collect::<Vec<_>>();
+        for l in &mut pair { Rc::make_mut(l).group = group; }
+        let dest = self.pair(target).unwrap();
+        let at = if up { dest.end } else { dest.start };
+        self.layers.splice(at..at, pair);
+        self.prune_groups();
+    }
+    pub fn move_group(&mut self, id: u32, up: bool) {
+        let Some(r) = self.bounds(id) else { return };
+        let neighbor = if up { self.layers.get(r.end) } else { r.start.checked_sub(1).and_then(|i| self.layers.get(i)) };
+        let Some(neighbor) = neighbor else { return };
+        let dest = neighbor.group.and_then(|g| self.bounds(g)).or_else(|| self.pair(neighbor.id)).unwrap();
+        if up { self.layers[r.start..dest.end].rotate_left(r.len()); }
+        else { self.layers[dest.start..r.end].rotate_right(r.len()); }
+    }
+    /// Validate the shape of all groups and mask pairs when opening a file.
+    pub fn valid_structure(&self) -> bool {
+        let mut ids = std::collections::HashSet::new();
+        if self.layers.iter().map(|l| l.id).chain(self.groups.iter().map(|g| g.id)).any(|i| i == 0 || i == u32::MAX || !ids.insert(i)) { return false; }
+        if self.paint_count() == 0 { return false; }
+        for (i, l) in self.layers.iter().enumerate() {
+            if l.group.is_some_and(|g| self.group(g).is_none()) { return false; }
+            if let Some(owner) = l.mask_of {
+                let Some(p) = i.checked_sub(1).and_then(|i| self.layers.get(i)) else { return false };
+                if p.id != owner || p.mask_of.is_some() || p.group != l.group || !matches!(l.kind, Kind::Paint) { return false; }
+            }
+        }
+        self.groups.iter().all(|g| g.opacity.is_finite() && (0.0..=1.0).contains(&g.opacity) && self.bounds(g.id).is_some_and(|r| self.layers[r].iter().all(|l| l.group == Some(g.id))))
     }
     pub fn tile_rect(&self, i: usize) -> [u32; 4] {
         let (x, y) = (i as u32 % self.cols() * TILE, i as u32 / self.cols() * TILE);
@@ -189,13 +317,25 @@ impl State {
     /// Which tiles look different in `o`. `None` when all of them have to be made again.
     pub fn changed(&self, o: &State) -> Option<Vec<bool>> {
         if self.w != o.w || self.h != o.h { return None; }
+        // Mask/group structural edits can change a different layer's coverage.
+        // Check on the existing changed-layer path, not a second scan per stroke.
         let mut out = vec![false; self.count()];
         let mark = |l: &Layer, out: &mut Vec<bool>| if l.visible { for (o, c) in out.iter_mut().zip(l.cels.iter()) { *o |= !c.is_empty(); } };
+        if !Rc::ptr_eq(&self.groups,&o.groups) {
+            if self.groups.len()!=o.groups.len() || self.groups.iter().zip(o.groups.iter()).any(|(a,b)|a.id!=b.id) { return None; }
+            // Group rename has no visual effect. Opacity/visibility only
+            // affect painted group tiles and any later clipping chain.
+            let changed = self.groups.iter().zip(o.groups.iter()).filter(|(a,b)| a.opacity!=b.opacity || a.visible!=b.visible).map(|(a,_)|a.id).collect::<std::collections::HashSet<_>>();
+            if !changed.is_empty() {
+                for l in self.layers.iter().chain(o.layers.iter()) { if l.clip || l.group.is_some_and(|g|changed.contains(&g)) { mark(l,&mut out); } }
+            }
+        }
         let mut moved = self.layers.len() != o.layers.len();
         for (i, l) in self.layers.iter().enumerate() {
             match o.layers.get(i) {
                 Some(p) if Rc::ptr_eq(p, l) => {}
                 Some(p) if p.id == l.id => {
+                    if l.group != p.group || l.mask_of != p.mask_of || (l.mask_of.is_some() && l.visible != p.visible) { return None; }
                     if !l.same_look(p) { mark(l, &mut out); mark(p, &mut out);
                         // What it was clipped to, or what is clipped to it, can look different everywhere.
                         if l.clip != p.clip || l.visible != p.visible { moved = true; }
@@ -205,7 +345,7 @@ impl State {
                 _ => { moved = true; mark(l, &mut out); }
             }
         }
-        if moved { for l in self.layers.iter().chain(&o.layers) { if self.index(l.id).map(|i| i as i64).unwrap_or(-1) != o.index(l.id).map(|i| i as i64).unwrap_or(-1) || l.clip { mark(l, &mut out); } } }
+        if moved { for l in self.layers.iter().chain(&o.layers) { if l.mask_of.is_some() || l.group.is_some() { return None; } if self.index(l.id).map(|i| i as i64).unwrap_or(-1) != o.index(l.id).map(|i| i as i64).unwrap_or(-1) || l.clip { mark(l, &mut out); } } }
         Some(out)
     }
 }

@@ -164,6 +164,7 @@ pub fn stroke_picture(i: usize, grey: u8) -> Vec<u8> {
 
 /// What the paint is: a plain colour, or a repeating picture.
 fn pattern(ui: &mut Ui, st: &mut Studio, shelf: &mut Shelf) {
+    if st.editing_mask() { return; }
     let b = tool(ui, PATTERN, st.pattern.is_some(), 32.0, tr("Pattern"));
     popup(&b, 260.0, |ui| {
         ui.spacing_mut().item_spacing = vec2(6.0, 6.0);

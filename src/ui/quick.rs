@@ -34,6 +34,14 @@ pub fn show(ctx: &egui::Context, st: &mut Studio, full: Rect) {
         card().inner_margin(pad as i8).corner_radius(20).show(ui, |ui| {
             ui.set_width(W);
             ui.spacing_mut().item_spacing.y = 10.0;
+            if st.editing_mask() {
+                title(ui, tr("Editing layer mask"));
+                ui.horizontal(|ui| {
+                    if button_w(ui, None, tr("Hide (black)"), st.mask_gray == 0.0, Some((W-6.0)*0.5)).clicked() { st.mask_gray = 0.0; done = true; }
+                    if button_w(ui, None, tr("Reveal (white)"), st.mask_gray == 1.0, Some((W-6.0)*0.5)).clicked() { st.mask_gray = 1.0; done = true; }
+                });
+                slide(ui, &mut st.mask_gray, Slide { name: tr("Mask brush"), min: 0.0, max: 1.0, curve: false, show: &|v| format!("{:.0}%",v*100.0) }, W);
+            } else {
             done |= wheel(ui, st);
             if st.set.last.is_empty() { st.set.last = vec![st.set.color, st.set.other]; }
             for (own, list) in [(false, st.set.last.clone()), (true, st.set.palette.clone())] {
@@ -43,6 +51,7 @@ pub fn show(ctx: &egui::Context, st: &mut Studio, full: Rect) {
                     if swatch(ui, *c, vec2(s, s), crate::engine::byte(*c) == crate::engine::byte(st.set.color)).clicked() { st.set_color(*c); done = true; }
                     if i % N == N - 1 { ui.end_row(); }
                 });
+            }
             }
             let mut b = st.brush().size;
             let pixel = st.brush().tip == crate::engine::brush::Tip::Pixel;

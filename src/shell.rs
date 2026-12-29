@@ -53,11 +53,17 @@ struct App {
     saved: Settings,
     saved_at: Instant,
     stats: Option<Stats>,
+    pen_trace: bool,
     /// Where the hand dragged something to since the last picture. A mouse reports far more often than the screen can show.
     dragged: Option<(Vec2, f32, f64)>,
 }
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Btn { Mouse(u8), Pen(u8) }
+/// A tablet proximity loss must not release an unrelated mouse drag.
+fn lost_pen_buttons(painting: Option<Btn>, pressed: &[Btn]) -> [Option<(Btn, Button)>; 3] {
+    [(Btn::Pen(0), Button::Main), (Btn::Pen(1), Button::Side(0)), (Btn::Pen(2), Button::Side(1))]
+        .map(|(b, button)| (painting == Some(b) || pressed.contains(&b)).then_some((b, button)))
+}
 #[derive(Clone, Copy, PartialEq)]
 enum Paste { Text, Picture, Files }
 
@@ -161,6 +167,7 @@ impl App {
         let mut a = Self {
             surface, conf, st, ctx, paint, jobs: vec![], screen: egui_wgpu::ScreenDescriptor { size_in_pixels: [1, 1], pixels_per_point: 1.0 }, input: egui::RawInput::default(), bar: Win::default(), shelf: Shelf::default(), start,
             mods: ModifiersState::empty(), at: Vec2::ZERO, fresh: true, again: None, painting: None, pressed: vec![], cursor: (Some(CursorIcon::Default), true), ime: false, drag: None, paste: None, shown: false, clock: Clock::default(), round, look, saved: set, saved_at: Instant::now(),
+            pen_trace: std::env::var_os("SMOCK_PEN_TRACE").is_some(),
             dragged: None, stats: std::env::var_os("SMOCK_STATS").map(|f| Stats { file: f.into(), first: None, frames: 0, touch: None, delays: vec![], work: vec![], kinds: Default::default(), last: (None, 0.0, ""), slow: Default::default() }), win,
         };
         a.frame(None);
@@ -355,12 +362,22 @@ impl App {
             WindowEvent::ModifiersChanged(m) => { self.mods = m.state(); let m = self.mods; self.st.hand.mods = Mods { shift: m.shift_key(), ctrl: m.control_key(), alt: m.alt_key() }; let m = self.egui_mods(); self.input.events.push(egui::Event::ModifiersChanged(m)); self.touch(); }
             WindowEvent::PointerMoved { position, source, .. } => {
                 let (pen, p) = match &source { PointerSource::TabletTool { data, .. } => (true, data.force.map(norm)), _ => (false, None) };
+                if self.pen_trace && pen { eprintln!("pen move pressure={p:?} painting={:?} ui={:?}", self.painting, self.pressed); }
                 self.moved(at(position), pen, p);
             }
             WindowEvent::PointerEntered { position, kind, .. } => { if !matches!(kind, PointerKind::Touch(_)) { self.at = at(position); self.st.hand.at = Some(self.at); self.cursor = (None, true); self.touch(); } }
             WindowEvent::PointerLeft { kind, .. } => {
-                // On Windows a pen "leaves" each time it is lifted, though it still hovers.
-                if cfg!(windows) && matches!(kind, PointerKind::TabletTool(_)) { return; }
+                if matches!(kind, PointerKind::TabletTool(_)) {
+                    // On Windows a pen "leaves" each time it is lifted, though it still hovers.
+                    if cfg!(windows) { return; }
+                    if self.pen_trace { eprintln!("pen proximity left painting={:?} ui={:?}", self.painting, self.pressed); }
+                    // A compositor can end proximity while a contact or side button is
+                    // still held. Never leave a lost pen holding the painting or UI latch.
+                    for (b, button) in lost_pen_buttons(self.painting, &self.pressed).into_iter().flatten() {
+                        self.button(b, button, false, 0.0);
+                    }
+                    self.st.hand.pressure = 0.0;
+                }
                 if self.painting.is_none() { self.st.hand.at = None; self.input.events.push(egui::Event::PointerGone); self.touch(); }
             }
             WindowEvent::PointerButton { state, position, button, .. } => {
@@ -377,6 +394,7 @@ impl App {
                 };
                 if matches!(b, Btn::Mouse(_)) { self.st.hand.pen = false; }
                 self.at = at(position);
+                if self.pen_trace && matches!(b, Btn::Pen(_)) { eprintln!("pen button {b:?} {state:?} pressure={p:.4} canvas={} painting={:?} ui={:?}", self.over_picture(self.at), self.painting, self.pressed); }
                 self.button(b, kind, state == ElementState::Pressed, p);
             }
             WindowEvent::MouseWheel { delta, .. } => {
@@ -643,6 +661,15 @@ impl Clock {
 }
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn proximity_release_is_scoped_to_lost_pen() {
+        use super::{Btn, Button, lost_pen_buttons};
+        assert_eq!(lost_pen_buttons(None, &[]), [None; 3]);
+        assert_eq!(lost_pen_buttons(Some(Btn::Pen(0)), &[Btn::Pen(1), Btn::Mouse(0)]),
+                   [Some((Btn::Pen(0), Button::Main)), Some((Btn::Pen(1), Button::Side(0))), None]);
+        assert_eq!(lost_pen_buttons(Some(Btn::Mouse(0)), &[Btn::Pen(2)]), [None, None, Some((Btn::Pen(2), Button::Side(1)))]);
+        assert_eq!(lost_pen_buttons(Some(Btn::Mouse(0)), &[Btn::Mouse(1)]), [None; 3]);
+    }
     #[test]
     fn bunches_are_spread() {
         let mut c = super::Clock::default();

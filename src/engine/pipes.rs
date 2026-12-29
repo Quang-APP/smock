@@ -21,7 +21,7 @@ macro_rules! lazy {
 }
 lazy!(comp_color, mip, dab_max, commit, model_max, dab_add, model_add, stamp, decal, comp_all, mip_mask, smear_in, smear, smear_out, normal);
 
-pub struct Pipes { gpu: Arc<Gpu>, slots: Slots }
+pub struct Pipes { gpu: Arc<Gpu>, slots: Slots, layer_color: OnceLock<RenderPipeline>, layer_all: OnceLock<RenderPipeline> }
 
 /// The larger of old and new: one even stroke however often the marks overlap.
 const MAX: BlendState = BlendState { color: BlendComponent { src_factor: F::One, dst_factor: F::One, operation: O::Max }, alpha: BlendComponent { src_factor: F::One, dst_factor: F::One, operation: O::Max } };
@@ -34,8 +34,12 @@ const ADD: BlendState = BlendState { color: BlendComponent { src_factor: F::One,
 pub struct Cell { pub cell: u32, pub at: [u32; 2], pub code: [u32; 2] }
 
 impl Pipes {
-    pub fn new(gpu: &Arc<Gpu>) -> Self { Self { gpu: gpu.clone(), slots: Slots::default() } }
+    pub fn new(gpu: &Arc<Gpu>) -> Self { Self { gpu: gpu.clone(), slots: Slots::default(), layer_color: OnceLock::new(), layer_all: OnceLock::new() } }
 
+    // Compiled on first use only: documents without masks/groups retain
+    // their original shader, pipeline layout and startup cost.
+    pub fn comp_layer_color(&self) -> &RenderPipeline { self.layer_color.get_or_init(|| self.make("comp_layer_color")) }
+    pub fn comp_layer_all(&self) -> &RenderPipeline { self.layer_all.get_or_init(|| self.make("comp_layer_all")) }
     fn make(&self, name: &str) -> RenderPipeline {
         let g = &self.gpu;
         let quad = PipeOpts { topology: wgpu::PrimitiveTopology::TriangleStrip, ..Default::default() };
@@ -50,6 +54,7 @@ impl Pipes {
         let at = buf(20, S::Instance, &a_at);
         let dab = |vs, blend, b: &[Option<wgpu::VertexBufferLayout<'_>>], o| g.pipeline(&g.shader("dab", &[include_str!("../shaders/dab.wgsl")]), vs, "fs", b, &[(MASK, Some(blend))], o);
         let comp = || g.shader("comp", &[COMMON, PATTERNS, include_str!("../shaders/comp.wgsl")]);
+        let comp_layers = || g.shader("comp_layers", &[COMMON, PATTERNS, include_str!("../shaders/comp_layers.wgsl")]);
         let blit = || g.shader("blit", &[include_str!("../shaders/blit.wgsl")]);
         match name {
             "dab_max" => dab("flat_vs", MAX, &buf(24, S::Instance, &a_dab), quad),
@@ -61,6 +66,8 @@ impl Pipes {
             "decal" => g.pipeline(&g.shader("decal", &[include_str!("../shaders/decal.wgsl")]), "vs", "fs", &buf(20, S::Vertex, &a_decal), &[(RGBA, None)], PipeOpts { depth: Some((true, wgpu::CompareFunction::LessEqual)), ..Default::default() }),
             "comp_color" => g.pipeline(&comp(), "vs", "fs_color", &at, &[(RGBA, None)], quad),
             "comp_all" => g.pipeline(&comp(), "vs", "fs_all", &at, &[(RGBA, None), (RGBA, None), (MASK, None)], quad),
+            "comp_layer_color" => g.pipeline(&comp_layers(), "vs", "fs_color", &at, &[(RGBA, None)], quad),
+            "comp_layer_all" => g.pipeline(&comp_layers(), "vs", "fs_all", &at, &[(RGBA, None), (RGBA, None), (MASK, None)], quad),
             "mip" => g.pipeline(&blit(), "vs", "fs", &[], &[(RGBA, None)], tri),
             "mip_mask" => g.pipeline(&blit(), "vs", "fs", &[], &[(MASK, None)], tri),
             "normal" => g.pipeline(&g.shader("normal", &[include_str!("../shaders/normal.wgsl")]), "vs", "fs", &[], &[(RGBA, None)], tri),

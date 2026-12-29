@@ -1,0 +1,93 @@
+name: Smock build and test
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Rust and Linux graphics dependencies
+        run: |
+          rustup update stable
+          sudo apt-get update
+          sudo apt-get install -y build-essential pkg-config libxkbcommon-dev libwayland-dev libvulkan1 mesa-vulkan-drivers
+      - name: Test app and software Vulkan rendering
+        shell: bash
+        run: |
+          export XDG_RUNTIME_DIR="$(mktemp -d)"
+          chmod 700 "$XDG_RUNTIME_DIR"
+          export VK_ICD_FILENAMES="$(find /usr/share/vulkan/icd.d -iname 'lvp_icd*.json' -print -quit)"
+          test -n "$VK_ICD_FILENAMES"
+          export SMOCK_REQUIRE_GPU_TESTS=1 SMOCK_VALIDATE=1
+          cargo test --locked --profile fast --lib --tests -j 2
+          cargo test --locked --profile fast -p winit-x11 --lib pen_contact_tests -j 2
+          cargo test --locked --profile fast -p winit-wayland --lib force_report_tests -j 2
+      - name: Build and package Linux installer
+        shell: bash
+        run: |
+          cargo build --release --locked -j 2
+          sh packaging/linux.sh
+          check="$(mktemp -d)"
+          tar -xzf dist/smock-*-linux-x86_64.tar.gz -C "$check"
+          mkdir -p "$check/home" "$check/data"
+          cd "$check"/smock-*-linux-x86_64
+          HOME="$check/home" XDG_DATA_HOME="$check/data" sh install.sh
+          "$check/home/.local/bin/smock" --version
+      - uses: actions/upload-artifact@v4
+        with:
+          name: smock-linux-installer
+          path: dist/smock-*-linux-x86_64.tar.gz
+          if-no-files-found: error
+          retention-days: 30
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Rust
+        run: rustup update stable
+      - name: Check Windows compilation
+        run: cargo check --locked --lib --bins -j 2
+
+
+  release-linux:
+    needs: [linux, windows]
+    runs-on: ubuntu-24.04
+    if: github.ref == 'refs/heads/main'
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: smock-linux-installer
+          path: release
+      - name: Publish verified Linux installer
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          version=$(sed -n 's/^version = "\([^"]*\)".*/\1/p' Cargo.toml | head -1)
+          test -n "$version"
+          tag="v${version}-build.${GITHUB_SHA:0:12}"
+          if [ "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')" != "$GITHUB_SHA" ]; then
+            echo "A newer main commit exists; skip this release."
+            exit 0
+          fi
+          cd release
+          sha256sum smock-*-linux-x86_64.tar.gz > SHA256SUMS.txt
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "Release already published; preserving its assets."
+            exit 0
+          fi
+          gh release create "$tag" smock-*-linux-x86_64.tar.gz SHA256SUMS.txt \
+            --target "$GITHUB_SHA" --latest --title "Smock $version (Linux)" \
+            --notes "Verified Linux x86_64 installer. Extract, run ./install.sh without sudo, and launch Smock from your app menu. Your existing pictures and settings remain intact."

@@ -114,6 +114,8 @@ pub struct Studio {
     pub scale: f32,
     pub hand: hand::Hand,
     pub pattern: Option<Pattern>,
+    /// The mask brush is independent of the ordinary two-color palette.
+    pub mask_gray: f32,
     /// The fill tool keeps a pattern of its own: whether it is in use now, and the one put aside.
     spare: (bool, Option<Pattern>),
     /// The box around the part that was taken up.
@@ -167,7 +169,7 @@ impl Studio {
         let mut s = Self {
             engine: Engine::new(gpu.clone(), 1, 1), view: View::new(&gpu, format), gpu, doc: None, tool: Tool::Brush, before_tool: None,
             sheet: Sheet::default(), cam: Camera::default(), sheet_to: None, cam_to: None, sheet_area: None, space_area: None, scale: 1.0, hand: hand::Hand::default(),
-            pattern: None, spare: (false, None), frame: None, shape: None, nodes: false, node: None, armed: None, stickers: vec![], patterns: vec![], toasts: vec![], dialog: None, jobs: vec![], news, tell: tell.clone(), wake: wake.clone(),
+            pattern: None, mask_gray: 0.0, spare: (false, None), frame: None, shape: None, nodes: false, node: None, armed: None, stickers: vec![], patterns: vec![], toasts: vec![], dialog: None, jobs: vec![], news, tell: tell.clone(), wake: wake.clone(),
             kept: Default::default(), rescues: files::Rescue::left_over(), link: crate::link::Link::new(tell, wake), quit: false, class: None, zen: false, light: 0.0, wire: false, owners: None, again: None, thumbs: Default::default(), watch: Instant::now(), waiting: vec![], stir: false, refs: Default::default(), tracing: false, quick: None, guide: Default::default(), block: None, grown: None, set,
         };
         s.load_library();
@@ -238,6 +240,9 @@ impl Studio {
     pub fn go(&mut self, t: Tool) {
         if self.tool == t && !self.tracing { return; }
         self.settle_down();
+        if matches!(t, Tool::Shape | Tool::Sticker | Tool::Guide) && self.editing_mask() {
+            self.engine.state.active = self.engine.state.owner(self.engine.state.active).unwrap_or(self.engine.state.active);
+        }
         self.tool = t;
         self.tracing = false;
         if t == Tool::Guide { self.guide.show = true; self.begin_scene(); }
@@ -260,16 +265,22 @@ impl Studio {
     pub fn brush_mut(&mut self) -> &mut Brush { match self.tool { Tool::Eraser => &mut self.set.eraser, Tool::Blend => &mut self.set.smear, _ => &mut self.set.brushes[self.set.kind] } }
     pub fn shut_quick(&mut self) { if let Some(q) = &mut self.quick { q.shut.get_or_insert_with(Instant::now); } }
     pub fn paints(&self) -> bool { matches!(self.tool, Tool::Brush | Tool::Eraser | Tool::Blend) }
-    pub fn ink(&self) -> Ink { Ink { color: self.set.color, pattern: self.pattern.clone() } }
+    pub fn editing_mask(&self) -> bool { self.engine.state.layer().is_some_and(|l| l.mask_of.is_some()) }
+    pub fn ink(&self) -> Ink {
+        if self.editing_mask() { Ink { color: [self.mask_gray; 3], pattern: None } }
+        else { Ink { color: self.set.color, pattern: self.pattern.clone() } }
+    }
     pub fn mode(&self) -> Mode { if self.tool == Tool::Eraser { Mode::Erase } else { Mode::Paint } }
     pub fn mirror(&mut self) -> &mut Mirror { &mut self.engine.mirror }
 
     pub fn set_color(&mut self, c: [f32; 3]) {
+        if self.editing_mask() { self.mask_gray = (c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11).clamp(0.0, 1.0); return; }
         self.set.color = c;
         if self.tool == Tool::Shape && let Some(i) = self.shape { let again = self.again == Some("Color"); self.shapes("Color", again, |v| if let Some(s) = v.get_mut(i) { if s.fill.is_some() { s.fill = Some(c); } else { s.line = Some(c); } }); self.again = Some("Color"); }
     }
     /// A colour that was really used goes to the front of the last ones.
     pub fn used(&mut self, c: [f32; 3]) {
+        if self.editing_mask() { return; }
         let near = |a: &[f32; 3]| (0..3).all(|i| (a[i] - c[i]).abs() < 0.012);
         self.set.last.retain(|a| !near(a));
         self.set.last.insert(0, c);
@@ -286,6 +297,7 @@ impl Studio {
     pub fn redo(&mut self) { self.again = None; let mesh = self.engine.state.mesh.clone(); self.engine.redo(); self.after_history(mesh); }
     fn after_history(&mut self, mesh: Option<Rc<Mesh>>) {
         self.frame = None;
+        if self.editing_mask() && matches!(self.tool, Tool::Shape | Tool::Sticker | Tool::Guide) { self.tool = Tool::Brush; }
         if self.tracing && self.engine.state.trace.is_none() { self.go(Tool::Brush); }
         if self.block.is_some() && self.block_now().is_none() { self.block = None; }
         if self.shape.is_some_and(|i| self.shapes_now().is_none_or(|v| i >= v.len())) { self.shape = None; }

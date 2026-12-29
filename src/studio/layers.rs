@@ -8,19 +8,56 @@ pub struct Thumb { pub tex: egui::TextureHandle, pub of: usize, pub at: Instant 
 
 impl Studio {
     pub fn add_layer(&mut self) { self.settle_down(); let n = self.engine.state.layers.len() + 1; self.engine.change("New layer", |s| { s.add(format!("{} {n}", tr("Layer"))); }); }
-    pub fn drop_layer(&mut self, id: u32) { self.settle_down(); if self.engine.state.layers.len() < 2 { return; } self.shape = None; self.engine.change("Delete layer", |s| s.remove(id)); }
-    pub fn copy_layer(&mut self, id: u32) {
-        self.settle_down();
-        self.engine.change("Duplicate layer", |s| { let Some(i) = s.index(id) else { return }; let mut l = (*s.layers[i]).clone(); l.id = s.new_id(); l.name = format!("{} {}", l.name, tr("copy")); s.active = l.id; s.layers.insert(i + 1, Rc::new(l)); });
+    pub fn can_drop_layer(&self, id: u32) -> bool { self.engine.state.index(id).is_some_and(|i| self.engine.state.layers[i].mask_of.is_some() || self.engine.state.paint_count() > 1) }
+    pub fn drop_layer(&mut self, id: u32) {
+        if !self.can_drop_layer(id) { return; }
+        self.settle_down(); self.shape = None; self.engine.change("Delete layer", |s| s.remove(id));
     }
-    pub fn pick_layer(&mut self, id: u32) { if self.tracing { self.go(Tool::Brush); } if self.engine.state.active == id { return; } self.settle_down(); self.shape = None; self.engine.state.active = id; if self.tool == Tool::Move { self.take_up(); } }
-    /// `to`: its new place counted from the bottom.
+    pub fn copy_layer(&mut self, id: u32) {
+        if self.engine.state.index(id).is_none_or(|i| self.engine.state.layers[i].mask_of.is_some()) { return; }
+        self.settle_down(); self.engine.change("Duplicate layer", |s| s.duplicate(id, tr("copy")));
+    }
+    pub fn pick_layer(&mut self, id: u32) {
+        if self.tracing { self.go(Tool::Brush); }
+        if self.engine.state.active == id || self.engine.state.index(id).is_none() { return; }
+        self.settle_down(); self.shape = None; self.engine.state.active = id;
+        if self.editing_mask() { self.go(Tool::Brush); }
+        else if self.tool == Tool::Move { self.take_up(); }
+    }
+    /// Its new place counted from the bottom.
     pub fn move_layer(&mut self, id: u32, to: usize) {
         let Some(i) = self.engine.state.index(id) else { return };
-        let to = to.min(self.engine.state.layers.len() - 1);
-        if i == to { return; }
+        if self.engine.state.layers[i].mask_of.is_some() || i == to || to >= self.engine.state.layers.len() { return; }
         self.settle_down();
-        self.engine.change("Move layer", |s| { let l = s.layers.remove(i); s.layers.insert(to, l); });
+        self.engine.change("Move layer", |s| s.move_pair(id, to));
+    }
+    pub fn add_layer_mask(&mut self, id: u32) {
+        let Some(owner) = self.engine.state.owner(id) else { return };
+        if let Some(m) = self.engine.state.mask_for(owner) { self.pick_layer(m); return; }
+        self.settle_down(); self.shape = None;
+        self.engine.change("Add layer mask", |s| { s.add_mask(owner, tr("Layer mask")); });
+        self.mask_gray = 0.0; self.go(Tool::Brush);
+    }
+    pub fn make_group(&mut self, id: u32) {
+        if self.engine.state.index(id).is_none_or(|i| self.engine.state.layers[i].group.is_some() || self.engine.state.layers[i].mask_of.is_some()) { return; }
+        self.settle_down();
+        let name = format!("{} {}", tr("Group"), self.engine.state.groups.len() + 1);
+        self.engine.change("New layer group", |s| { s.new_group(id, name); });
+    }
+    pub fn assign_group(&mut self, id: u32, group: Option<u32>) {
+        if self.engine.state.index(id).is_none_or(|i| self.engine.state.layers[i].group == group) { return; }
+        self.settle_down(); self.engine.change("Move to group", |s| s.assign_group(id, group));
+    }
+    pub fn ungroup(&mut self, id: u32) {
+        self.settle_down(); self.engine.change("Ungroup", |s| s.ungroup(id));
+    }
+    pub fn group_move(&mut self, id: u32, up: bool) {
+        self.settle_down(); self.engine.change("Move group", |s| s.move_group(id, up));
+    }
+    pub fn group_edit(&mut self, id: u32, label: &'static str, again: bool, f: impl FnOnce(&mut crate::engine::doc::Group)) {
+        if self.engine.lifted() { self.settle_down(); }
+        self.engine.adjust(label, again, |s| if let Some(g) = s.group_mut(id) { f(g); });
+        self.again = if again { Some(label) } else { None };
     }
     /// Changes something about a layer. While a slider is pulled, all of it is one step.
     pub fn layer(&mut self, id: u32, label: &'static str, f: impl FnOnce(&mut Layer)) {
@@ -31,7 +68,7 @@ impl Studio {
     }
     pub fn can_merge(&self, id: u32) -> bool {
         let s = &self.engine.state;
-        s.index(id).is_some_and(|i| i > 0 && { let (a, b) = (&s.layers[i], &s.layers[i - 1]); matches!(b.kind, Kind::Paint) && (!a.mat.on || a.mat == b.mat) && a.visible && b.visible })
+        s.index(id).is_some_and(|i| i > 0 && { let (a, b) = (&s.layers[i], &s.layers[i - 1]); matches!(b.kind, Kind::Paint) && (!a.mat.on || a.mat == b.mat) && a.visible && b.visible && a.group.is_none() && b.group.is_none() && a.mask_of.is_none() && b.mask_of.is_none() && s.mask_for(a.id).is_none() && s.mask_for(b.id).is_none() })
     }
     pub fn merge(&mut self, id: u32) {
         self.settle_down();
@@ -54,6 +91,7 @@ impl Studio {
     /// Shapes or a sticker become ordinary paint.
     pub fn to_paint(&mut self, id: u32) { self.settle_down(); self.shape = None; self.engine.change("Convert to paint", |s| if let Some(l) = s.edit(id) { l.kind = Kind::Paint; }); }
     pub fn set_material(&mut self, id: u32, i: Option<usize>) {
+        if self.engine.state.index(id).is_some_and(|i| self.engine.state.layers[i].mask_of.is_some()) { return; }
         self.again = None;
         let mat = i.map_or(Material::default(), |i| stock::STUFF[i].mat);
         let Some(l) = self.engine.state.layers.iter().find(|l| l.id == id).cloned() else { return };

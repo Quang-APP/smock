@@ -9,13 +9,14 @@ use serde::{Deserialize, Serialize};
 use std::{collections::HashMap, io::{Read, Write}, path::Path, rc::Rc, sync::Arc};
 
 const NAME: &[u8; 8] = b"SMOCK\x01\0\0";
+const NAME_GROUPS: &[u8; 8] = b"SMOCK\x02\0\0";
 type Res<T> = Result<T, String>;
 
 #[derive(Serialize, Deserialize)]
-struct Doc { w: u32, h: u32, tiling: bool, active: u32, layers: Vec<LayerD>, #[serde(default)] pictures: Vec<PicD>, #[serde(default)] mesh: Option<MeshD>, #[serde(default)] trace: Option<TraceD>, #[serde(default)] scene: Option<crate::studio::scene::Scene>, blobs: Vec<u32>, #[serde(default)] extra: serde_json::Value }
+struct Doc { w: u32, h: u32, tiling: bool, active: u32, layers: Vec<LayerD>, #[serde(default)] groups: Vec<Group>, #[serde(default)] pictures: Vec<PicD>, #[serde(default)] mesh: Option<MeshD>, #[serde(default)] trace: Option<TraceD>, #[serde(default)] scene: Option<crate::studio::scene::Scene>, blobs: Vec<u32>, #[serde(default)] extra: serde_json::Value }
 #[derive(Serialize, Deserialize)]
 struct LayerD { id: u32, name: String, visible: bool, opacity: f32, blend: Blend, clip: bool, lock: bool, mat: Material, kind: KindD, /// Tile number, then a blob, or a colour.
-    cels: Vec<(u32, CelD)> }
+    cels: Vec<(u32, CelD)>, #[serde(default)] group: Option<u32>, #[serde(default)] mask_of: Option<u32> }
 #[derive(Serialize, Deserialize, Clone, Copy)]
 enum CelD { #[serde(rename = "b")] Blob(u32), #[serde(rename = "c")] Color(u32) }
 #[derive(Serialize, Deserialize)]
@@ -32,7 +33,7 @@ enum FromD { None, Glb { json: u32, json_len: u32, bin: u32, bin_len: u32, runs:
 struct TraceD { name: String, blob: u32, #[serde(flatten)] lay: Lay }
 
 /// A picture ready to be written: plain data that can go to another thread.
-pub struct Packed { json: Vec<u8>, blobs: Vec<Arc<[u8]>> }
+pub struct Packed { json: Vec<u8>, blobs: Vec<Arc<[u8]>>, groups: bool }
 
 #[derive(Default)]
 struct Sink { blobs: Vec<Arc<[u8]>>, seen: HashMap<*const u8, u32> }
@@ -78,7 +79,7 @@ pub fn gather(s: &State, kept: &mut Kept, extra: serde_json::Value) -> Packed {
         let cels = if matches!(l.kind, Kind::Paint) {
             l.cels.iter().enumerate().filter_map(|(i, c)| match c { Cel::Empty => None, Cel::Solid(v) => Some((i as u32, CelD::Color(u32::from_le_bytes(*v)))), Cel::Full(t) => t.packed().map(|b| (i as u32, CelD::Blob(sink.put(b)))) }).collect()
         } else { vec![] };
-        LayerD { id: l.id, name: l.name.clone(), visible: l.visible, opacity: l.opacity, blend: l.blend, clip: l.clip, lock: l.lock, mat: l.mat, kind, cels }
+        LayerD { id: l.id, name: l.name.clone(), visible: l.visible, opacity: l.opacity, blend: l.blend, clip: l.clip, lock: l.lock, mat: l.mat, kind, cels, group: l.group, mask_of: l.mask_of }
     }).collect();
     let mesh = s.mesh.as_ref().map(|m| {
         let blob = sink.put(kept.get((Arc::as_ptr(&m.uv) as usize, 0), m.uv.clone(), || {
@@ -99,9 +100,9 @@ pub fn gather(s: &State, kept: &mut Kept, extra: serde_json::Value) -> Packed {
         MeshD { name: m.name.clone(), parts: (*m.parts).clone(), points: m.pos.len() as u32, tris: m.len() as u32, blob, from }
     });
     let trace = s.trace.as_ref().map(|t| TraceD { name: t.name.clone(), blob: sink.put(t.data.clone()), lay: t.lay });
-    let doc = Doc { w: s.w, h: s.h, tiling: s.tiling, active: s.active, layers, pictures, mesh, trace, scene: s.scene.as_ref().map(|s| (**s).clone()), blobs: sink.blobs.iter().map(|b| b.len() as u32).collect(), extra };
+    let doc = Doc { w: s.w, h: s.h, tiling: s.tiling, active: s.active, layers, groups: (*s.groups).clone(), pictures, mesh, trace, scene: s.scene.as_ref().map(|s| (**s).clone()), blobs: sink.blobs.iter().map(|b| b.len() as u32).collect(), extra };
     kept.map.retain(|_, e| std::mem::take(&mut e.2));
-    Packed { json: serde_json::to_vec(&doc).unwrap(), blobs: sink.blobs }
+    Packed { json: serde_json::to_vec(&doc).unwrap(), blobs: sink.blobs, groups: !s.groups.is_empty() || s.layers.iter().any(|l| l.mask_of.is_some()) }
 }
 
 /// Writes next to the old file first and swaps the two at the end, so a crash never leaves half a file.
@@ -110,7 +111,7 @@ pub fn write(path: &Path, p: &Packed) -> Res<()> {
         if let Some(d) = path.parent() { std::fs::create_dir_all(d)?; }
         let tmp = path.with_extension("part");
         let mut f = std::io::BufWriter::with_capacity(1 << 20, std::fs::File::create(&tmp)?);
-        f.write_all(NAME)?;
+        f.write_all(if p.groups { NAME_GROUPS } else { NAME })?;
         f.write_all(&(p.json.len() as u64).to_le_bytes())?;
         f.write_all(&p.json)?;
         for b in &p.blobs { f.write_all(b)?; }
@@ -128,7 +129,8 @@ pub fn read(path: &Path, pool: &Pool) -> Res<(State, serde_json::Value, Option<(
     let mut data = vec![];
     std::fs::File::open(path).and_then(|mut f| f.read_to_end(&mut data)).map_err(|e| e.to_string())?;
     if !data.starts_with(&NAME[..5]) { return Err(format!("this is not a {} file", crate::brand::NAME)); }
-    if data[..8] != NAME[..] { return Err("the file was made by a newer version".into()); }
+    let head = data.get(..8).ok_or_else(bad)?;
+    if head != NAME && head != NAME_GROUPS { return Err("the file was made by a newer version".into()); }
     let n = u64::from_le_bytes(data.get(8..16).ok_or_else(bad)?.try_into().unwrap()) as usize;
     let d: Doc = serde_json::from_slice(data.get(16..16usize.checked_add(n).ok_or_else(bad)?).ok_or_else(bad)?).map_err(|_| bad())?;
     let mut at = 16 + n;
@@ -141,6 +143,7 @@ pub fn read(path: &Path, pool: &Pool) -> Res<(State, serde_json::Value, Option<(
     for p in &d.pictures { let len = (p.w as usize).checked_mul(p.h as usize).and_then(|n| n.checked_mul(4)).filter(|n| *n < 1 << 30).ok_or_else(bad)?; pics.push(Picture { name: p.name.clone(), w: p.w, h: p.h, px: Rc::new(blob(p.blob, len)?), id: new_id() }); }
     let mut s = State::new(d.w, d.h);
     s.tiling = d.tiling;
+    let mut groups = d.groups; groups.sort_by_key(|g|g.id); s.groups = Rc::new(groups);
     let count = s.count();
     let mut tiles: HashMap<u32, Cel> = HashMap::new();
     for l in d.layers {
@@ -159,8 +162,9 @@ pub fn read(path: &Path, pool: &Pool) -> Res<(State, serde_json::Value, Option<(
             };
         }
         let kind = match l.kind { KindD::Paint => Kind::Paint, KindD::Vector(v) => Kind::Vector(Rc::new(v)), KindD::Sticker { picture, place, mirror, crisp } => Kind::Sticker(Rc::new(Sticker { picture: pics.get(picture).ok_or_else(bad)?.clone(), place, mirror, crisp })) };
-        s.layers.push(Rc::new(Layer { id: l.id, name: l.name, visible: l.visible, opacity: l.opacity, blend: l.blend, clip: l.clip, lock: l.lock, kind, mat: l.mat, cels: Rc::new(cels) }));
+        s.layers.push(Rc::new(Layer { id: l.id, name: l.name, visible: l.visible, opacity: l.opacity, blend: l.blend, clip: l.clip, lock: l.lock, kind, mat: l.mat, cels: Rc::new(cels), group: l.group, mask_of: l.mask_of }));
     }
+    if !s.valid_structure() { return Err(bad()); }
     s.set_next();
     s.active = if s.index(d.active).is_some() { d.active } else { s.layers.last().map_or(0, |l| l.id) };
     if let Some(m) = d.mesh {

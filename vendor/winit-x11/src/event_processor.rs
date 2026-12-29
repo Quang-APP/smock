@@ -1226,7 +1226,7 @@ impl EventProcessor {
     }
 
     /// (patched) What a pen says with an event; `None` when the event is not from a pen.
-    fn pen_of(&self, event: &XIDeviceEvent) -> Option<(TabletToolKind, TabletToolData)> {
+    fn pen_of(&self, event: &XIDeviceEvent, button_event: Option<ElementState>) -> Option<(TabletToolKind, TabletToolData, Option<ElementState>)> {
         let mut devices = self.devices.borrow_mut();
         let device = devices.get_mut(&mkdid(event.sourceid as xinput::DeviceId))?;
         let kind = match device.r#type {
@@ -1237,22 +1237,38 @@ impl EventProcessor {
         let mut data = TabletToolData::default();
         if let Some((axis, min, max)) = device.pressure {
             // Only the axes that changed are sent.
-            let mask = unsafe {
-                slice::from_raw_parts(event.valuators.mask, event.valuators.mask_len as usize)
-            };
-            let mut value = event.valuators.values;
-            for i in 0..event.valuators.mask_len * 8 {
-                if !xinput2::XIMaskIsSet(mask, i) {
-                    continue;
+            if event.valuators.mask_len > 0 && !event.valuators.mask.is_null() && !event.valuators.values.is_null() {
+                let mask = unsafe {
+                    slice::from_raw_parts(event.valuators.mask, event.valuators.mask_len as usize)
+                };
+                let mut value = event.valuators.values;
+                for i in 0..event.valuators.mask_len * 8 {
+                    if !xinput2::XIMaskIsSet(mask, i) {
+                        continue;
+                    }
+                    if i == axis {
+                        device.pressed = (unsafe { *value } - min) / (max - min);
+                    }
+                    value = unsafe { value.offset(1) };
                 }
-                if i == axis {
-                    device.pressed = (unsafe { *value } - min) / (max - min);
-                }
-                value = unsafe { value.offset(1) };
             }
             data.force = Some(Force::Normalized(device.pressed.clamp(0., 1.)));
         }
-        Some((kind, data))
+        // (patched) XI_Motion contains the actual button mask. Recover a lost edge
+        // using the same device lookup as pressure decoding. The master-pointer
+        // mask may also contain mouse buttons: positive pen pressure is required
+        // before inferring a missing press, but never before releasing the tip.
+        let edge = match button_event {
+            Some(state) if event.detail == xlib::Button1 as i32 => tip_transition(&mut device.tip_down, state == ElementState::Pressed, true),
+            None if event.buttons.mask_len > 0 && !event.buttons.mask.is_null() => {
+                let mask = unsafe { slice::from_raw_parts(event.buttons.mask, event.buttons.mask_len as usize) };
+                let down = xinput2::XIMaskIsSet(mask, xlib::Button1 as i32);
+                let may_press = device.pressure.is_some() && device.pressed.is_finite() && device.pressed > 0.0;
+                tip_transition(&mut device.tip_down, down, may_press)
+            },
+            _ => None,
+        };
+        Some((kind, data, edge))
     }
 
     fn xinput2_button_input(
@@ -1267,13 +1283,20 @@ impl EventProcessor {
         // Set the timestamp.
         self.target.xconn.set_timestamp(event.time as xproto::Timestamp);
 
-        if let Some((kind, data)) = self.pen_of(event) {
+        if let Some((kind, data, edge)) = self.pen_of(event, Some(state)) {
             let button = match event.detail as u32 {
                 xlib::Button1 => TabletToolButton::Contact,
                 xlib::Button2 => TabletToolButton::Barrel,
                 xlib::Button3 => TabletToolButton::Other(2),
                 _ => return,
             };
+            // An explicit contact event is authoritative. Suppress the duplicate if an
+            // earlier motion event already repaired that same edge.
+            if matches!(button, TabletToolButton::Contact) {
+                // Releases are always safe and must not be lost (for example after the
+                // device table was rebuilt while the application still held the tip).
+                if state == ElementState::Pressed && edge.is_none() { return; }
+            }
             let event = WindowEvent::PointerButton {
                 device_id,
                 primary: true,
@@ -1377,7 +1400,17 @@ impl EventProcessor {
         // Set the timestamp.
         self.target.xconn.set_timestamp(event.time as xproto::Timestamp);
 
-        if let Some((kind, data)) = self.pen_of(event) {
+        if let Some((kind, data, edge)) = self.pen_of(event, None) {
+            if let Some(state) = edge {
+                app.window_event(&self.target, mkwid(event.event as xproto::Window), WindowEvent::PointerButton {
+                    device_id: Some(mkdid(event.deviceid as xinput::DeviceId)),
+                    primary: true,
+                    state,
+                    position: PhysicalPosition::new(event.event_x, event.event_y),
+                    button: ButtonSource::TabletTool { kind, button: TabletToolButton::Contact, data: data.clone() },
+                    is_macos_activation_click: false,
+                });
+            }
             let event_out = WindowEvent::PointerMoved {
                 device_id: Some(mkdid(event.deviceid as xinput::DeviceId)),
                 primary: true,
@@ -2126,4 +2159,29 @@ fn is_first_touch(first: &mut Option<u32>, num: &mut u32, id: u32, phase: i32) -
     }
 
     *first == Some(id)
+}
+
+/// Reconcile an observed contact edge without manufacturing a press from hover.
+fn tip_transition(was_down: &mut bool, down: bool, may_press: bool) -> Option<ElementState> {
+    if *was_down == down || (down && !may_press) { return None; }
+    *was_down = down;
+    Some(if down { ElementState::Pressed } else { ElementState::Released })
+}
+
+#[cfg(test)]
+mod pen_contact_tests {
+    use super::{ElementState, tip_transition};
+    #[test]
+    fn missed_edges_are_recovered_once_and_hover_is_not_a_press() {
+        let mut down = false;
+        assert_eq!(tip_transition(&mut down, false, false), None); // hover
+        assert_eq!(tip_transition(&mut down, true, false), None); // mouse button, pen hover
+        assert!(!down);
+        assert_eq!(tip_transition(&mut down, true, true), Some(ElementState::Pressed)); // positive pressure and tip mask
+        assert_eq!(tip_transition(&mut down, true, true), None); // duplicate explicit edge
+        assert_eq!(tip_transition(&mut down, false, false), Some(ElementState::Released)); // missed up
+        assert_eq!(tip_transition(&mut down, false, true), None); // duplicate up
+        assert!(!down);
+        assert_eq!(tip_transition(&mut down, true, true), Some(ElementState::Pressed)); // next stroke
+    }
 }

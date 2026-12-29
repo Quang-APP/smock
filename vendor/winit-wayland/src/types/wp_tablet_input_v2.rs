@@ -145,7 +145,9 @@ impl Dispatch2<ZwpTabletToolV2, WinitState> for TabletToolData {
                 data.pending.push(TabletEvent::Moved);
             },
             ToolEvent::Pressure { pressure } => {
-                data.tool_state.force = Some(Force::Normalized(pressure as f64 / u16::MAX as f64));
+                let force = Some(Force::Normalized(pressure as f64 / u16::MAX as f64));
+                data.force_changed |= data.tool_state.force != force;
+                data.tool_state.force = force;
             },
             ToolEvent::Rotation { degrees } => {
                 data.tool_state.twist = Some(degrees as u16);
@@ -173,6 +175,13 @@ impl Dispatch2<ZwpTabletToolV2, WinitState> for TabletToolData {
                 data.pending.push(event);
             },
             ToolEvent::Frame { .. } => {
+                // Pressure can change without motion (for example, a stationary tip).
+                // Button/motion events already carry the new force; otherwise forward it.
+                if std::mem::take(&mut data.force_changed)
+                    && needs_force_report(&data.pending)
+                {
+                    data.pending.push(TabletEvent::Moved);
+                }
                 let kind = data.ty;
                 for event in std::mem::take(&mut data.pending) {
                     if let TabletEvent::Enter { surface, serial } = &event {
@@ -292,6 +301,7 @@ pub(crate) struct TabletToolDataInner {
 
     /// Core tablet tool data.
     pub(crate) tool_state: CoreTabletToolData,
+    pub(crate) force_changed: bool,
 
     /// Pending events until the `frame` is received.
     pub(crate) pending: SmallVec<[TabletEvent; 4]>,
@@ -321,6 +331,22 @@ pub(crate) enum TabletEvent {
     Left,
     Moved,
     Button { button: TabletToolButton, state: ElementState, serial: Option<u32> },
+}
+
+fn needs_force_report(events: &[TabletEvent]) -> bool {
+    !events.iter().any(|event| matches!(event, TabletEvent::Moved | TabletEvent::Button { .. } | TabletEvent::Left))
+}
+
+#[cfg(test)]
+mod force_report_tests {
+    use super::{ElementState, TabletEvent, TabletToolButton, needs_force_report};
+    #[test]
+    fn pressure_only_frame_is_forwarded_without_duplicate_events() {
+        assert!(needs_force_report(&[]));
+        assert!(!needs_force_report(&[TabletEvent::Moved]));
+        assert!(!needs_force_report(&[TabletEvent::Left]));
+        assert!(!needs_force_report(&[TabletEvent::Button { button: TabletToolButton::Contact, state: ElementState::Pressed, serial: None }]));
+    }
 }
 
 impl Dispatch2<ZwpTabletV2, WinitState> for () {

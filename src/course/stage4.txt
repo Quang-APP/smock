@@ -30,6 +30,16 @@ drill shade shape=box,cube,long n=3 rounds=2 back=1 | Now only a small ball tell
 free tones=5 form=cube | Your own light: decide where it comes from, then paint. | Ánh sáng của bạn: quyết định nó tới từ đâu, rồi tô.
 ask Do all three sides differ clearly? | Ba mặt có khác nhau rõ ràng không?
 
+lesson groupmask layers | Paint without losing your work | Tô mà không mất nét cũ
+goal Organise a painting and hide paint without erasing it. | Sắp xếp tranh và che nét vẽ mà không xóa chúng.
+learn layergroups | One piece of clothing often needs a base colour, shadows and details. Put those layers in one group. Hide or show them together without touching the body or the other parts. | Một món quần áo thường cần màu nền, bóng và chi tiết. Gom những lớp đó vào một nhóm. Ẩn hoặc hiện cả nhóm mà không đụng tới thân hay các phần khác.
+learn layermasks | A mask is a second sheet that decides how much of the painted layer shows. White shows it, black hides it, grey shows only part. The original paint stays underneath. | Mặt nạ là một tấm thứ hai quyết định bao nhiêu phần của lớp vẽ được hiện. Trắng cho hiện, đen che đi, xám hiện một phần. Nét vẽ gốc vẫn nằm dưới.
+free | In Smock, paint the base of a cup in grey. With that layer selected, press the folder button in Layers to create a group. Add separate shadow and highlight layers inside it. Use the eye on the group to hide all three and show them again. Come back and sketch how you arranged them. | Trong Smock, tô màu xám nền cho một chiếc cốc. Chọn lớp đó và bấm nút thư mục trong bảng Lớp để tạo nhóm. Thêm lớp bóng và lớp sáng riêng trong nhóm. Bấm con mắt của nhóm để ẩn rồi hiện cả ba. Quay lại phác cách bạn xếp các lớp.
+ask Did the rest of the picture stay untouched when you hid the group? | Khi ẩn nhóm, phần tranh còn lại có giữ nguyên không?
+free | On a separate layer draw a stripe. Add a layer mask and select the mask row below the painted layer. Choose Hide (black) and brush over part of the stripe with B. Choose Reveal (white) and brush to bring that part back. Sketch both versions here. | Trên một lớp riêng, vẽ một dải màu. Thêm mặt nạ lớp rồi chọn hàng mặt nạ bên dưới lớp vẽ. Chọn Che (đen), dùng cọ B tô qua một phần dải màu. Chọn Hiện (trắng) rồi tô để hiện lại phần đó. Phác cả hai phiên bản ở đây.
+ask Could you change your mind without repainting the original band? | Bạn có đổi ý được mà không cần vẽ lại dải màu gốc không?
+ask Which parts of your next painting belong in the same group? | Những phần nào trong tranh tới của bạn nên nằm chung một nhóm?
+
 lesson houses m-house | Many sides, one light | Nhiều mặt, một nguồn sáng
 goal Light a whole group of boxes from one side. | Chiếu sáng cả cụm khối từ cùng một phía.
 learn sunbox | One light for everything: sides that face the same way get the same tone, on every box. That holds a picture together. | Một nguồn sáng cho tất cả: các mặt cùng hướng thì cùng một độ, ở mọi cái hộp. Nhờ vậy bức tranh mới liền lạc.

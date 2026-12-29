@@ -206,7 +206,7 @@ impl Shape {
         m.pixels()[0].alpha() > 0
     }
 
-    fn svg(&self) -> String {
+    pub(crate) fn svg(&self) -> String {
         let f = |v: f32| { let s = format!("{v:.2}"); s.trim_end_matches('0').trim_end_matches('.').to_string() };
         let mut d = String::new();
         if let Some(p) = self.outline() {

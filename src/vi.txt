@@ -1416,3 +1416,78 @@ Saved
 
 The board opens with your next picture
 Bảng mẫu sẽ hiện khi bạn mở ảnh tiếp theo
+
+Layer mask
+Mặt nạ lớp
+
+Add layer mask
+Thêm mặt nạ lớp
+
+Edit layer mask
+Sửa mặt nạ lớp
+
+Remove layer mask
+Xóa mặt nạ lớp
+
+Editing layer mask
+Đang sửa mặt nạ lớp
+
+Mask strength
+Độ mạnh mặt nạ
+
+Mask brush
+Cọ mặt nạ
+
+Mask is disabled
+Mặt nạ đang tắt
+
+Black hides, white reveals. Gray partially reveals. Erase to reveal.
+Đen để che, trắng để hiện. Xám để hiện một phần. Tẩy để hiện.
+
+Hide (black)
+Che (đen)
+
+Reveal (white)
+Hiện (trắng)
+
+Enable or disable mask
+Bật hoặc tắt mặt nạ
+
+Select masked layer
+Chọn lớp được che
+
+Group
+Nhóm
+
+New layer group
+Nhóm lớp mới
+
+Group opacity
+Độ mờ của nhóm
+
+Rename group
+Đổi tên nhóm
+
+Show or hide group
+Ẩn hoặc hiện nhóm
+
+Move group
+Di chuyển nhóm
+
+Move group up
+Đưa nhóm lên
+
+Move group down
+Đưa nhóm xuống
+
+Move to group
+Chuyển vào nhóm
+
+Remove from group
+Đưa ra khỏi nhóm
+
+Ungroup
+Bỏ nhóm
+
+Mask is enabled
+Mặt nạ đang bật

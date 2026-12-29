@@ -31,6 +31,60 @@ pub fn draw(name: &str, b: &Bag, s: &mut Stage<'_>) -> f32 {
     let t = s.t;
     let wave = |a: Vec2, b: Vec2, m: f32| -> Vec<Vec2> { let d = (b - a).normalize().perp(); (0..=140).map(|i| { let u = i as f32 / 140.0; a.lerp(b, u) + d * m * ((u * 37.0).sin() * 0.6 + (u * 61.0 + 1.0).sin() * 0.4 + (u * 11.0).sin() * 0.9) }).collect() };
     match name {
+        "layergroups" => {
+            // A group changes its children together; the base image never disappears with it.
+            let blue = Color32::from_rgb(75, 133, 201);
+            let gold = Color32::from_rgb(236, 184, 84);
+            let shadow = Color32::from_rgb(45, 79, 128);
+            let rect = |a: Vec2, z: Vec2, c: Color32| s.p.rect_filled(egui::Rect::from_min_max((s.to)(a), (s.to)(z)), 8. * s.k, c);
+            let visible = t < 2.8 || t >= 5.5;
+            s.text(vec2(280., 100.), say2("Layers", "Các lớp"), 26., INK);
+            rect(vec2(70., 155.), vec2(490., 225.), see(BLUE, 0.16));
+            s.text(vec2(282., 190.), say2("Clothing group", "Nhóm quần áo"), 23., if visible { INK } else { GREY });
+            for (i, (en, vi, c)) in [("Details", "Chi tiết", gold), ("Shadows", "Bóng", shadow), ("Base colour", "Màu nền", blue)].into_iter().enumerate() {
+                let y = 265. + i as f32 * 72.;
+                s.seg(vec2(105., y - 22.), vec2(105., y + 22.), 3., GREY);
+                s.seg(vec2(105., y), vec2(140., y), 3., GREY);
+                rect(vec2(150., y - 25.), vec2(200., y + 25.), see(c, if visible { 1. } else { 0.25 }));
+                s.text(vec2(325., y), say2(en, vi), 20., if visible { INK } else { GREY });
+            }
+            rect(vec2(70., 490.), vec2(490., 555.), see(INK, 0.09));
+            s.text(vec2(280., 522.), say2("Body (outside group)", "Thân (ngoài nhóm)"), 20., INK);
+            rect(vec2(690., 175.), vec2(930., 630.), Color32::from_rgb(220, 177, 144));
+            s.dot(vec2(810., 140.), 62., Color32::from_rgb(220, 177, 144));
+            if visible {
+                rect(vec2(650., 250.), vec2(970., 500.), blue);
+                rect(vec2(650., 442.), vec2(970., 500.), shadow);
+                rect(vec2(760., 300.), vec2(860., 365.), gold);
+            }
+            s.text(vec2(810., 690.), if visible { say2("Show the whole group", "Hiện cả nhóm") } else { say2("Hide the whole group", "Ẩn cả nhóm") }, 24., INK);
+            s.text(vec2(280., 650.), say2("One switch, three layers", "Một nút, ba lớp"), 22., BLUE);
+            8.0
+        }
+        "layermasks" => {
+            // Show the same source stripe throughout. A mask changes only its visibility.
+            let blue = Color32::from_rgb(75, 133, 201);
+            let gold = Color32::from_rgb(236, 184, 84);
+            let white = Color32::from_rgb(250, 249, 246);
+            let dark = Color32::from_rgb(42, 42, 49);
+            let rect = |a: Vec2, z: Vec2, c: Color32| s.p.rect_filled(egui::Rect::from_min_max((s.to)(a), (s.to)(z)), 3. * s.k, c);
+            let part = go(t, 2., 4.) * (1. - go(t, 5.6, 7.2));
+            s.text(vec2(210., 154.), say2("Painted layer", "Lớp đã tô"), 24., INK);
+            s.text(vec2(600., 154.), say2("Mask", "Mặt nạ"), 24., INK);
+            s.text(vec2(990., 154.), say2("Over the base", "Trên lớp nền"), 24., INK);
+            for y in 0..6 { for x in 0..6 { let a = vec2(60. + x as f32 * 50., 220. + y as f32 * 50.); rect(a, a + vec2(50., 50.), if (x + y) % 2 == 0 { white } else { Color32::from_rgb(218, 218, 218) }); } }
+            rect(vec2(60., 340.), vec2(360., 400.), gold);
+            rect(vec2(450., 220.), vec2(750., 520.), white);
+            if part > 0.001 { rect(vec2(750. - part * 150., 220.), vec2(750., 520.), dark); }
+            rect(vec2(840., 220.), vec2(1140., 520.), blue);
+            rect(vec2(840., 340.), vec2(1140. - part * 150., 400.), gold);
+            s.text(vec2(210., 565.), say2("The original stays", "Nét gốc vẫn còn"), 20., BLUE);
+            s.text(vec2(600., 565.), say2("Black hides, white shows", "Đen che, trắng hiện"), 20., INK);
+            s.text(vec2(990., 565.), if t < 5.6 { say2("Nothing is erased", "Không xóa nét nào") } else { say2("Paint white to restore", "Tô trắng để hiện lại") }, 20., BLUE);
+            s.seg(vec2(385., 370.), vec2(425., 370.), 5., GREY);
+            s.seg(vec2(775., 370.), vec2(815., 370.), 5., GREY);
+            8.2
+        }
         "tablet" => {
             let round = |c: Vec2, h: Vec2| { let r = 22.0; let mut v: Vec<Vec2> = (0..=36).map(|i| { let q = (i / 9).min(3); let a = -PI * 0.5 + (i - q) as f32 / 8.25 * PI * 0.5; let k = [vec2(1., -1.), vec2(1., 1.), vec2(-1., 1.), vec2(-1., -1.)][q]; let a = if i == 36 { PI * 1.5 } else { -PI * 0.5 + (q as f32 + (i % 9) as f32 / 8.0) * PI * 0.5 + 0.0 * a }; c + k * (h - r) + Vec2::from_angle(a) * r }).collect(); v.push(v[0]); v };
             let (sc, tb) = ((vec2(600., 260.), vec2(330., 190.)), (vec2(600., 650.), vec2(170., 98.)));

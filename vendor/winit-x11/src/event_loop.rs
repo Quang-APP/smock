@@ -1240,6 +1240,8 @@ pub struct Device {
     /// (patched) A pen's pressure axis with its range, and what it last said.
     pub(crate) pressure: Option<(i32, f64, f64)>,
     pub(crate) pressed: f64,
+    /// (patched) Tip state sent to the application. XI_Motion carries a mask that can repair a missed edge.
+    pub(crate) tip_down: bool,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -1325,6 +1327,7 @@ impl Device {
             r#type: r#type.unwrap_or(DeviceType::Mouse),
             pressure,
             pressed: 0.,
+            tip_down: false,
         };
         device.reset_scroll_position(info);
         device
@@ -1336,6 +1339,9 @@ impl Device {
                 let ty = unsafe { (*class_ptr)._type };
                 if ty == ffi::XIValuatorClass {
                     let info = unsafe { &*(class_ptr as *const ffi::XIValuatorClassInfo) };
+                    if let Some((axis, min, max)) = self.pressure {
+                        if info.number == axis { self.pressed = ((info.value - min) / (max - min)).clamp(0., 1.); }
+                    }
                     if let Some(&mut (_, ref mut axis)) =
                         self.scroll_axes.iter_mut().find(|&&mut (axis, _)| axis == info.number)
                     {

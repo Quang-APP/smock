@@ -10,6 +10,9 @@ struct DocU { size: [f32; 2], count: u32, cols: u32, rows: u32, wrap: u32, seams
 #[repr(C)]
 #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
 struct LayerU { opacity: f32, blend: u32, flags: u32, pattern: u32, rough: f32, metal: f32, bump: f32, raise: f32, glow: f32, scale: f32, angle: f32, tint: f32 }
+#[repr(C)]
+#[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
+struct LayerExtraU { base: LayerU, group: u32, group_opacity: f32, mask: u32, pad: u32 }
 
 pub struct Comp {
     /// Tiles that got new pixels though they are still the same tiles, as while a stroke is drawn.
@@ -150,12 +153,37 @@ impl Comp {
         }
         self.moves = pool.moves.get();
         let doc = DocU { size: [s.w as f32, s.h as f32], count: s.layers.len() as u32, cols: s.cols(), rows: s.rows(), wrap: s.mesh.is_some() as u32, seams: (s.mesh.is_some() && self.seams.width() == s.w) as u32, straight: straight as u32 };
-        let mut layers: Vec<LayerU> = s.layers.iter().map(|l| Self::layer(l)).collect();
-        if layers.is_empty() { layers.push(bytemuck::Zeroable::zeroed()); }
         let at: Vec<[u32; 5]> = tiles.iter().enumerate().filter(|(_, d)| **d).map(|(i, _)| [0, i as u32 % s.cols(), i as u32 / s.cols(), 0, 0]).collect();
         if at.is_empty() { return; }
-        let pipe = if to.len() == 1 { pipes.comp_color() } else { pipes.comp_all() };
-        let (du, lu, vb) = (g.uniform(&[doc]), g.storage(&layers), g.vertices(&at));
+        let extras = !s.groups.is_empty() || s.layers.iter().any(|l| l.mask_of.is_some());
+        // The ordinary case retains the original 48-byte layer descriptor
+        // and shader. Only documents with these features build extra metadata.
+        let lu = if extras {
+            let mut active_group = None;
+            let (mut group_id, mut strength) = (0,1.0);
+            let layers: Vec<LayerExtraU> = s.layers.iter().enumerate().map(|(i,l)| {
+                if active_group != l.group {
+                    active_group = l.group;
+                    let g = l.group.and_then(|id|s.group(id));
+                    (group_id, strength) = g.map_or((0,1.0), |g| (g.id,if g.visible {g.opacity} else {0.0}));
+                }
+                let mut base = Self::layer(l);
+                base.flags |= (l.mask_of.is_some() as u32) << 3;
+                // The state guarantees that each mask directly follows its owner.
+                let mask = s.layers.get(i+1).filter(|m|m.mask_of==Some(l.id) && m.visible).map_or(u32::MAX,|_|(i+1) as u32);
+                LayerExtraU { base, group: group_id, group_opacity: strength, mask, pad: 0 }
+            }).collect();
+            g.storage(&layers)
+        } else {
+            let mut layers: Vec<LayerU> = s.layers.iter().map(|l| Self::layer(l)).collect();
+            if layers.is_empty() { layers.push(bytemuck::Zeroable::zeroed()); }
+            g.storage(&layers)
+        };
+        let pipe = match (extras,to.len()==1) {
+            (false,true)=>pipes.comp_color(), (false,false)=>pipes.comp_all(),
+            (true,true)=>pipes.comp_layer_color(), (true,false)=>pipes.comp_layer_all(),
+        };
+        let (du, vb) = (g.uniform(&[doc]), g.vertices(&at));
         let group = g.group(&pipe.get_bind_group_layout(0), &[du.as_entire_binding(), R::TextureView(&pool.view()), lu.as_entire_binding(), self.codes.as_entire_binding(), R::TextureView(&view(&self.place)), R::TextureView(&view(&self.seams))]);
         let mut e = g.encoder();
         {

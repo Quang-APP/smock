@@ -352,7 +352,7 @@ impl Studio {
         let (w, h) = (self.engine.state.w, self.engine.state.h);
         let maps = self.maps(e.orm || e.normal || e.glow || e.glb);
         let mesh = self.engine.state.mesh.as_ref().map(|m| (**m).clone());
-        let svg = e.svg.then(|| { let l: Vec<(&str, f32, &[crate::vector::Shape])> = self.engine.state.layers.iter().filter(|l| l.visible).filter_map(|l| if let Kind::Vector(v) = &l.kind { Some((l.name.as_str(), l.opacity, v.as_slice())) } else { None }).collect(); crate::vector::svg(w, h, &l) });
+        let svg = e.svg.then(|| svg_layers(&self.engine));
         self.job("Exporting", move |p| {
             let go = || -> Result<PathBuf, String> {
                 std::fs::create_dir_all(&e.dir).map_err(|e| e.to_string())?;
@@ -430,4 +430,103 @@ fn dirs() -> PathBuf { std::env::var_os(if cfg!(windows) { "USERPROFILE" } else 
 pub(super) fn tr_err(e: String) -> String {
     const KNOWN: [&str; 4] = ["the file is damaged", "the file was made by a newer version", "this image can't be read. PNG, JPEG, WebP and GIF work", "there is no model in this file"];
     KNOWN.iter().find(|k| ***k == *e).map_or(e.clone(), |k| tr(k).into())
+}
+
+/// The SVG export still contains editable vector shapes. Only painted masks
+/// need raster data, embedded as alpha PNGs; group opacity stays on the group.
+fn svg_layers(e: &crate::engine::Engine) -> String {
+    let s = &e.state;
+    let (w, h) = (s.w, s.h);
+    if s.groups.is_empty() && !s.layers.iter().any(|l| l.mask_of.is_some()) {
+        let l: Vec<(&str, f32, &[crate::vector::Shape])> = s.layers.iter().filter(|l| l.visible).filter_map(|l| if let Kind::Vector(v) = &l.kind { Some((l.name.as_str(), l.opacity, v.as_slice())) } else { None }).collect();
+        return crate::vector::svg(w, h, &l);
+    }
+    let mut o = format!(r#"<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="{w}" height="{h}" viewBox="0 0 {w} {h}">"#);
+    let escape = |name: &str| name.chars().filter(|c| !c.is_control()).map(|c| match c { '&' => "&amp;".to_string(), '<' => "&lt;".into(), '>' => "&gt;".into(), '"' => "&quot;".into(), c => c.to_string() }).collect::<String>();
+    let mut last = None;
+    let mut opened = false;
+    for l in &s.layers {
+        if l.mask_of.is_some() { continue; }
+        if l.group != last {
+            if opened { o += "</g>\n"; opened = false; }
+            last = l.group;
+            if let Some(g) = last.and_then(|id| s.group(id)) && g.visible {
+                o += &format!(r#"<g id="{}" opacity="{}">"#, escape(&g.name), g.opacity);
+                opened = true;
+            }
+        }
+        if !l.visible || l.group.is_some_and(|id| s.group(id).is_some_and(|g| !g.visible)) { continue; }
+        let Kind::Vector(shapes) = &l.kind else { continue; };
+        let mask = s.mask_for(l.id).and_then(|id| s.index(id)).map(|i| &s.layers[i]).filter(|m| m.visible && m.opacity > 0.0);
+        let mask_attr = if let Some(m) = mask {
+            let mut px = e.layer_pixels(m);
+            for p in px.chunks_exact_mut(4) {
+                let lum = (0.3*p[0] as f32 + 0.59*p[1] as f32 + 0.11*p[2] as f32) / 255.0;
+                p[3] = (255.0 - p[3] as f32 * (1.0 - lum) * m.opacity).round().clamp(0.0,255.0) as u8;
+                p[..3].fill(255);
+            }
+            let data = base64_svg(&crate::io::png(w,h,&px,true));
+            let id = m.id;
+            o += &format!(r#"<defs><mask id="smock-mask-{id}" maskUnits="userSpaceOnUse" x="0" y="0" width="{w}" height="{h}" style="mask-type:alpha"><image width="{w}" height="{h}" xlink:href="data:image/png;base64,{data}"/></mask></defs>"#);
+            format!(r#" mask="url(#smock-mask-{id})""#)
+        } else { String::new() };
+        o += &format!(r#"<g id="{}" opacity="{}"{}>"#, escape(&l.name), l.opacity, mask_attr);
+        for shape in shapes.iter() { o += &shape.svg(); o += "\n"; }
+        o += "</g>\n";
+    }
+    if opened { o += "</g>\n"; }
+    o + "</svg>\n"
+}
+fn base64_svg(bytes: &[u8]) -> String {
+    const A: &[u8;64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity(bytes.len().div_ceil(3)*4);
+    for b in bytes.chunks(3) {
+        let n = (b[0] as u32)<<16 | (b.get(1).copied().unwrap_or(0) as u32)<<8 | b.get(2).copied().unwrap_or(0) as u32;
+        out.push(A[(n>>18) as usize] as char);
+        out.push(A[((n>>12)&63) as usize] as char);
+        out.push(if b.len()>1 { A[((n>>6)&63) as usize] as char } else { '=' });
+        out.push(if b.len()>2 { A[(n&63) as usize] as char } else { '=' });
+    }
+    out
+}
+
+#[cfg(test)]
+mod layer_svg_tests {
+    use super::*;
+    use crate::{engine::{Engine,doc::State,pool::Cel},gpu::Gpu,vector::{Geo,Shape}};
+    #[test]
+    fn base64_data() {
+        assert_eq!(base64_svg(b""),"");
+        assert_eq!(base64_svg(b"f"),"Zg==");
+        assert_eq!(base64_svg(b"fo"),"Zm8=");
+        assert_eq!(base64_svg(b"foo"),"Zm9v");
+        assert_eq!(base64_svg(b"foobar"),"Zm9vYmFy");
+    }
+    #[test]
+    fn svg_preserves_group_and_mask() {
+        let gpu=match Gpu::new(Gpu::instance(Gpu::ways()[0]),None) {
+            Ok(g)=>g,
+            Err(e) if std::env::var_os("SMOCK_REQUIRE_GPU_TESTS").is_none()=>{eprintln!("GPU not available: {e}");return},
+            Err(e)=>panic!("GPU required: {e}"),
+        };
+        let mut e=Engine::new(gpu,8,8);
+        let layer=e.state.add("shape & more").id;
+        let mut shape=Shape::new(Geo::Rect{round:0.0},Some([1.0,0.0,0.0]),None,0.0);
+        shape.c=[4.0,4.0];shape.half=[3.0,3.0];
+        e.state.edit(layer).unwrap().kind=Kind::Vector(Rc::new(vec![shape]));
+        let group=e.state.new_group(layer,"sample").unwrap();
+        e.state.group_mut(group).unwrap().opacity=0.4;
+        let mask=e.state.add_mask(layer,"mask").unwrap();
+        e.state.edit(mask).unwrap().cels=Rc::new(vec![Cel::Solid([0,0,0,128])]);
+        let svg=svg_layers(&e);
+        assert!(svg.contains("id=\"sample\" opacity=\"0.4\""));
+        assert!(svg.contains("shape &amp; more"));
+        assert!(svg.contains("data:image/png;base64,iVBOR"));
+        assert!(svg.contains(&format!("mask=\"url(#smock-mask-{mask})\"")));
+        e.state.edit(mask).unwrap().visible=false;
+        assert!(!svg_layers(&e).contains("smock-mask"));
+        e.state.group_mut(group).unwrap().visible=false;
+        assert!(!svg_layers(&e).contains("shape &amp; more"));
+        let _=State::new(1,1);
+    }
 }
