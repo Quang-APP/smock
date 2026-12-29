@@ -6,19 +6,88 @@ use std::rc::Rc;
 
 const W: f32 = super::SIDE - 24.0;
 
+// The divider is independent of the selected layer. Keep enough room for
+// compact properties, the layer controls and at least two visible rows.
+const DIVIDER: f32 = 12.0;
+const DEFAULT_SPLIT: f32 = 0.51;
+fn split_height(height: f32, fraction: f32) -> f32 {
+    let usable = (height - DIVIDER).max(0.0);
+    let lo = 130.0_f32.min(usable * 0.45);
+    let hi = usable - 164.0_f32.min(usable * 0.48);
+    (usable * if fraction.is_finite() { fraction.clamp(0.15, 0.85) } else { DEFAULT_SPLIT }).clamp(lo, hi)
+}
+
 pub fn show(ui: &mut Ui, st: &mut Studio, shelf: &mut Shelf) {
     let t = theme();
     let r = ui.max_rect();
     ui.painter().rect_filled(r, egui::CornerRadius { nw: 0, ne: 0, sw: 0, se: 12 }, t.panel);
     ui.painter().vline(r.left() + 0.5, r.y_range(), Stroke::new(1.0, t.line));
-    let mut u = ui.new_child(egui::UiBuilder::new().id_salt("in").max_rect(r.shrink2(vec2(12.0, 12.0))));
-    u.spacing_mut().item_spacing.y = 6.0;
-    if st.editing_mask() { mask_colors(&mut u, st); }
-    else if let Some(l) = st.engine.state.layer().cloned() && let Some(a) = l.adjustment() { adjustment_panel(&mut u, st, l.id, a); }
-    else { color(&mut u, st); line(&mut u); surface(&mut u, st, shelf); }
-    line(&mut u);
-    layers(&mut u, st, shelf);
+
+    let inner = r.shrink2(vec2(12.0, 12.0));
+    let height = inner.height().max(0.0);
+    let mut top = split_height(height, st.set.side_split);
+    let handle = |top: f32| Rect::from_min_size(pos2(r.left(), inner.top() + top), vec2(r.width(), DIVIDER));
+    let id = Id::unique("sidebar-divider");
+    let resp = ui.interact(handle(top), id, Sense::click_and_drag()).on_hover_cursor(egui::CursorIcon::ResizeVertical);
+    if resp.double_clicked() {
+        st.set.side_split = DEFAULT_SPLIT;
+        top = split_height(height, st.set.side_split);
+    } else if resp.dragged() && let Some(p) = resp.interact_pointer_pos() {
+        let usable = (height - DIVIDER).max(1.0);
+        top = split_height(height, (p.y-inner.top()-DIVIDER*0.5)/usable);
+        st.set.side_split = top / usable;
+    }
+    let _ = named(resp.clone(), tr("Drag to resize, double-click to reset"));
+    let div = handle(top);
+    let c = if resp.hovered() || resp.dragged() { t.text } else { t.dim };
+    ui.painter().hline(div.x_range(), div.center().y, Stroke::new(1.0, t.line));
+    ui.painter().rect_filled(Rect::from_center_size(div.center(),vec2(34.0,4.0)), 2.0, c);
+
+    let props = Rect::from_min_max(inner.min, pos2(inner.right(), div.top()));
+    let stack = Rect::from_min_max(pos2(inner.left(), div.bottom()), inner.max);
+    let mut p = ui.new_child(egui::UiBuilder::new().id_salt("properties").max_rect(props));
+    p.set_clip_rect(ui.clip_rect().intersect(Rect::from_min_max(pos2(r.left(),props.top()),pos2(r.right(),props.bottom()))));
+    p.spacing_mut().item_spacing.y = 6.0;
+    title(&mut p,tr("Properties"));
+    if st.editing_mask() { mask_header(&mut p,st); }
+    let mode = if st.editing_mask(){1} else if st.engine.state.layer().is_some_and(|l|l.adjustment().is_some()){2}else{0};
+    let body_height=p.available_height().max(0.0);
+    egui::ScrollArea::vertical().id_salt(("properties-scroll",mode)).auto_shrink([false,false]).max_height(body_height).show(&mut p, |ui| in_scroll_panel(|| {
+        ui.set_width(W);
+        if mode==1 { mask_colors(ui,st); }
+        else if let Some(l) = st.engine.state.layer().cloned() && let Some(a) = l.adjustment() { adjustment_panel(ui, st, l.id, a); }
+        else { color(ui, st,body_height); line(ui); surface(ui, st, shelf); }
+    }));
+
+    let mut l = ui.new_child(egui::UiBuilder::new().id_salt("layers").max_rect(stack));
+    l.set_clip_rect(ui.clip_rect().intersect(Rect::from_min_max(pos2(r.left(),stack.top()),pos2(r.right(),stack.bottom()))));
+    l.spacing_mut().item_spacing.y = 6.0;
+    layers(&mut l, st, shelf);
 }
+
+// Keep the return action in the fixed header, even if the mask controls are
+// scrolled or the properties region is short.
+fn mask_header(ui: &mut Ui, st: &mut Studio) {
+    let Some(mask) = st.engine.state.layer().cloned() else {return};
+    let Some(owner) = mask.mask_of else {return};
+    let t=theme();
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x=6.0;
+        let (r, resp)=ui.allocate_exact_size(vec2(34.0,32.0),Sense::hover());
+        checks(ui.painter(),r,5.0);
+        if let Some(tex)=thumb(ui.ctx(),st,&mask) {
+            let s=st.size();
+            let s=vec2(s.x,s.y)*(30.0/s.max_element());
+            ui.painter().image(tex.id(),Rect::from_center_size(r.center(),s),Rect::from_min_max(pos2(0.0,0.0),pos2(1.0,1.0)),Color32::WHITE);
+        }
+        ui.painter().rect_stroke(r,5.0,Stroke::new(1.5,t.text),StrokeKind::Inside);
+        let _=named(resp,tr("Active mask"));
+        let response=button_w(ui,Some(LEFT),tr("Return to layer"),true,Some(W-40.0));
+        let response=if let Some(i)=st.engine.state.index(owner) {response.on_hover_text(st.engine.state.layers[i].name.as_str())}else{response};
+        if response.clicked(){st.pick_layer(owner);}
+    });
+}
+
 fn line(ui: &mut Ui) { let (r, _) = ui.allocate_exact_size(vec2(W, 7.0), Sense::hover()); ui.painter().hline(egui::Rangef::new(r.left() - 12.0, r.right() + 12.0), r.center().y, Stroke::new(1.0, theme().line)); }
 
 fn adjustment_panel(ui: &mut Ui, st: &mut Studio, id: u32, old: Adjustment) {
@@ -94,7 +163,7 @@ pub fn hsv(c: [f32; 3]) -> [f32; 3] {
 }
 pub fn rgb([h, s, v]: [f32; 3]) -> [f32; 3] { let f = |n: f32| { let k = (n + h * 6.0).rem_euclid(6.0); v - v * s * k.min(4.0 - k).clamp(0.0, 1.0) }; [f(5.0), f(3.0), f(1.0)] }
 
-fn color(ui: &mut Ui, st: &mut Studio) {
+fn color(ui: &mut Ui, st: &mut Studio, height: f32) {
     let t = theme();
     let id = Id::unique("hsv");
     // Grey has no hue and black no strength: remember what they were.
@@ -103,7 +172,7 @@ fn color(ui: &mut Ui, st: &mut Studio) {
     let old = c;
     // Leave room for the layer rows when large controls are enabled
     // on a short display. The palette keeps its full height normally.
-    let tall = (ui.available_height()-350.0).clamp(64.0,148.0);
+    let tall = (height-180.0).clamp(64.0,148.0);
     let (r, resp) = ui.allocate_exact_size(vec2(W, tall), Sense::click_and_drag());
     let quad = |c: [Color32; 4], r: Rect| { let mut m = Mesh::default(); for (p, c) in [r.left_top(), r.right_top(), r.right_bottom(), r.left_bottom()].into_iter().zip(c) { m.vertices.push(Vertex { pos: p, uv: egui::epaint::WHITE_UV, color: c }); } m.indices = vec![0, 1, 2, 0, 2, 3]; m };
     let hue = color32(rgb([c[0], 1.0, 1.0]));
@@ -375,7 +444,7 @@ fn layers(ui: &mut Ui, st: &mut Studio, shelf: &mut Shelf) {
     let faint = st.trace().map(|t| t.lay.over);
     if faint == Some(true) { faint_row(ui, st, shelf); }
     let tall = ui.available_height() - if faint == Some(false) { H + 4.0 } else { 0.0 };
-    egui::ScrollArea::vertical().auto_shrink([false, false]).max_height(tall.max(0.0)).show(ui, |ui| {
+    egui::ScrollArea::vertical().id_salt("layer-rows").auto_shrink([false, false]).max_height(tall.max(0.0)).show(ui, |ui| {
         ui.spacing_mut().item_spacing.y = 0.0;
         let (all, _) = ui.allocate_exact_size(vec2(W, H * n as f32), Sense::hover());
         let held: Option<(u32, f32)> = ui.data(|d| d.get_temp(pull));
@@ -484,6 +553,11 @@ fn layer_row(ui: &mut Ui, st: &mut Studio, l: &Rc<Layer>, r: Rect, held: bool, n
         if let Some(tex) = thumb(ui.ctx(), st, l) { let s = st.size(); let s = vec2(s.x, s.y) * (32.0 / s.max_element()); p.image(tex.id(), Rect::from_center_size(th.center(), s), Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), Color32::from_white_alpha(if shown { 255 } else { 90 })); }
     }
     round_corners(&p, th, 6.0, if held { t.hover } else { t.panel.lerp_to_gamma(t.raised, 0.6 * h).lerp_to_gamma(t.hover, k) });
+    if l.mask_of.is_some() {
+        // White/black thumbnail is distinct even on a light UI. The active
+        // mask gets a high-contrast keyline rather than a color-only cue.
+        p.rect_stroke(th.expand(if on { 1.5 } else { 0.0 }),6.0,Stroke::new(if on { 1.5 } else { 1.0 },if on {t.text}else{t.dim}),StrokeKind::Inside);
+    }
     let mut right = r.right() - 28.0;
     let eye = ui.interact(Rect::from_center_size(pos2(r.right() - 13.0, r.center().y), vec2(26.0, 30.0)), id.with("eye"), Sense::click());
     let i = if l.visible { EYE } else { EYE_OFF };
@@ -594,4 +668,23 @@ fn thumb(ctx: &egui::Context, st: &mut Studio, l: &Rc<Layer>) -> Option<TextureH
     st.thumbs.insert(l.id, Thumb { tex: tex.clone(), of, at: std::time::Instant::now() });
     let _ = Tool::Brush;
     Some(tex)
+}
+
+#[cfg(test)]
+mod split_tests {
+    use super::*;
+    #[test]
+    fn sidebar_split_bounds_and_restore() {
+        for height in [320.0, 398.0, 492.0, 800.0, 1300.0] {
+            let usable = height - DIVIDER;
+            for f in [-10.0, 0.15, 0.51, 0.85, 10.0, f32::NAN] {
+                let a = split_height(height,f);
+                assert!(a >= 130.0_f32.min(usable*0.45));
+                assert!(usable-a >= 164.0_f32.min(usable*0.48)-0.001);
+            }
+            assert!(split_height(height,0.2) <= split_height(height,0.8));
+            assert_eq!(split_height(height,f32::NAN),split_height(height,DEFAULT_SPLIT));
+        }
+        assert_eq!(split_height(800.0,0.51), (800.0-DIVIDER)*0.51);
+    }
 }

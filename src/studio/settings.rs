@@ -47,6 +47,8 @@ pub struct Settings {
     pub shape_sides: u32,
     pub pane: Pane,
     pub split: f32,
+    /// Height fraction of the right sidebar assigned to Properties.
+    pub side_split: f32,
     pub look: Look,
     /// Below 1 a light touch already gives a lot, above 1 one has to press.
     pub press: f32,
@@ -68,7 +70,7 @@ impl Default for Settings {
             eraser: Brush { size: 40.0, thin: 0.3, hard: 0.9, ..Brush::new(Tip::Round, 40.0) }, smear: Brush { hard: 0.4, thin: 0.6, faint: 0.3, steady: 0.2, ..Brush::new(Tip::Round, 60.0) }, smear_by: 0.7,
             color: f([232, 78, 62]), other: f([40, 38, 46]), last: vec![], palette: stock::PALETTE.map(f).to_vec(), recent: vec![],
             fill: FillKind::Area, tolerance: 0.12, gradient_kind: GradientKind::Linear, gradient_fade:false, gradient_start_alpha:1.0, gradient_end_alpha:1.0, gradient_mask_end:1.0, sel: SelKind::Rect, shape: ShapeKind::Rect, shape_fill: true, shape_line: false, shape_width: 8.0, material_new: true, shape_round: 0.0, shape_sides: 5,
-            pane: Pane::Both, split: 0.56, look: Look::Lit, press: 1.0, pen: PenButton::View, material_open: false, window: None, large: false, blender: false, refs_width: 320.0, boards: None, refs_hint: true,
+            pane: Pane::Both, split: 0.56, side_split: 0.51, look: Look::Lit, press: 1.0, pen: PenButton::View, material_open: false, window: None, large: false, blender: false, refs_width: 320.0, boards: None, refs_hint: true,
         }
     }
 }
@@ -81,6 +83,7 @@ impl Settings {
         if s.brushes.len() != d.brushes.len() || s.brushes.iter().zip(&d.brushes).any(|(a, b)| a.tip != b.tip) { s.brushes = d.brushes; }
         s.kind = s.kind.min(s.brushes.len() - 1);
         s.split = s.split.clamp(0.2, 0.8);
+        s.side_split = if s.side_split.is_finite() { s.side_split.clamp(0.15, 0.85) } else { d.side_split };
         s.gradient_start_alpha = s.gradient_start_alpha.clamp(0.,1.);
         s.gradient_end_alpha = s.gradient_end_alpha.clamp(0.,1.);
         s.gradient_mask_end = s.gradient_mask_end.clamp(0.,1.);

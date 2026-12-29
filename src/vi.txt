@@ -1713,3 +1713,15 @@ Tắt các lớp điều chỉnh để xuất SVG chỉnh sửa được, hoặc
 
 Choose a paint layer, or edit the adjustment's mask.
 Chọn lớp vẽ, hoặc sửa mặt nạ của lớp điều chỉnh.
+
+Properties
+Thuộc tính
+
+Active mask
+Mặt nạ đang chỉnh
+
+Return to layer
+Về lớp gốc
+
+Drag to resize, double-click to reset
+Kéo để đổi kích thước, nhấp đúp để đặt lại

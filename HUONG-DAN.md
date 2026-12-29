@@ -68,10 +68,14 @@ Với model 3D, vẽ chuyển sắc trên ô texture phẳng (UV), không phải
 - Trên ảnh phẳng, kéo các nút màu xanh của đường trục hoặc tâm xoay tới vị trí bạn muốn. Chỉ các nút điều khiển kéo được; vẽ qua đường trục vẫn là vẽ bình thường. Chọn **Đặt lại tâm đối xứng** để về tâm ảnh. Đối xứng trên model 3D vẫn dùng trục của model.
 - Di chuột qua nút công cụ để xem tên và phím tắt nếu có. Bấm `F1` để xem bảng phím tắt, `F11` để bật/tắt toàn màn hình.
 
+## Bảng bên phải
+
+**Thuộc tính** ở trên hiển thị màu/chất liệu, điều chỉnh hoặc mặt nạ đang chọn. **Layer** ở dưới luôn giữ vị trí, có cuộn độc lập. Kéo thanh phân cách để chia lại chiều cao hoặc nhấp đúp để đặt lại. Khi chỉnh mặt nạ, dùng nút **Về lớp gốc** ở đầu bảng để quay lại lớp được che mà không cần tìm lại dòng lớp.
+
 ## Nhóm lớp và mặt nạ lớp
 
 - **Nhóm lớp (Layer Group):** chọn một lớp, bấm biểu tượng thư mục cạnh mục **Layers** (Lớp), hoặc mở dấu `…` và chọn **Nhóm lớp mới**. Các lớp mới tạo khi đang chọn một lớp trong nhóm sẽ nằm trong nhóm đó. Nhấp phải lên lớp khác, chọn **Chuyển vào nhóm** và tên nhóm. Bấm tên nhóm để thu gọn/mở, biểu tượng mắt để ẩn/hiện tất cả lớp trong nhóm; dấu `…` của nhóm có **Độ mờ của nhóm**, đổi tên, di chuyển và bỏ nhóm. Bỏ nhóm không xóa các lớp.
-- **Mặt nạ lớp (Layer Mask):** chọn lớp muốn che một phần, bấm **Thêm mặt nạ lớp** trong dấu `…` (hoặc nút cạnh thư mục). Mặt nạ nằm bên dưới lớp trong danh sách; chọn dòng mặt nạ. Bấm **Che (đen)**, phím `B` và vẽ vào nơi muốn ẩn; bấm **Hiện (trắng)** và vẽ lại để khôi phục, hoặc dùng tẩy `E`. Dùng xám để che một phần, `X` để đảo độ sáng. Bấm mắt của mặt nạ để so sánh trước/sau; nhấp phải và **Xóa mặt nạ lớp** để bỏ mặt nạ. Chọn lại dòng lớp gốc để vẽ màu. Nét gốc không bị xóa bởi mặt nạ.
+- **Mặt nạ lớp (Layer Mask):** chọn lớp muốn che một phần, bấm **Thêm mặt nạ lớp** trong dấu `…` (hoặc nút cạnh thư mục). Mặt nạ nằm bên dưới lớp trong danh sách; chọn dòng mặt nạ. Bấm **Che (đen)**, phím `B` và vẽ vào nơi muốn ẩn; bấm **Hiện (trắng)** và vẽ lại để khôi phục, hoặc dùng tẩy `E`. Dùng xám để che một phần, `X` để đảo độ sáng. Bấm mắt của mặt nạ để so sánh trước/sau; nhấp phải và **Xóa mặt nạ lớp** để bỏ mặt nạ. Bấm **Về lớp gốc** hoặc chọn lại dòng lớp gốc để vẽ màu. Nét gốc không bị xóa bởi mặt nạ.
 - Cả 2 tính năng dùng được khi vẽ ảnh 2D và texture 3D; lưu file `.smock` để chỉnh sửa tiếp và xuất ảnh/model theo cách bình thường. File có nhóm hoặc mặt nạ cần Smock 0.4.1 trở lên.
 
 ## Lớp điều chỉnh màu (Adjustment Layer)
@@ -120,7 +124,7 @@ Chọn lại lớp điều chỉnh bất cứ lúc nào để chỉnh thông s�
 
 ## Mã nguồn và GitHub
 
-Giải nén `smock-0.4.3-source.zip` vào chỗ bạn muốn giữ lâu dài, rồi:
+Giải nén `smock-0.4.4-source.zip` vào chỗ bạn muốn giữ lâu dài, rồi:
 
 ```sh
 ./up.sh

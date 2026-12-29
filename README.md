@@ -2,7 +2,7 @@
 
 A light drawing and painting app for illustration, pixel art, and game textures, written in Rust. It paints on flat images and straight on low-poly models, draws editable vector shapes, and stays connected to Blender while you work. Linux and Windows. English and Vietnamese.
 
-Non-destructive color adjustments, movable symmetry guides, editable gradient drafts, layer groups and masks, and a 137-lesson drawing course. [Download an installer](https://github.com/Quang-APP/smock/releases/latest).
+Non-destructive color adjustments, movable symmetry guides, editable gradient drafts, layer groups and masks, a resizable Properties and Layers sidebar, and a 137-lesson drawing course. [Download an installer](https://github.com/Quang-APP/smock/releases/latest).
 
 Hướng dẫn tiếng Việt, từ Blender tới Godot: [HUONG-DAN.md](HUONG-DAN.md)
 

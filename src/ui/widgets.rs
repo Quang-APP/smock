@@ -7,6 +7,15 @@ fn mix(a: Color32, b: Color32, k: f32) -> Color32 { a.lerp_to_gamma(b, k) }
 // A keyboard-opened dialog must not leave a tooltip from the covered toolbar above it.
 thread_local! { static MODAL_HINT_BLOCK: std::cell::Cell<bool> = const { std::cell::Cell::new(false) }; }
 pub fn block_background_hints(on: bool) { MODAL_HINT_BLOCK.set(on); }
+// Wheel input in a scrollable properties pane scrolls the pane, rather
+// than silently editing whichever numerical control is under the cursor.
+thread_local! { static SCROLL_PANEL: std::cell::Cell<bool> = const { std::cell::Cell::new(false) }; }
+pub fn in_scroll_panel<R>(add: impl FnOnce() -> R) -> R {
+    let was=SCROLL_PANEL.replace(true);
+    let result=add();
+    SCROLL_PANEL.set(was);
+    result
+}
 
 
 /// A round-cornered square with a sign in it. White when chosen.
@@ -147,7 +156,7 @@ pub fn slide(ui: &mut Ui, v: &mut f32, o: Slide<'_>, width: f32) -> Response {
         let n = from((p.x - r.left()) / r.width());
         if n != *v { *v = n; resp.mark_changed(); }
     }
-    if resp.hovered() {
+    if resp.hovered() && !SCROLL_PANEL.get() {
         let d = ui.input(|i| i.smooth_scroll_delta().y);
         if d != 0.0 { *v = from(to(*v) + d * 0.0012); resp.mark_changed(); }
     }
