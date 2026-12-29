@@ -70,12 +70,14 @@ Với model 3D, vẽ chuyển sắc trên ô texture phẳng (UV), không phải
 
 ## Bảng bên phải
 
-**Thuộc tính** ở trên hiển thị màu/chất liệu, điều chỉnh hoặc mặt nạ đang chọn. **Layer** ở dưới luôn giữ vị trí, có cuộn độc lập. Kéo thanh phân cách để chia lại chiều cao hoặc nhấp đúp để đặt lại. Khi chỉnh mặt nạ, dùng nút **Về lớp gốc** ở đầu bảng để quay lại lớp được che mà không cần tìm lại dòng lớp.
+**Thuộc tính** ở trên hiển thị màu/chất liệu, điều chỉnh hoặc mặt nạ đang chọn. **Layer** ở dưới luôn giữ vị trí, có cuộn độc lập. Kéo thanh phân cách để chia lại chiều cao hoặc nhấp đúp để đặt lại. Khi chỉnh mặt nạ, dùng nút mũi tên **Về lớp gốc** cạnh hình thu nhỏ ở đầu bảng để quay lại lớp được che mà không cần tìm lại dòng lớp.
+
+Nhấn **Ctrl+Shift+N** hoặc nút **+** để thêm lớp mới ngay trong tài liệu; Ctrl+N vẫn tạo tài liệu mới. Trong bảng thuộc tính, kéo điểm điều khiển trên dải màu hoặc nhập trực tiếp giá trị ở ô số.
 
 ## Nhóm lớp và mặt nạ lớp
 
 - **Nhóm lớp (Layer Group):** chọn một lớp, bấm biểu tượng thư mục cạnh mục **Layers** (Lớp), hoặc mở dấu `…` và chọn **Nhóm lớp mới**. Các lớp mới tạo khi đang chọn một lớp trong nhóm sẽ nằm trong nhóm đó. Nhấp phải lên lớp khác, chọn **Chuyển vào nhóm** và tên nhóm. Bấm tên nhóm để thu gọn/mở, biểu tượng mắt để ẩn/hiện tất cả lớp trong nhóm; dấu `…` của nhóm có **Độ mờ của nhóm**, đổi tên, di chuyển và bỏ nhóm. Bỏ nhóm không xóa các lớp.
-- **Mặt nạ lớp (Layer Mask):** chọn lớp muốn che một phần, bấm **Thêm mặt nạ lớp** trong dấu `…` (hoặc nút cạnh thư mục). Mặt nạ nằm bên dưới lớp trong danh sách; chọn dòng mặt nạ. Bấm **Che (đen)**, phím `B` và vẽ vào nơi muốn ẩn; bấm **Hiện (trắng)** và vẽ lại để khôi phục, hoặc dùng tẩy `E`. Dùng xám để che một phần, `X` để đảo độ sáng. Bấm mắt của mặt nạ để so sánh trước/sau; nhấp phải và **Xóa mặt nạ lớp** để bỏ mặt nạ. Bấm **Về lớp gốc** hoặc chọn lại dòng lớp gốc để vẽ màu. Nét gốc không bị xóa bởi mặt nạ.
+- **Mặt nạ lớp (Layer Mask):** chọn lớp muốn che một phần, bấm **Thêm mặt nạ lớp** trong dấu `…` (hoặc nút cạnh thư mục). Mặt nạ nằm bên dưới lớp trong danh sách; chọn dòng mặt nạ. Bấm **Che (đen)**, phím `B` và vẽ vào nơi muốn ẩn; bấm **Hiện (trắng)** và vẽ lại để khôi phục, hoặc dùng tẩy `E`. Dùng xám để che một phần, `X` để đảo độ sáng. Bấm mắt của mặt nạ để so sánh trước/sau; nhấp phải và **Xóa mặt nạ lớp** để bỏ mặt nạ. Bấm nút mũi tên **Về lớp gốc** hoặc chọn lại dòng lớp gốc để vẽ màu. Nét gốc không bị xóa bởi mặt nạ.
 - Cả 2 tính năng dùng được khi vẽ ảnh 2D và texture 3D; lưu file `.smock` để chỉnh sửa tiếp và xuất ảnh/model theo cách bình thường. File có nhóm hoặc mặt nạ cần Smock 0.4.1 trở lên.
 
 ## Lớp điều chỉnh màu (Adjustment Layer)
@@ -86,7 +88,7 @@ Bấm nút hình thanh chỉnh (`New adjustment layer` / **Lớp điều chỉnh
 - **Độ sáng / Độ tương phản (Brightness / Contrast):** nâng/hạ độ sáng và làm chênh lệch sáng tối mạnh hay nhẹ.
 - **Mức sáng tối (Levels):** đưa điểm đen và trắng về đúng khoảng mong muốn, dùng gamma để chỉnh vùng trung gian.
 
-Chọn lại lớp điều chỉnh bất cứ lúc nào để chỉnh thông số; **Đặt lại điều chỉnh** đưa các thanh về giá trị trung tính. Bấm mắt để so sánh trước/sau, giảm **Độ mờ điều chỉnh** để giảm hiệu ứng, hoặc thêm **Mặt nạ lớp** và vẽ đen để che hiệu ứng ở vùng nào đó. Nhóm lớp là nhóm xuyên qua (pass-through), nên lớp điều chỉnh trong nhóm vẫn có thể tác động tới màu tích lũy bên dưới nhóm; dùng mặt nạ để giới hạn chính xác vùng tác động.
+Chọn lại lớp điều chỉnh bất cứ lúc nào để chỉnh thông số; nút biểu tượng **Đặt lại điều chỉnh** cạnh tên hiệu ứng đưa các thanh về giá trị trung tính. Bấm mắt để so sánh trước/sau, giảm **Độ mờ điều chỉnh** để giảm hiệu ứng, hoặc dùng biểu tượng **Thêm mặt nạ lớp** cạnh tên hiệu ứng và vẽ đen để che hiệu ứng ở vùng nào đó. Nhóm lớp là nhóm xuyên qua (pass-through), nên lớp điều chỉnh trong nhóm vẫn có thể tác động tới màu tích lũy bên dưới nhóm; dùng mặt nạ để giới hạn chính xác vùng tác động.
 
 Ảnh PNG và màu của texture/model GLB xuất đúng kết quả đã chỉnh. Độ trong suốt, độ bóng/kim loại, độ nổi và các bản đồ chất liệu không bị lớp điều chỉnh màu thay đổi. SVG chỉnh sửa được không thể chứa hiệu ứng màu tích lũy này: tắt lớp điều chỉnh trước khi xuất SVG hoặc xuất PNG để giữ đúng hình thấy trên màn hình. File `.smock` có lớp điều chỉnh cần Smock 0.4.2 trở lên.
 
@@ -124,7 +126,7 @@ Chọn lại lớp điều chỉnh bất cứ lúc nào để chỉnh thông s�
 
 ## Mã nguồn và GitHub
 
-Giải nén `smock-0.4.4-source.zip` vào chỗ bạn muốn giữ lâu dài, rồi:
+Giải nén `smock-0.4.5-source.zip` vào chỗ bạn muốn giữ lâu dài, rồi:
 
 ```sh
 ./up.sh

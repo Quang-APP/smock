@@ -25,6 +25,10 @@ For quicker builds while changing things: `cargo run --profile fast`.
 
 `./up.sh` (on Windows `up.cmd`) merges an update file if there is one, commits, and pushes to a private repository. It asks before each step.
 
+## Interface design
+
+[DESIGN.md](DESIGN.md) records the canvas-first visual language, interaction rules, and release QA checklist.
+
 ## Where things are
 
 | Folder | What it holds |

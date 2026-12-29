@@ -527,7 +527,7 @@ impl App {
         if ctrl {
             let Key::Character(c) = base.as_ref() else { return };
             match (c.to_lowercase().as_str(), shift) {
-                ("n", _) => { s.dialog = Some(crate::studio::Dialog::New { w: 1024, h: 1024, crisp: false, tiling: false }); return }
+                ("n", false) => { s.dialog = Some(crate::studio::Dialog::New { w: 1024, h: 1024, crisp: false, tiling: false }); return }
                 ("o", _) => { s.next(Next::Pick(Want::Open)); return }
                 (",", _) => { s.dialog = Some(crate::studio::Dialog::Settings); return }
                 ("q", _) | ("w", _) => { s.next(Next::Quit); return }
@@ -536,6 +536,7 @@ impl App {
             }
             if s.doc.is_none() || s.hand.busy() { return; }
             match (c.to_lowercase().as_str(), shift) {
+                ("n", true) => if !e.repeat {ui::side::new_layer(&self.ctx,s);},
                 ("z", false) => s.undo(),
                 ("z", true) | ("y", _) => s.redo(),
                 ("s", false) => s.save(None),

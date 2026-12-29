@@ -49,8 +49,8 @@ pub fn show(ui: &mut Ui, st: &mut Studio, shelf: &mut Shelf) {
     p.set_clip_rect(ui.clip_rect().intersect(Rect::from_min_max(pos2(r.left(),props.top()),pos2(r.right(),props.bottom()))));
     p.spacing_mut().item_spacing.y = 6.0;
     title(&mut p,tr("Properties"));
-    if st.editing_mask() { mask_header(&mut p,st); }
     let mode = if st.editing_mask(){1} else if st.engine.state.layer().is_some_and(|l|l.adjustment().is_some()){2}else{0};
+    if mode==1 { mask_header(&mut p,st); }
     let body_height=p.available_height().max(0.0);
     egui::ScrollArea::vertical().id_salt(("properties-scroll",mode)).auto_shrink([false,false]).max_height(body_height).show(&mut p, |ui| in_scroll_panel(|| {
         ui.set_width(W);
@@ -73,18 +73,24 @@ fn mask_header(ui: &mut Ui, st: &mut Studio) {
     let t=theme();
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x=6.0;
-        let (r, resp)=ui.allocate_exact_size(vec2(34.0,32.0),Sense::hover());
+        let (r, resp)=ui.allocate_exact_size(vec2(32.0,32.0),Sense::hover());
         checks(ui.painter(),r,5.0);
         if let Some(tex)=thumb(ui.ctx(),st,&mask) {
             let s=st.size();
-            let s=vec2(s.x,s.y)*(30.0/s.max_element());
+            let s=vec2(s.x,s.y)*(28.0/s.max_element());
             ui.painter().image(tex.id(),Rect::from_center_size(r.center(),s),Rect::from_min_max(pos2(0.0,0.0),pos2(1.0,1.0)),Color32::WHITE);
         }
-        ui.painter().rect_stroke(r,5.0,Stroke::new(1.5,t.text),StrokeKind::Inside);
-        let _=named(resp,tr("Active mask"));
-        let response=button_w(ui,Some(LEFT),tr("Return to layer"),true,Some(W-40.0));
-        let response=if let Some(i)=st.engine.state.index(owner) {response.on_hover_text(st.engine.state.layers[i].name.as_str())}else{response};
-        if response.clicked(){st.pick_layer(owner);}
+        ui.painter().rect_stroke(r,6.0,Stroke::new(1.5,t.text),StrokeKind::Inside);
+        let _=hint(resp,tr("Active mask"),mask.name.as_str());
+        let owner_name=st.engine.state.index(owner).map(|i|st.engine.state.layers[i].name.as_str()).unwrap_or("");
+        let (name,name_resp)=ui.allocate_exact_size(vec2(W-76.0,32.0),Sense::hover());
+        let _=hint(name_resp,mask.name.as_str(),owner_name);
+        let p=ui.painter().with_clip_rect(name);
+        p.text(pos2(name.left(),name.center().y-7.0),Align2::LEFT_CENTER,&mask.name,bold(13.0),t.text);
+        p.text(pos2(name.left(),name.center().y+8.0),Align2::LEFT_CENTER,owner_name,font(11.5),t.dim);
+        let b=tool(ui,LEFT,false,32.0,"");
+        ui.painter().rect_stroke(b.rect,9.0,Stroke::new(1.0,t.line),StrokeKind::Inside);
+        if hint(b,tr("Return to layer"),owner_name).clicked(){st.pick_layer(owner);}
     });
 }
 
@@ -92,53 +98,55 @@ fn line(ui: &mut Ui) { let (r, _) = ui.allocate_exact_size(vec2(W, 7.0), Sense::
 
 fn adjustment_panel(ui: &mut Ui, st: &mut Studio, id: u32, old: Adjustment) {
     let t=theme();
-    title(ui,tr("Adjustment layer"));
-    ui.label(egui::RichText::new(tr(old.name())).font(bold(15.0)).color(t.text));
-    ui.label(egui::RichText::new(tr("Changes colors below without changing the paint, alpha or material.")).font(font(12.0)).color(t.dim));
-    let mut a=old;
-    let signed = |v:f32| format!("{:+.0}%",v*100.0);
-    let degrees = |v:f32| format!("{:+.0}°",v);
-    let number = |v:f32| format!("{v:.0}");
-    let gamma_text = |v:f32| format!("{v:.2}");
+    let has_mask=st.engine.state.mask_for(id).is_some();
+    let enabled=st.engine.state.index(id).is_some_and(|i|st.engine.state.layers[i].visible);
+    let (reset,mask)=ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x=4.0;
+        let (r,resp)=ui.allocate_exact_size(vec2(W-56.0,28.0),Sense::hover());
+        let g=ui.painter().layout(tr(old.name()).into(),bold(13.5),if enabled{t.text}else{t.dim},r.width());
+        ui.painter().with_clip_rect(r).galley(pos2(r.left(),r.center().y-g.size().y*0.5),g,if enabled{t.text}else{t.dim});
+        let _=hint(resp,tr(old.name()),tr("Changes colors below without changing the paint, alpha or material."));
+        let reset=ui.add_enabled_ui(!old.is_identity(),|ui|small(ui,RESET,false,tr("Reset adjustment"))).inner.clicked();
+        let mask=mask_button(ui,if has_mask{tr("Edit layer mask")}else{tr("Add layer mask")}).clicked();
+        (reset,mask)
+    }).inner;
+    let mut a=if reset{old.neutral()}else{old};
+    let signed=|v:f32|format!("{:+.0}%",v*100.0);
+    let degrees=|v:f32|format!("{:+.0}°",v);
+    let number=|v:f32|format!("{v:.0}");
+    let gamma_text=|v:f32|format!("{v:.2}");
+    let pct=||RampNumber{units:100.,suffix:"%",decimals:0,step:1.};
+    let degree=||RampNumber{units:1.,suffix:"°",decimals:0,step:1.};
+    let point=||RampNumber{units:1.,suffix:"",decimals:0,step:1.};
     let (mut dragging,mut started,mut stopped)=(false,false,false);
     let mut track=|r:egui::Response| { dragging |= r.dragged(); started |= r.drag_started(); stopped |= r.drag_stopped(); };
     match &mut a {
         Adjustment::HueSaturation { hue, saturation } => {
-            track(slide(ui,hue,Slide{name:tr("Hue shift"),min:-180.0,max:180.0,curve:false,show:&degrees},W));
-            track(slide(ui,saturation,Slide{name:tr("Saturation"),min:-1.0,max:1.0,curve:false,show:&signed},W));
+            track(ramp_slide(ui,hue,Slide{name:tr("Hue shift"),min:-180.,max:180.,curve:false,show:&degrees},W,Ramp::Hue,degree()));
+            track(ramp_slide(ui,saturation,Slide{name:tr("Saturation"),min:-1.,max:1.,curve:false,show:&signed},W,Ramp::Saturation,pct()));
         }
         Adjustment::BrightnessContrast { brightness,contrast } => {
-            track(slide(ui,brightness,Slide{name:tr("Brightness"),min:-1.0,max:1.0,curve:false,show:&signed},W));
-            track(slide(ui,contrast,Slide{name:tr("Contrast"),min:-1.0,max:1.0,curve:false,show:&signed},W));
+            track(ramp_slide(ui,brightness,Slide{name:tr("Brightness"),min:-1.,max:1.,curve:false,show:&signed},W,Ramp::Gray,pct()));
+            track(ramp_slide(ui,contrast,Slide{name:tr("Contrast"),min:-1.,max:1.,curve:false,show:&signed},W,Ramp::Contrast,pct()));
         }
         Adjustment::Levels { black,white,gamma } => {
-            // Input levels use familiar 0..255 values, including typed values.
-            // Keep a small gap between the two end points.
-            let (mut b,mut w) = (*black*255.0,*white*255.0);
-            let bmax=(w-2.55).clamp(0.0,252.45);
-            let r=slide(ui,&mut b,Slide{name:tr("Black point"),min:0.0,max:bmax.max(0.001),curve:false,show:&number},W);
-            if r.changed() { *black = (b/255.0).clamp(0.0,(*white-0.01).max(0.0)); }
-            track(r);
-            let wmin=(*black*255.0+2.55).clamp(2.55,255.0);
-            let r=slide(ui,&mut w,Slide{name:tr("White point"),min:wmin.min(254.999),max:255.0,curve:false,show:&number},W);
-            if r.changed() { *white = (w/255.0).clamp((*black+0.01).min(1.0),1.0); }
-            track(r);
-            track(slide(ui,gamma,Slide{name:tr("Midtone gamma"),min:0.2,max:5.0,curve:true,show:&gamma_text},W));
+            let (mut b,mut w)=(*black*255.,*white*255.);
+            let bmax=(w-2.55).clamp(0.,252.45);
+            let r=ramp_slide(ui,&mut b,Slide{name:tr("Black point"),min:0.,max:bmax.max(0.001),curve:false,show:&number},W,Ramp::Gray,point());
+            if r.changed(){*black=(b/255.).clamp(0.,(*white-0.01).max(0.));} track(r);
+            let wmin=(*black*255.+2.55).clamp(2.55,255.);
+            let r=ramp_slide(ui,&mut w,Slide{name:tr("White point"),min:wmin.min(254.999),max:255.,curve:false,show:&number},W,Ramp::Gray,point());
+            if r.changed(){*white=(w/255.).clamp((*black+0.01).min(1.),1.);} track(r);
+            track(ramp_slide(ui,gamma,Slide{name:tr("Midtone gamma"),min:0.2,max:5.,curve:true,show:&gamma_text},W,Ramp::Gray,
+                RampNumber{units:1.,suffix:"",decimals:2,step:0.01}));
         }
     }
-    if started { st.again=None; }
-    if a!=old { st.change_adjustment(id,a,dragging); }
-    if stopped { st.again=None; }
-    if ui.add_enabled_ui(!a.is_identity(),|ui| button_w(ui,Some(RESET),tr("Reset adjustment"),false,Some(W))).inner.clicked() {
-        st.again=None; st.change_adjustment(id,a.neutral(),false);
-    }
-    let has_mask=st.engine.state.mask_for(id).is_some();
-    if button_w(ui,Some(GRAY),if has_mask {tr("Edit layer mask")} else {tr("Add layer mask")},false,Some(W)).on_hover_text(tr("Use a mask to limit where the adjustment acts.")).clicked() {st.add_layer_mask(id);}
-    // This status line is always present so toggling the eye doesn't move
-    // the controls or layer rows.
-    let enabled=st.engine.state.index(id).is_some_and(|i|st.engine.state.layers[i].visible);
-    ui.label(egui::RichText::new(tr(if enabled {"Adjustment is enabled"} else {"Adjustment is disabled"})).font(font(12.0)).color(t.dim));
+    if started || reset {st.again=None;}
+    if a!=old {st.change_adjustment(id,a,dragging && !reset);}
+    if stopped || reset {st.again=None;}
+    if mask {st.add_layer_mask(id);}
 }
+
 
 fn adjustment_choices(ui: &mut Ui, st: &mut Studio) {
     for a in Adjustment::ALL {
@@ -233,20 +241,35 @@ pub fn swap(st: &mut Studio) {
     else { let c = st.set.color; st.set_color(st.set.other); st.set.other = c; }
 }
 fn mask_colors(ui: &mut Ui, st: &mut Studio) {
-    let t = theme();
-    title(ui, tr("Editing layer mask"));
-    ui.label(egui::RichText::new(tr("Black hides, white reveals. Gray partially reveals. Erase to reveal.")).font(font(12.0)).color(t.dim));
+    let t=theme();
+    // Black and white are the existing brush endpoints, not additional
+    // layers or colors. The ramp controls the actual mask brush gray.
     ui.horizontal(|ui| {
-        let w = (W - 6.0) * 0.5;
-        if button_w(ui, None, tr("Hide (black)"), st.mask_gray == 0.0, Some(w)).clicked() { st.mask_gray = 0.0; }
-        if button_w(ui, None, tr("Reveal (white)"), st.mask_gray == 1.0, Some(w)).clicked() { st.mask_gray = 1.0; }
+        ui.spacing_mut().item_spacing.x=6.0;
+        let width=(W-44.0)*0.5;
+        for (gray,label,detail) in [(0.0,tr("Hide"),tr("Black hides")), (1.0,tr("Reveal"),tr("White reveals"))] {
+            let (r,b)=ui.allocate_exact_size(vec2(width,32.0),Sense::click());
+            let c=Color32::from_gray((gray*255.) as u8);
+            let inverse=if gray==0.0{Color32::WHITE}else{Color32::BLACK};
+            ui.painter().rect_filled(r,8.0,c);
+            ui.painter().rect_stroke(r,8.0,Stroke::new(1.0,t.line),StrokeKind::Inside);
+            ui.painter().text(r.center(),Align2::CENTER_CENTER,label,bold(12.5),inverse);
+            if st.mask_gray==gray {
+                ui.painter().rect_stroke(r.shrink(2.),6.0,Stroke::new(1.5,inverse),StrokeKind::Inside);
+            } else if b.hovered() {
+                ui.painter().rect_stroke(r.shrink(2.),6.0,Stroke::new(1.0,inverse.gamma_multiply(0.6)),StrokeKind::Inside);
+            }
+            if hint(b,label,detail).clicked(){st.mask_gray=gray;}
+        }
+        let b=tool(ui,SWAP,false,32.0,"");
+        if shortcut_hint(b,tr("Swap colors"),"X",tr("Black hides, white reveals. Gray partially reveals. Erase to reveal.")).clicked(){
+            if st.tool==Tool::Gradient {st.swap_gradient_colors();}else{swap(st);}
+        }
     });
-    slide(ui, &mut st.mask_gray, Slide { name: tr("Mask brush"), min: 0.0, max: 1.0, curve: false, show: &percent }, W);
-    let enabled = st.engine.state.layer().is_some_and(|l| l.visible);
-    // Reserve the same line in both states, so the eye doesn't jump when
-    // toggling compare-before/after.
-    ui.label(egui::RichText::new(tr(if enabled { "Mask is enabled" } else { "Mask is disabled" })).color(t.dim).font(font(12.0)));
+    ramp_slide(ui,&mut st.mask_gray,Slide{name:tr("Mask brush"),min:0.,max:1.,curve:false,show:&percent},W,Ramp::Gray,
+        RampNumber{units:100.,suffix:"%",decimals:0,step:1.});
 }
+
 /// Strength to the right, light upwards.
 pub fn field(p: &egui::Painter, r: Rect, hue: Color32, corner: f32, back: Color32) {
     for c in [[Color32::WHITE, hue, hue, Color32::WHITE], [Color32::TRANSPARENT, Color32::TRANSPARENT, Color32::BLACK, Color32::BLACK]] { let mut m = Mesh::default(); for (p, c) in [r.left_top(), r.right_top(), r.right_bottom(), r.left_bottom()].into_iter().zip(c) { m.vertices.push(Vertex { pos: p, uv: egui::epaint::WHITE_UV, color: c }); } m.indices = vec![0, 1, 2, 0, 2, 3]; p.add(m); }
@@ -366,7 +389,7 @@ fn faint_row(ui: &mut Ui, st: &mut Studio, shelf: &mut Shelf) {
 }
 /// The conventional rectangle-with-a-hole mask pictogram, distinct from
 /// the clipping arrow already used for alpha clipping.
-fn mask_button(ui: &mut Ui) -> egui::Response {
+fn mask_button(ui: &mut Ui, label: &str) -> egui::Response {
     let (r,resp)=ui.allocate_exact_size(vec2(24.0,24.0),Sense::click());
     let t=theme();
     let hover=motion::ease(ui.ctx(),resp.id.with("h"),resp.hovered() && ui.is_enabled(),0.12);
@@ -375,8 +398,11 @@ fn mask_button(ui: &mut Ui) -> egui::Response {
     let box_=Rect::from_center_size(r.center(),vec2(15.0,12.0));
     ui.painter().rect_stroke(box_,2.0,Stroke::new(1.4,c),StrokeKind::Inside);
     ui.painter().circle_stroke(box_.center(),3.4,Stroke::new(1.3,c));
-    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button,true,tr("Add layer mask")));
-    resp.on_hover_text(tr("Add layer mask"))
+    hint(resp,label,tr("Black hides, white reveals. Gray partially reveals. Erase to reveal."))
+}
+pub fn new_layer(ctx: &egui::Context, st: &mut Studio) {
+    st.add_layer();
+    if let Some(g)=st.engine.state.layer().and_then(|l|l.group) {ctx.data_mut(|d|d.insert_temp(Id::unique(("group-closed",g)),false));}
 }
 fn layers(ui: &mut Ui, st: &mut Studio, shelf: &mut Shelf) {
     let t = theme();
@@ -385,11 +411,11 @@ fn layers(ui: &mut Ui, st: &mut Studio, shelf: &mut Shelf) {
         title(ui, tr("Layers"));
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             ui.spacing_mut().item_spacing.x = 2.0;
-            if small(ui, PLUS, false, tr("New layer")).clicked() { st.add_layer(); if let Some(g) = st.engine.state.layer().and_then(|l|l.group) { ui.data_mut(|d|d.insert_temp(Id::unique(("group-closed",g)),false)); } }
+            if shortcut(small(ui,PLUS,false,""),tr("New layer"),"Ctrl+Shift+N").clicked(){new_layer(ui.ctx(),st);}
             if ui.add_enabled_ui(now.mask_of.is_none() && now.group.is_none(), |ui| small(ui, FOLDER, false, tr("New layer group"))).inner.clicked() { st.make_group(now.id); }
             // Masks have their own menu action and a direct button, so the
             // new workflow is visible without hunting through preferences.
-            if ui.add_enabled_ui(now.mask_of.is_none(), |ui| mask_button(ui)).inner.clicked() { st.add_layer_mask(now.id); }
+            if ui.add_enabled_ui(now.mask_of.is_none(), |ui| mask_button(ui,tr(if st.engine.state.mask_for(now.id).is_some() {"Edit layer mask"}else{"Add layer mask"}))).inner.clicked() { st.add_layer_mask(now.id); }
             let adjustment = small(ui,TUNE,false,tr("New adjustment layer"));
             popup(&adjustment,236.0,|ui| adjustment_choices(ui,st));
             let d = small(ui, DOTS, false, tr("Layer options"));

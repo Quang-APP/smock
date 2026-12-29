@@ -1725,3 +1725,15 @@ Về lớp gốc
 
 Drag to resize, double-click to reset
 Kéo để đổi kích thước, nhấp đúp để đặt lại
+
+Hide
+Che
+
+Reveal
+Hiện
+
+Black hides
+Đen che
+
+White reveals
+Trắng hiện

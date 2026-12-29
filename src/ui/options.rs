@@ -213,7 +213,7 @@ fn tracing(ui: &mut Ui, st: &mut Studio) {
     if tool(ui, GRAY, l.gray, 32.0, tr("Black and white")).clicked() { st.again = None; st.set_trace("Faint picture", false, |l| l.gray = !l.gray); }
     if tool(ui, MIRROR_V, false, 32.0, tr("Flip horizontal")).clicked() { st.again = None; st.set_trace("Faint picture", false, |l| l.half[0] = -l.half[0]); }
     if tool(ui, TRASH, false, 32.0, &format!("{}\nDel", tr("Delete"))).clicked() { st.drop_trace(); return; }
-    if button(ui, Some(CHECK), tr("Done"), true).on_hover_text("Enter").clicked() { st.go(Tool::Brush); }
+    if shortcut(button(ui,Some(CHECK),tr("Done"),true),tr("Done"),"Enter").clicked() { st.go(Tool::Brush); }
 }
 
 const SOLIDS: [(crate::studio::scene::Solid, Icon, &str); 5] = { use crate::studio::scene::Solid as S; [(S::Cube, CUBE, "Box"), (S::Cylinder, CYLINDER, "Cylinder"), (S::Cone, CONE, "Cone"), (S::Ball, BALL, "Ball"), (S::Wedge, WEDGE, "Ramp")] };
@@ -267,7 +267,7 @@ fn perspective(ui: &mut Ui, st: &mut Studio) {
 fn mirror(ui: &mut Ui, st: &mut Studio) {
     let m = st.engine.mirror;
     let model = st.has_model();
-    let b = tool(ui, MIRROR_V, m.active(), 32.0, &format!("{}\n{}", tr("Symmetry"), tr("H toggles left/right symmetry")));
+    let b = shortcut_hint(tool(ui,MIRROR_V,m.active(),32.0,""),tr("Symmetry"),"H",tr("Toggle left/right symmetry"));
     popup(&b, 236.0, |ui| {
         toggle(ui, &mut st.engine.mirror.x, if model { tr("Left and right, on the model") } else { tr("Left and right") });
         if !model || st.pane() != crate::studio::Pane::Model { toggle(ui, &mut st.engine.mirror.y, if model { tr("Up and down, on the texture") } else { tr("Up and down") }); }

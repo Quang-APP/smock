@@ -75,7 +75,7 @@ fn looks(ui: &mut Ui, st: &mut Studio) {
     let mut p = st.set.pane;
     if pick(ui, &mut p, &[(Pane::Model, tr("Model")), (Pane::Both, tr("Both")), (Pane::Picture, tr("Texture"))], 200.0) { st.set.pane = p; }
     let (i, name) = match st.set.look { Look::Lit => (SUN, tr("Realistic")), Look::Toon => (TOON, tr("Cartoon")), Look::Flat => (PALETTE, tr("Flat color")) };
-    let b = tool(ui, i, false, 32.0, &format!("{name}\n{}", tr("Press L to switch")));
+    let b = shortcut_hint(tool(ui,i,false,32.0,""),name,"L",tr("Switch lighting"));
     popup(&b, 220.0, |ui| {
         for (l, i, n, d) in [(Look::Lit, SUN, "Realistic", "Light and materials, as in Godot"), (Look::Toon, TOON, "Cartoon", "Stepped light with an outline"), (Look::Flat, PALETTE, "Flat color", "No lighting, just your paint")] {
             let r = item_on(ui, Some(i), tr(n), "", st.set.look == l);

@@ -41,24 +41,50 @@ pub fn small(ui: &mut Ui, icon: Icon, on: bool, tip: &str) -> Response {
     icon.live(ui.painter(), &resp, r.center(), 16.0, on, c);
     named(resp, tip)
 }
+// Legacy icon call sites separate label and hint with a newline. Recognize
+// only the actual shortcuts used by those controls, not arbitrary prose.
+fn legacy_key(s: &str) -> bool {
+    matches!(s, "Ctrl+Z" | "Ctrl+Shift+Z / Ctrl+Y" | "Ctrl+Q / Ctrl+W" |
+        "Ctrl+," | "Ctrl+I" | "Ctrl+D" | "R" | "L" | "H" | "Del" | "Esc" | "Enter")
+}
 pub fn named(r: Response, tip: &str) -> Response {
     let (label,detail)=tip.split_once('\n').unwrap_or((tip,""));
-    hover_hint(r,label,detail)
+    if legacy_key(detail) { hover_hint(r,label,crate::i18n::find(detail),"") }
+    else { hover_hint(r,label,"",detail) }
 }
-/// Consistent title + key label for text buttons, icon buttons and menu rows.
+/// A shortcut is a real action, not descriptive text. The keycap sits at the
+/// right of the title and explanations belong on a separate line.
 pub fn shortcut(r: Response, label: &str, keys: &str) -> Response {
-    hover_hint(r,label,crate::i18n::find(keys))
+    hover_hint(r,label,crate::i18n::find(keys),"")
 }
-fn hover_hint(r: Response, label: &str, detail: &str) -> Response {
+pub fn hint(r: Response, label: &str, detail: &str) -> Response {
+    hover_hint(r,label,"",detail)
+}
+pub fn shortcut_hint(r: Response, label: &str, keys: &str, detail: &str) -> Response {
+    hover_hint(r,label,crate::i18n::find(keys),detail)
+}
+fn hover_hint(r: Response, label: &str, keys: &str, detail: &str) -> Response {
     if label.is_empty(){return r;}
     let enabled=r.enabled();
     r.widget_info(||egui::WidgetInfo::labeled(egui::Role::Button,enabled,label));
     if MODAL_HINT_BLOCK.get() && matches!(r.layer_id.order,egui::Order::Background|egui::Order::Middle){return r;}
-
     let show=|ui:&mut Ui|{
-        ui.set_max_width(260.0);
-        ui.label(egui::RichText::new(label).font(bold(13.0)));
-        if !detail.is_empty(){ui.label(egui::RichText::new(detail).font(font(12.0)).color(theme().dim));}
+        let t=theme();
+        ui.set_max_width(280.0);
+        if keys.is_empty() {
+            ui.label(egui::RichText::new(label).font(bold(13.0)));
+        } else {
+            let key=ui.painter().layout_no_wrap(keys.into(),font(11.5),t.text);
+            let kw=key.size().x+14.0;
+            let title=ui.painter().layout(label.into(),bold(13.0),t.text,(280.0-kw-12.0).max(52.0));
+            let (r,_)=ui.allocate_exact_size(vec2(title.size().x+kw+12.0,title.size().y.max(key.size().y+6.0)),Sense::hover());
+            ui.painter().galley(pos2(r.left(),r.center().y-title.size().y*0.5),title,t.text);
+            let b=Rect::from_center_size(pos2(r.right()-kw*0.5,r.center().y),vec2(kw,key.size().y+6.0));
+            ui.painter().rect_filled(b,6.0,t.raised);
+            ui.painter().rect_stroke(b,6.0,Stroke::new(1.0,t.line),StrokeKind::Inside);
+            ui.painter().galley(b.center()-key.size()*0.5,key,t.text);
+        }
+        if !detail.is_empty(){ui.label(egui::RichText::new(detail).font(font(12.0)).color(t.dim));}
     };
     if enabled {r.on_hover_ui(show)}else{r.on_disabled_hover_ui(show)}
 }
@@ -170,6 +196,77 @@ pub fn slide(ui: &mut Ui, v: &mut f32, o: Slide<'_>, width: f32) -> Response {
     resp.widget_info(|| egui::WidgetInfo::slider(true, *v as f64, o.name));
     resp
 }
+/// A real adjustment control: a small visual ramp, a draggable marker and
+/// a numeric value which can be clicked and typed. Numeric display units
+/// are separate from engine units, so e.g. -100..100% maps to -1..1.
+pub enum Ramp { Gray, Hue, Saturation, Contrast }
+pub struct RampNumber { pub units: f32, pub suffix: &'static str, pub decimals: usize, pub step: f32 }
+
+pub fn ramp_slide(ui: &mut Ui, v: &mut f32, o: Slide<'_>, width: f32, ramp: Ramp, fmt: RampNumber) -> Response {
+    let t=theme();
+    let (label,_)=ui.allocate_exact_size(vec2(width,22.0),Sense::hover());
+    let number=Rect::from_min_max(pos2(label.right()-70.0,label.top()),label.max);
+    ui.painter().with_clip_rect(Rect::from_min_max(label.min,pos2(number.left()-6.0,label.bottom()))).text(
+        pos2(label.left(),label.center().y),Align2::LEFT_CENTER,o.name,font(12.5),t.text);
+    let mut n=*v*fmt.units;
+    let mut child=ui.new_child(egui::UiBuilder::new().id_salt(("ramp-value",o.name)).max_rect(number).layout(egui::Layout::right_to_left(egui::Align::Center)));
+    let value=child.add_sized(number.size(),egui::DragValue::new(&mut n)
+        .range((o.min*fmt.units)..=(o.max*fmt.units)).speed(fmt.step as f64)
+        .fixed_decimals(fmt.decimals).suffix(fmt.suffix));
+    if value.changed() { *v=(n/fmt.units).clamp(o.min,o.max); }
+
+    let (r,mut response)=ui.allocate_exact_size(vec2(width,24.0),Sense::click_and_drag());
+    let track=Rect::from_center_size(r.center(),vec2((width-14.0).max(1.0),14.0));
+    let from=|k:f32| o.min+(o.max-o.min)*if o.curve{k.clamp(0.,1.).powf(2.6)}else{k.clamp(0.,1.)};
+    let to=|v:f32| { let k=((v-o.min)/(o.max-o.min).max(0.0001)).clamp(0.,1.); if o.curve{k.powf(1./2.6)}else{k} };
+    if response.clicked() || response.drag_started() { response.request_focus(); }
+    if (response.clicked() || response.dragged()) && let Some(p)=response.interact_pointer_pos() {
+        let next=from((p.x-track.left())/track.width());
+        if next!=*v { *v=next; response.mark_changed(); }
+    }
+    if response.has_focus() {
+        let d=ui.input(|i| (i.key_pressed(egui::Key::ArrowRight) as i32-i.key_pressed(egui::Key::ArrowLeft) as i32) as f32);
+        if d!=0. { let next=(*v+d*fmt.step/fmt.units).clamp(o.min,o.max); if next!=*v {*v=next;response.mark_changed();} }
+    }
+    let painter=ui.painter();
+    painter.rect_filled(track.expand(1.0),7.0,t.line);
+    let draw=|r:Rect,stops:&[Color32]| {
+        let mut m=egui::Mesh::default();
+        for (i,&c) in stops.iter().enumerate() {
+            let x=r.left()+r.width()*i as f32/(stops.len()-1) as f32;
+            m.colored_vertex(pos2(x,r.top()),c);
+            m.colored_vertex(pos2(x,r.bottom()),c);
+            if i>0 { let k=2*i as u32; m.add_triangle(k-2,k-1,k);m.add_triangle(k-1,k+1,k); }
+        }
+        painter.add(egui::Shape::mesh(m));
+    };
+    let gray=[Color32::BLACK,Color32::from_gray(128),Color32::WHITE];
+    let hue=[Color32::from_rgb(0,220,220),Color32::from_rgb(80,100,245),Color32::from_rgb(225,65,215),
+        Color32::from_rgb(235,65,55),Color32::from_rgb(240,215,45),Color32::from_rgb(65,215,75),Color32::from_rgb(0,220,220)];
+    let sat=[Color32::from_gray(145),Color32::from_rgb(185,140,120),Color32::from_rgb(243,78,38)];
+    match ramp {
+        Ramp::Gray=>draw(track,&gray),
+        Ramp::Hue=>draw(track,&hue),
+        Ramp::Saturation=>draw(track,&sat),
+        Ramp::Contrast=>{
+            let half=track.center().y;
+            draw(Rect::from_min_max(track.min,pos2(track.right(),half)),&[Color32::from_gray(128),Color32::from_gray(18)]);
+            draw(Rect::from_min_max(pos2(track.left(),half),track.max),&[Color32::from_gray(128),Color32::from_gray(240)]);
+        }
+    }
+    super::side::round_corners(painter,track,7.0,t.panel);
+    // The small marker is high contrast on every ramp and either theme.
+    if o.min<0. && o.max>0. {
+        let x=track.left()+track.width()*to(0.);
+        painter.line_segment([pos2(x,track.top()-3.),pos2(x,track.top())],Stroke::new(1.0,t.dim));
+    }
+    let k=to(*v);
+    let q=pos2(track.left()+track.width()*k,track.center().y);
+    painter.circle(q,6.5,Color32::from_gray(245),Stroke::new(1.4,Color32::from_gray(20)));
+    if response.hovered() || response.has_focus() { painter.circle_stroke(q,8.0,Stroke::new(1.0,t.text)); }
+    response.widget_info(||egui::WidgetInfo::slider(ui.is_enabled(),*v as f64,o.name));
+    response.union(value)
+}
 /// Puts something in a place of its own, without moving what comes after it.
 pub fn put(ui: &mut Ui, r: Rect, w: impl egui::Widget) -> Response { let mut u = ui.new_child(egui::UiBuilder::new().id_salt(("put", r.left() as i32)).max_rect(r).layout(egui::Layout::centered_and_justified(egui::Direction::TopDown))); u.add(w) }
 pub fn percent(v: f32) -> String { format!("{:.0}%", v * 100.0) }
@@ -217,4 +314,47 @@ pub fn checks(p: &egui::Painter, r: Rect, size: f32) {
     p.rect_filled(r, 0.0, a);
     let (nx, ny) = ((r.width() / size).ceil() as i32, (r.height() / size).ceil() as i32);
     for y in 0..ny { for x in 0..nx { if (x + y) & 1 == 0 { p.rect_filled(Rect::from_min_size(r.min + vec2(x as f32, y as f32) * size, Vec2::splat(size)), 0.0, b); } } }
+}
+
+#[cfg(test)]
+mod ramp_tests {
+    use super::*;
+    use egui::{Context,Event,Key,Modifiers,PointerButton,RawInput};
+    fn frame(ctx:&Context,v:&mut f32,events:Vec<Event>)->(Rect,bool,bool) {
+        let mut result=None;
+        let mut out=ctx.run_ui(RawInput{screen_rect:Some(Rect::from_min_size(pos2(0.,0.),vec2(320.,180.))),events,..Default::default()}, |ui| {
+            let r=ramp_slide(ui,v,Slide{name:"Mask brush",min:0.,max:1.,curve:false,show:&percent},240.,Ramp::Gray,
+                RampNumber{units:100.,suffix:"%",decimals:0,step:1.});
+            result=Some((r.rect,r.changed(),r.dragged()));
+        });
+        out.textures_delta.clear();
+        result.unwrap()
+    }
+
+    #[test]
+    fn ramp_drag_keyboard_and_numeric_entry() {
+        let ctx=Context::default();
+        super::super::theme::setup(&ctx,true);
+        let mut v=0.5;
+        let (r,_,_)=frame(&ctx,&mut v,vec![]);
+        let a=pos2(r.left()+20.,r.bottom()-12.);
+        let b=pos2(r.right()-20.,a.y);
+        let button=|p,pressed| Event::PointerButton{pos:p,button:PointerButton::Primary,pressed,modifiers:Modifiers::NONE};
+        frame(&ctx,&mut v,vec![Event::PointerMoved(a),button(a,true)]);
+        let (_,changed,dragged)=frame(&ctx,&mut v,vec![Event::PointerMoved(b)]);
+        assert!(v>0.85 && changed && dragged);
+        frame(&ctx,&mut v,vec![button(b,false)]);
+        let old=v;
+        let key=|key,modifiers| Event::Key{key,physical_key:None,pressed:true,repeat:false,modifiers};
+        frame(&ctx,&mut v,vec![key(Key::ArrowLeft,Modifiers::NONE)]);
+        assert!((v-(old-0.01)).abs()<0.001);
+        let number=pos2(r.right()-35.,r.top()+11.);
+        frame(&ctx,&mut v,vec![Event::PointerMoved(number),button(number,true)]);
+        frame(&ctx,&mut v,vec![button(number,false)]);
+        frame(&ctx,&mut v,vec![]);
+        let ctrl=Modifiers{ctrl:true,command:true,..Modifiers::NONE};
+        frame(&ctx,&mut v,vec![key(Key::A,ctrl),Event::Text("37".into())]);
+        frame(&ctx,&mut v,vec![key(Key::Enter,Modifiers::NONE)]);
+        assert!((v-0.37).abs()<0.001);
+    }
 }
