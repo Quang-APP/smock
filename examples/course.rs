@@ -1,5 +1,5 @@
 //! Runs the course without a window and takes pictures of it: `course <folder> [vi] [what…]`.
-//! what: home, practice, past, or lesson:step:time[:good|poor|learner[:next]].
+//! what: home, tools, game, practice, past, or lesson:step:time[:good|poor|learner[:next]].
 use egui::{Pos2, Rect, vec2};
 use glam::Vec2;
 use smock::{course::{Class, drills::PAGE, front::Page, geo::Rng, judge::Aim, plan::{Step, plan}, room::{Phase, Run}, sim, solid::Need}, gpu::Gpu, i18n, ui::theme};
@@ -13,7 +13,7 @@ impl Lab {
         raw.viewports.entry(egui::ViewportId::ROOT).or_default().native_pixels_per_point = Some(self.k);
         self.ctx.set_pixels_per_point(self.k);
         let c = &mut self.c;
-        let out = self.ctx.run_ui(raw, |ui| { let r = ui.max_rect(); c.show(ui, r) });
+        let mut out = self.ctx.run_ui(raw, |ui| { let r = ui.max_rect(); c.show(ui, r) });
         for (id, d) in &out.textures_delta.set { for d in d { self.paint.update_texture(&self.gpu.device, &self.gpu.queue, *id, d); } }
         if let Some(f) = shot {
             use wgpu::*;
@@ -35,6 +35,8 @@ impl Lab {
             let px: Vec<u8> = (0..h).flat_map(|y| d[(y * row) as usize..(y * row + w * 4) as usize].to_vec()).collect();
             std::fs::write(f, smock::io::png(w, h, &px, false)).unwrap();
         }
+        for id in &out.textures_delta.free { self.paint.free_texture(id); }
+        out.textures_delta.clear();
     }
     fn run(&mut self) -> &mut Run { self.c.run.as_mut().unwrap() }
     /// Draws what the page asks for, through the same door as a real pen.
@@ -77,7 +79,12 @@ fn main() {
     for w in a.iter().skip(1).filter(|w| !["vi", "light", "small", "tall"].contains(&w.as_str())) {
         let p: Vec<&str> = w.split(':').collect(); let name = format!("{dir}/{}.png", w.replace(':', "-"));
         match p[0] { "home" => l.c.page = Page::Path, "practice" => l.c.page = Page::Practice, "past" => l.c.page = Page::Past, _ => {} }
-        if ["home", "practice", "past"].contains(&p[0]) { l.c.run = None; for _ in 0..40 { l.frame(0.05, None); } l.frame(0.05, Some(&name)); continue; }
+        if ["home", "tools", "game", "practice", "past"].contains(&p[0]) {
+            if ["home", "tools", "game"].contains(&p[0]) {
+                l.c.page = Page::Path;
+                l.c.track = match p[0] { "tools" => smock::course::plan::Track::Tools, "game" => smock::course::plan::Track::Game, _ => smock::course::plan::Track::Fundamentals };
+            }
+            l.c.run = None; for _ in 0..40 { l.frame(0.05, None); } l.frame(0.05, Some(&name)); continue; }
         if p[0] == "walk" { walk(&mut l, p.get(1).map(|s| s.parse().unwrap())); continue; }
         let i = plan().lessons.iter().position(|l| l.id == p[0]).expect("lesson");
         let step: usize = p[1].parse().unwrap(); let t: f64 = p.get(2).map_or(3.0, |t| t.parse().unwrap());

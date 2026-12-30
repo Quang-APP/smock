@@ -22,7 +22,7 @@ ask Can you tell where each one looks? | Nhìn có biết mỗi quả đang nhì
 
 lesson slime slime | A face on a ball | Khuôn mặt trên quả cầu
 goal Put a face on a round form so that it sits there. | Đặt khuôn mặt lên khối tròn sao cho nó dính vào khối.
-learn spin shape=slime swing=0.95 speed=0.55 nod=0.4 pitch=0.1 | The eyes ride on the band. When the head turns away, the far eye gets narrower and comes closer to the edge. This is how every game character's face works. | Hai mắt nằm trên sợi dây. Khi đầu quay đi, mắt ở xa hẹp lại và sát mép hơn. Mặt nhân vật game nào cũng theo cách này.
+learn spin shape=slime swing=0.95 speed=0.55 nod=0.4 pitch=0.1 | In this simple spherical face, eyes follow the surface. The far side foreshortens as it turns. Use the actual construction and features of your character instead of treating this as a universal face. | Trong khuôn mặt hình cầu đơn giản này, mắt theo bề mặt khối. Phía xa bị thu ngắn khi xoay. Hãy dựa vào cấu trúc và đặc điểm thật của nhân vật, không coi đây là mẫu mặt duy nhất.
 drill form shape=slime help=over demo=1 | Ball, bands, eyes, mouth. | Khối cầu, dây, mắt, miệng.
 drill form shape=slime turn=1 rounds=2 back=1 | Turn it, then draw it. Bands before the face. | Xoay rồi vẽ. Dây trước, mặt sau.
 free form=slime | Your own slime with three moods: happy, angry, asleep. All looking somewhere else. | Slime của bạn với ba tâm trạng: vui, giận, ngủ. Mỗi con nhìn một hướng.
@@ -31,7 +31,7 @@ ask Is the far eye narrower? | Mắt ở xa có hẹp hơn không?
 
 lesson threeways m-cube | A box has three directions | Cái hộp có ba hướng
 goal Tell which edges run the same way. | Biết những cạnh nào chạy cùng hướng.
-learn spin families=1 swing=1.0 speed=0.5 nod=0.3 | A box has twelve edges but only three directions. Here each has a colour. Edges of one colour always go the same way, so you only need to find three slopes. | Cái hộp có mười hai cạnh nhưng chỉ ba hướng. Ở đây mỗi hướng một màu. Cạnh cùng màu luôn đi cùng hướng, nên bạn chỉ cần tìm ba độ nghiêng.
+learn spin families=1 swing=1.0 speed=0.5 nod=0.3 | A box has twelve edges in three families. In an orthographic view each family stays parallel; in perspective each converges toward its own vanishing point. | Hộp có mười hai cạnh, thuộc ba họ cạnh. Trong hình chiếu song song, mỗi họ song song; trong phối cảnh, mỗi họ hội tụ về điểm tụ riêng.
 drill form shape=cube help=over demo=1 | Start with the upright edge nearest to you. | Bắt đầu từ cạnh đứng gần bạn nhất.
 drill form shape=cube help=dots | From corner to corner. | Đi từ góc này sang góc kia.
 drill form shape=cube,box rounds=2 back=1 | On your own. Upright edges stay nearly upright. | Tự vẽ. Cạnh đứng thì gần như thẳng đứng.
@@ -44,7 +44,7 @@ learn spin families=1 extend=1 swing=0.55 speed=0.45 dist=4 size=140 | Make the 
 drill form help=over demo=1 | Feel how the far ends come together. | Để ý hai đầu ở xa chụm lại thế nào.
 drill form help=dots | Only the corners now. | Giờ chỉ còn các góc.
 drill form turn=1 rounds=3 back=1 | Turn the box, look, then draw it beside. If two edges spread apart going away, that's the thing to fix. | Xoay hộp, nhìn kỹ, rồi vẽ bên cạnh. Nếu hai cạnh đi ra xa mà loe ra thì đó là chỗ cần sửa.
-free form=chest | Make a box into a treasure chest: a lid, bands, a lock. Every line follows one of the three directions. | Biến cái hộp thành rương kho báu: nắp, đai, ổ khóa. Nét nào cũng theo một trong ba hướng.
+free form=chest | Make a box into a chest: construct the lid and bands along consistent edge families, then place the lock on its plane. | Biến hộp thành rương: dựng nắp, đai theo họ cạnh nhất quán, rồi đặt ổ khóa trên mặt hộp.
 ask Do the lines of the lid run with the box? | Nét của nắp có chạy theo hộp không?
 ask Is the far side a little shorter than the near one? | Cạnh ở xa có ngắn hơn cạnh gần một chút không?
 
@@ -54,12 +54,12 @@ learn spin families=1 swing=2.4 speed=0.7 nod=0.9 | A tumbling box has no uprigh
 drill form pose=any help=over demo=1 | Nearest corner first. | Góc gần nhất trước.
 drill form pose=any rounds=2 | Take the three slopes at the nearest corner, the rest follows. | Lấy ba độ nghiêng ở góc gần nhất, phần còn lại theo sau.
 drill form shape=cube,box pose=any rounds=3 back=1 | Always a new one. | Mỗi lần một hộp mới.
-free | Dice in the air, or crates falling down a slope. | Xúc xắc trên không, hoặc thùng gỗ lăn xuống dốc.
-ask Does each box look solid from where you sit? | Từ chỗ bạn ngồi, hộp nào nhìn cũng chắc chứ?
+free | Take a real small box or book. Draw it from three angles, then draw a fourth without looking. Compare the edge families when finished. | Lấy hộp nhỏ hoặc sách thật. Vẽ từ ba góc rồi vẽ góc thứ tư không nhìn mẫu. So các họ cạnh khi xong.
+ask Does each box have consistent edge families and visible planes? | Mỗi hộp có họ cạnh nhất quán và các mặt rõ không?
 
 lesson through m-box | Draw through | Vẽ xuyên qua khối
 goal Draw the hidden edges to test a form. | Vẽ cả cạnh bị khuất để kiểm lại khối.
-learn spin hidden=1 swing=0.8 speed=0.4 | Imagine the box is made of glass. If the hidden edges meet in one corner, your box is right. If they don't, you see at once what is off. | Tưởng tượng cái hộp bằng kính. Nếu các cạnh khuất gặp nhau ở một góc thì hộp đúng. Nếu không, bạn thấy ngay chỗ nào lệch.
+learn spin hidden=1 swing=0.8 speed=0.4 | Imagine a transparent box and draw the hidden edges too. They should meet at the far corner and agree with the three edge families. A common corner alone does not prove correct perspective. | Tưởng tượng hộp trong suốt và vẽ cả cạnh khuất. Chúng phải gặp ở góc xa, đồng thời khớp với ba họ cạnh. Chỉ gặp chung một góc chưa đủ chứng minh phối cảnh đúng.
 drill form through=1 help=over demo=1 | All twelve edges, the hidden ones lightly. | Đủ mười hai cạnh, cạnh khuất vẽ nhẹ.
 drill form through=1 rounds=3 back=1 | Nine edges first. Then the three inside: do they meet? | Chín cạnh trước. Rồi ba cạnh bên trong: chúng có gặp nhau không?
 free form=cube | Glass boxes, one inside the other. | Hộp kính, cái này nằm trong cái kia.
@@ -76,16 +76,16 @@ ask Would you recognise the phone by its proportions alone? | Chỉ nhìn tỉ l
 
 lesson drum coins | The cylinder | Hình trụ
 goal Draw a cylinder from its middle line. | Vẽ hình trụ từ đường tâm.
-learn spin shape=drum axis=1 axes=1 hidden=1 pitch=0.1 nod=0.7 swing=0.2 speed=0.5 | Middle line, two rims, two sides. The rim farther from your eye level is rounder. At eye level a rim is just a straight line. | Đường tâm, hai vành, hai bên. Vành nào xa tầm mắt hơn thì tròn hơn. Ngay tầm mắt thì vành chỉ còn là một đường thẳng.
+learn spin shape=drum axis=1 axes=1 hidden=1 pitch=0.1 nod=0.7 swing=0.2 speed=0.5 | Start with the cylinder axis, two elliptical rims and tangent sides. For an upright cylinder in level perspective, a rim farther from eye level tends to open wider; check the observed angle. | Bắt đầu từ trục hình trụ, hai vành elip và hai cạnh tiếp tuyến. Với trụ đứng trong phối cảnh ngang tầm mắt, vành xa tầm mắt thường mở rộng hơn; kiểm tra góc nhìn thực.
 drill form shape=drum help=over demo=1 | Middle line first, very light. | Đường tâm trước, thật nhẹ.
 drill form shape=drum help=dots | Go around each rim twice. | Mỗi vành đi hai vòng.
 drill form shape=drum,coin,pipe rounds=3 back=1 | Tall, flat and thin ones. | Hình trụ cao, dẹt và mảnh.
-free base=coins | A can, a candle, a stack of plates. | Lon nước, cây nến, chồng đĩa.
-ask Is the lower rim a little rounder than the upper one? | Vành dưới có tròn hơn vành trên một chút không?
+free | Set a real can upright and tilt it twice. Draw the axis and rims at each angle; compare observed ellipse openings rather than imposing a formula. | Đặt lon thật đứng rồi nghiêng hai lần. Vẽ trục và các vành ở mỗi góc; so độ mở elip quan sát được thay vì ép theo công thức.
+ask Do the two rims belong to the same solid cylinder? | Hai vành có thuộc cùng một hình trụ chắc chắn không?
 
 lesson lying m-pipe | Cylinders that lie and tilt | Hình trụ nằm và nghiêng
 goal Turn a cylinder any way you like. | Xoay hình trụ theo hướng bất kỳ.
-learn spin shape=drum lie=1 axis=1 axes=1 swing=1.2 speed=0.5 nod=0.3 | Remember the axle: the short width of a rim lies along the middle line. That stays true when the cylinder lies down. | Nhớ bài về trục: chiều hẹp của vành nằm dọc đường tâm. Hình trụ nằm xuống thì vẫn vậy.
+learn spin shape=drum lie=1 axis=1 axes=1 swing=1.2 speed=0.5 nod=0.3 | Use the projected axis as a construction guide. In the simple parallel view shown, it aligns with the rim's short axis. In perspective, check the rim's end plane as well. | Dùng trục hình chiếu làm đường dựng. Trong hình chiếu song song đang xem, nó thẳng hàng với trục ngắn của vành. Với phối cảnh, kiểm tra thêm mặt phẳng đầu trụ.
 drill form shape=drum pose=lie help=over demo=1 | Middle line, rims square to it, sides. | Đường tâm, vành vuông với nó, rồi hai bên.
 drill form shape=pipe,drum pose=lie rounds=2 turn=1 | Turn it, then draw. | Xoay rồi vẽ.
 drill form shape=pipe,drum,coin pose=any rounds=3 back=1 | Any way at all. | Hướng nào cũng có.
@@ -122,30 +122,30 @@ ask Does the body bend instead of standing stiff? | Thân có uốn không, hay 
 
 lesson cut m-steps | Cut a form | Cắt khối
 goal Take pieces out of a box. | Bớt đi một phần của cái hộp.
-learn spin shape=steps families=1 swing=0.7 speed=0.45 | A step is a box with a piece cut out. New edges are never new directions: they run with the old ones. | Bậc thang là cái hộp bị cắt đi một phần. Cạnh mới không tạo ra hướng mới: chúng chạy theo các cạnh cũ.
+learn spin shape=steps families=1 swing=0.7 speed=0.45 | A rectangular step can be made by cutting a box along its original axis directions. More complex cuts add different edges. | Bậc chữ nhật có thể dựng bằng cách cắt hộp theo các hướng trục cũ. Kiểu cắt phức tạp sẽ tạo cạnh khác.
 drill form shape=steps help=over demo=1 | The whole box first in your mind, then the cut. | Hình dung cả cái hộp trước, rồi mới cắt.
 drill form shape=steps rounds=2 turn=1 | Turn it, then draw it. | Xoay rồi vẽ.
 drill form shape=notch rounds=2 back=1 | A box with a gap in the middle. | Hộp có rãnh ở giữa.
 free form=steps | Stairs, a sofa, a castle tower. Boxes with pieces missing. | Cầu thang, ghế sofa, tháp lâu đài. Đều là hộp bị cắt bớt.
-ask Do the new edges run with the old ones? | Cạnh mới có chạy theo cạnh cũ không?
+ask For this rectangular cut, do the new edges follow the box families? | Với kiểu cắt chữ nhật này, cạnh mới có theo họ cạnh hộp không?
 
 lesson join m-stack | Join forms | Ghép khối
 goal Put forms on and into each other. | Đặt khối lên nhau và gắn vào nhau.
-learn spin shape=stack axis=1 swing=0.6 speed=0.4 | Where two forms meet there is a line, and it follows both surfaces. A cylinder on a box touches it with a full rim. Draw the lower form first. | Chỗ hai khối gặp nhau có một đường, và đường đó ôm theo cả hai bề mặt. Hình trụ đứng trên hộp thì chạm bằng trọn một vành. Vẽ khối dưới trước.
+learn spin shape=stack axis=1 swing=0.6 speed=0.4 | Where two forms meet, find their actual intersection. A cylinder sitting flat on a plane touches it at its base; another angle makes a different intersection. | Ở nơi hai khối gặp nhau, tìm giao tuyến thật. Hình trụ đứng phẳng trên mặt phẳng tiếp xúc ở đáy; góc khác sẽ tạo giao tuyến khác.
 drill form shape=stack help=over demo=1 | The box, then the rim it stands on, then the rest. | Cái hộp, rồi vành chạm hộp, rồi phần còn lại.
 drill form shape=stack rounds=2 | On your own. | Tự vẽ.
 drill form shape=hammer,mushroom rounds=2 back=1 turn=1 | Which form is the largest? Start there. | Khối nào lớn nhất? Bắt đầu từ đó.
-free form=robot | A robot out of boxes, cylinders and balls. | Một con robot từ hộp, trụ và cầu.
-ask Do the parts touch, or do they float? | Các phần có chạm nhau không, hay đang lơ lửng?
+free | Observe a desk lamp or kettle. Build the largest forms first, then sketch where they intersect. Try a second object with different proportions. | Quan sát đèn bàn hoặc ấm nước. Dựng khối lớn trước rồi phác chỗ giao nhau. Thử vật thứ hai có tỉ lệ khác.
+ask Do the intersections and relative sizes make sense? | Chỗ giao và tỉ lệ tương đối có hợp lý không?
 
 lesson seeing m-lamp | Real things into forms | Tách vật thật ra khối
 goal Look at any object and name its forms. | Nhìn món đồ bất kỳ và gọi ra các khối của nó.
 learn spin shape=lamp axis=1 swing=0.8 speed=0.45 | A torch is a cylinder and a piece of a cone. Forget the buttons and the writing. Ask three things: what is the largest form, which way does its middle line go, what sits on it? | Đèn pin là một hình trụ và một khúc nón. Quên nút bấm và chữ đi. Chỉ hỏi ba câu: khối lớn nhất là gì, đường tâm đi hướng nào, cái gì gắn lên nó?
 drill form shape=lamp help=over demo=1 | Follow the forms. | Đi theo các khối.
 drill form shape=lamp,hammer,house rounds=3 back=1 | Largest form first. | Khối lớn nhất trước.
-free | Three things from your desk, only their forms: a cup, a mouse, a bottle. | Ba món trên bàn bạn, chỉ vẽ khối: cái cốc, con chuột, chai nước.
-ask Did you start with the largest form? | Bạn có bắt đầu từ khối lớn nhất không?
-ask Did you leave out the small things? | Bạn có bỏ qua chi tiết nhỏ không?
+free | Choose three real objects from your desk. Draw each in three masses, then close your reference and reconstruct one at another angle. | Chọn ba vật thật trên bàn. Vẽ mỗi vật bằng ba khối lớn, rồi bỏ mẫu và dựng lại một vật ở góc khác.
+ask Did I capture the largest mass and proportion? | Mình đã bắt được khối lớn nhất và tỉ lệ chưa?
+ask Can I reconstruct it without copying the contour? | Mình dựng lại được mà không chép viền không?
 
 lesson items m-potion | Game items from forms | Đồ vật game từ hình khối
 goal Build a barrel, a potion and a chest. | Dựng thùng gỗ, bình thuốc và rương.
@@ -158,7 +158,7 @@ ask Do the details bend with the form? | Chi tiết có cong theo khối không?
 
 lesson props crystal | Three things for your game | Ba món cho game của bạn
 goal Design and draw three game items without a model. | Tự nghĩ và vẽ ba món đồ, không có mẫu.
-learn spin shape=chest swing=0.9 speed=0.45 | Think of one place in your game. What three things lie there? Decide the forms first. A thing that reads well as plain forms reads well small on the screen. | Nghĩ tới một chỗ trong game của bạn. Ở đó có ba món gì? Chọn khối trước. Món nào chỉ nhìn khối đã nhận ra thì thu nhỏ trên màn hình vẫn nhận ra.
+learn spin shape=chest swing=0.9 speed=0.45 | Design three objects belonging to one setting. Observe comparable real objects first, then simplify into masses. Test how clearly each reads in silhouette. | Thiết kế ba món đồ cùng bối cảnh. Quan sát các vật thật tương tự trước, rồi giản lược thành khối lớn. Kiểm tra dáng bao có dễ nhận ra không.
 drill form shape=box,drum,cone rounds=2 | Warm up. | Khởi động.
 free | Small sketches first: six ideas, one minute each, only forms. | Phác nhỏ trước: sáu ý, mỗi ý một phút, chỉ vẽ khối.
 ask Can you name each thing from its forms alone? | Chỉ nhìn khối có gọi được tên từng món không?

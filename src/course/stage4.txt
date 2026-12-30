@@ -8,12 +8,12 @@ learn contrast | Your eyes compare all the time. Next to dark things a grey look
 key fill | The bucket fills a closed place with one tap. | Thùng sơn đổ đầy một chỗ khép kín chỉ bằng một chạm.
 drill match n=3 sorted=1 | In each pair: give the empty box the same grey as its neighbour. Squint. | Trong mỗi cặp: đổ vào ô trống đúng màu xám của ô bên cạnh. Nheo mắt lại nhé.
 drill match n=6 sorted=1 rounds=2 back=1 | Now six. Don't trust the first look. | Giờ là sáu cặp. Đừng tin cái nhìn đầu tiên.
-free tones=5 | Look around you. Draw five boxes in a row and fill them: the lightest thing you see, the darkest, and three between. | Nhìn quanh bạn. Vẽ năm ô liền nhau rồi đổ màu: thứ sáng nhất bạn thấy, thứ tối nhất, và ba thứ ở giữa.
+free tones=5 | Use three real objects under one lamp. Compare five swatches by squinting; then photograph the setup in monochrome and compare. | Đặt ba đồ vật thật dưới một đèn. Nheo mắt, so năm mẫu độ sáng; chụp ảnh đen trắng để đối chiếu.
 ask Was something lighter or darker than you had thought? | Có thứ gì sáng hơn hoặc tối hơn bạn tưởng không?
 
 lesson greyscale greys | Even steps | Các bậc đều nhau
 goal Walk from light to dark in even steps. | Đi từ sáng tới tối bằng những bậc đều nhau.
-learn contrast | A few clear steps say more than a hundred soft ones. First you need steps you can trust: each as far from the next as the one before. | Vài bậc rõ ràng nói được nhiều hơn cả trăm bậc lờ mờ. Trước hết cần những bậc đáng tin: bậc nào cũng cách bậc kế đúng bằng nhau.
+learn contrast | A few clear values can describe form. Practise perceptually even steps, then choose unequal steps when the reference calls for them. | Vài độ sáng tối rõ ràng đủ diễn tả khối. Tập chia bậc đều theo mắt nhìn, rồi dùng bậc không đều nếu mẫu cần.
 drill scale n=3 steps=3 sorted=1 | One tone is missing: exactly halfway. | Thiếu một độ xám: nằm đúng chính giữa.
 drill scale n=3 steps=5 sorted=1 | Three are missing. Start with the middle one. | Thiếu ba độ. Bắt đầu từ ô giữa.
 drill scale n=3 steps=5 back=1 | The colours are mixed up now. Which is darker? | Giờ các màu bị xáo trộn. Màu nào tối hơn?
@@ -23,7 +23,7 @@ ask Can you tell the three tones apart when you squint? | Khi nheo mắt, bạn 
 
 lesson threebox m-box | Three tones on a box | Ba độ trên cái hộp
 goal Make a box solid with three tones. | Làm cái hộp thành khối chắc chỉ bằng ba độ.
-learn sunbox | Each side of a box has one tone. The side that looks at the light is the lightest, the one that looks away the darkest. Drag to move the light. | Mỗi mặt hộp có một độ sáng. Mặt nhìn về phía nguồn sáng thì sáng nhất, mặt quay đi thì tối nhất. Kéo để đổi hướng sáng.
+learn sunbox | In this single-light matte-box model, each plane is one flat value. Planes facing the light receive more direct light; real surfaces may have reflections and other light. Drag to change the light. | Trong mẫu hộp mờ dưới một nguồn sáng, mỗi mặt có một độ. Mặt hướng về nguồn nhận nhiều sáng trực tiếp hơn; vật thật còn có phản xạ và nguồn khác. Kéo để đổi hướng sáng.
 drill shade shape=box,cube n=3 show=1 demo=1 | Beside it stands the same box in the light. Paint yours like it, dark side first. | Bên cạnh là chính cái hộp đó dưới ánh sáng. Tô hộp của bạn giống vậy, mặt tối trước.
 drill shade shape=box,cube,long n=3 show=1 | Another box, another light. | Hộp khác, hướng sáng khác.
 drill shade shape=box,cube,long n=3 rounds=2 back=1 | Now only a small ball tells you where the light is. Which side is lightest? | Giờ chỉ có quả bóng nhỏ cho biết ánh sáng ở đâu. Mặt nào sáng nhất?
@@ -50,62 +50,62 @@ ask Does the light fall away from the point you chose? | Ánh sáng có dịu d�
 
 lesson houses m-house | Many sides, one light | Nhiều mặt, một nguồn sáng
 goal Light a whole group of boxes from one side. | Chiếu sáng cả cụm khối từ cùng một phía.
-learn sunbox | One light for everything: sides that face the same way get the same tone, on every box. That holds a picture together. | Một nguồn sáng cho tất cả: các mặt cùng hướng thì cùng một độ, ở mọi cái hộp. Nhờ vậy bức tranh mới liền lạc.
+learn sunbox | With one distant light, identical matte planes of the same material and direction receive similar direct light. Shadow from nearby objects can change this. | Với một nguồn sáng xa, các mặt mờ cùng chất liệu và hướng nhận ánh sáng trực tiếp tương tự; bóng của vật bên cạnh có thể làm đổi độ.
 drill shade shape=house,steps n=3 show=1 demo=1 | Tops first? No: all the dark sides first, on every part. | Mặt trên trước à? Không: tất cả mặt tối trước, ở mọi khối.
 drill shade shape=house,steps,stairs,gable n=3 show=1 | The bucket (G) is quick here. | Ở đây dùng thùng sơn (G) cho nhanh.
 drill shade shape=house,steps,stairs,gable n=3 rounds=2 back=1 | Without a model. Ask each side: do you see the light? | Không có mẫu. Hỏi từng mặt: bạn có thấy nguồn sáng không?
 free tones=5 | Take a house from your perspective drawings, draw it again quickly, and give it one light. | Lấy một ngôi nhà bạn từng vẽ ở chặng phối cảnh, vẽ lại thật nhanh rồi cho nó một nguồn sáng.
-ask Do sides that face the same way have the same tone? | Các mặt cùng hướng có cùng một độ không?
+ask Do matching planes receive similar light in this simplified model? | Trong mẫu đơn giản này, các mặt cùng hướng nhận ánh sáng tương tự không?
 
 lesson where sun | Where is the light? | Ánh sáng ở đâu?
-goal Read the direction of the light from any picture. | Nhìn tranh nào cũng biết ánh sáng tới từ đâu.
-learn sunball | Look for the lightest place and the darkest one. The light comes from the light side, along the line between them. On photos and in other people's pictures this is the first thing to find. | Tìm chỗ sáng nhất và chỗ tối nhất. Ánh sáng tới từ phía sáng, dọc theo đường nối hai chỗ đó. Xem ảnh hay tranh của người khác, hãy tìm điều này đầu tiên.
+goal Infer the light direction from form, cast shadows and reference clues. | Suy ra hướng sáng nhờ khối, bóng đổ và dấu hiệu trong mẫu.
+learn sunball | Find cast shadows, lit planes and the light-shadow boundary. A bright or dark patch alone may come from local colour, a reflection or another lamp. | Tìm bóng đổ, mặt đón sáng và ranh sáng tối. Một mảng sáng hay tối riêng lẻ có thể do màu vật, phản xạ hoặc đèn khác.
 drill sun shown=1 demo=1 | In each picture draw one line: from the light towards the form. | Trong mỗi hình, kéo một đường: từ nguồn sáng hướng vào khối.
 drill sun rounds=2 back=1 guess=1 | Boxes are harder: compare their sides. | Hộp thì khó hơn: so các mặt với nhau.
-free tones=5 form=house | Paint this house at noon: light from high above. | Tô ngôi nhà này lúc giữa trưa: ánh sáng từ trên cao.
-ask Is the roof the lightest place? | Mái nhà có phải chỗ sáng nhất không?
+free tones=5 form=house | Set a matte cup and a box near a lamp. Sketch their cast shadows as arrows pointing away from it. Move the lamp and draw again. | Đặt cốc mờ và hộp gần đèn. Phác bóng đổ bằng mũi tên hướng ra xa đèn. Dời đèn rồi vẽ lại.
+ask Which cast shadow or surface angle helped you infer the lamp position? | Bóng đổ hay góc bề mặt nào giúp bạn suy ra vị trí đèn?
 
 lesson litball litball | Three tones on a ball | Ba độ trên quả bóng
 goal Make a circle into a ball. | Biến hình tròn thành quả bóng.
-learn sunball | On a ball the tones lie like caps and bands. The border of the shadow is an ellipse, and it always stands square to the direction of the light. | Trên quả bóng, các độ nằm thành từng dải. Ranh giới của bóng là một hình elip, và nó luôn vuông góc với hướng sáng.
+learn sunball | On a matte sphere in distant directional light, the light-shadow boundary is the great circle perpendicular to the light. It projects as an ellipse, or nearly a line. | Với quả cầu mờ dưới ánh sáng định hướng xa, ranh sáng tối là đường tròn lớn vuông góc hướng sáng. Khi chiếu lên ảnh, nó có thể thành elip hoặc gần như đường thẳng.
 drill term shown=1 demo=1 | Draw where the shadow begins: one curve across each form. | Vẽ chỗ bóng bắt đầu: một đường cong qua mỗi khối.
-drill shade shape=ball n=3 show=1 demo=1 | Dark first. Its border is a curve, never a straight cut. | Tối trước. Ranh giới của nó là đường cong, không bao giờ là vết cắt thẳng.
+drill shade shape=ball n=3 show=1 demo=1 | Dark first. Follow the curved boundary shown by this lighting setup. | Tô tối trước. Theo đường ranh cong của cách chiếu sáng trong mẫu.
 drill shade shape=ball n=3 rounds=2 back=1 | The small box shows the light. | Cái hộp nhỏ cho biết hướng sáng.
-free tones=5 | A bowl of three fruits. One light for all. | Một tô có ba trái cây. Chung một nguồn sáng.
-ask Do the shadows on all fruits point the same way? | Bóng trên các trái có cùng một hướng không?
+free tones=5 | Place one egg or round fruit under a lamp. Paint three values from observation. Hide the reference and relight it from another direction. | Đặt trứng hoặc trái cây tròn dưới đèn. Quan sát, tô ba độ sáng tối. Cất mẫu rồi thử đổi hướng sáng.
+ask Does the curved boundary turn around the form rather than flatten it? | Ranh sáng tối có ôm quanh khối hay làm khối bị bẹt?
 
 lesson drums m-drum | Drums and cones | Hình trụ và hình nón
 goal Light forms that are round one way and straight the other. | Tô sáng tối cho khối tròn một chiều, thẳng một chiều.
-learn facets | A drum is a box with very many sides. Its tones run along it as long stripes, all the way from end to end. On a cone the stripes run to the tip. | Hình trụ là cái hộp có rất nhiều mặt. Các độ chạy dọc thân thành sọc dài, từ đầu này tới đầu kia. Trên hình nón thì các sọc chạy về đỉnh.
-drill term shown=1 | Where does the shadow begin? On drums it is a straight line. | Bóng bắt đầu ở đâu? Trên hình trụ, đó là một đường thẳng.
+learn facets | A cylinder has a continuous round side. In distant side-light the values run along the axis; a cone narrows towards its tip. Nearby lights can change the pattern. | Trụ có thành cong liên tục. Dưới sáng xa chiếu ngang, độ sáng tối chạy dọc trục; nón thu về đỉnh. Nguồn gần có thể làm đổi mẫu sáng.
+drill term shown=1 | Trace the boundary. On these cylinders, the side-light creates a straight boundary along the axis. | Vẽ ranh sáng tối. Với ánh sáng ngang ở trụ mẫu, ranh này chạy thẳng dọc trục.
 drill shade shape=drum,cone n=3 show=1 demo=1 | The brush goes along the form, not across. | Cọ đi dọc theo khối, đừng đi ngang.
-drill shade shape=drum,cone,bucket,cup n=3 rounds=2 back=1 | Think of the stripes first, then of the lid: it is flat, so it has one tone. | Nghĩ tới các sọc trước, rồi tới mặt nắp: nó phẳng nên chỉ có một độ.
+drill shade shape=drum,cone,bucket,cup n=3 rounds=2 back=1 | Block the cylindrical side, then compare the flat lid. In this simplified light it has one value. | Chia độ sáng tối thân trụ rồi so với nắp phẳng. Trong mẫu ánh sáng đơn giản, nắp có một độ.
 free tones=5 | A mug, a candle or a tree trunk. | Cái cốc, cây nến hoặc thân cây.
-ask Does the lid have one single tone? | Mặt nắp có đúng một độ không?
+ask Is the lid's value consistent with its plane and the reference? | Độ sáng tối của nắp có hợp hướng mặt và mẫu tham chiếu không?
 
 lesson bands litball | The darkest place | Chỗ tối nhất nằm ở đâu
 goal Know the five zones of a lit form. | Biết năm vùng trên một khối được chiếu sáng.
-learn zones | Light, middle, darkest band, light thrown back, cast shadow. The darkest band is not at the rim: there the floor sends a little light back. | Phần sáng, phần vừa, dải tối nhất, sáng dội lại, bóng đổ. Dải tối nhất không nằm ở rìa: ở rìa có chút ánh sáng từ sàn dội lên.
+learn zones | Separate the light family from the shadow family. Core shadow is a darker area when bounce light reaches the shadow side. Contact shadows occur where surrounding light is blocked. | Tách nhóm sáng và nhóm tối. Lõi bóng tối hơn khi ánh sáng dội tới mặt khuất. Bóng tiếp xúc xuất hiện nơi ánh sáng xung quanh bị chắn.
 key pick | One key takes a colour from the page. Press it, then tap the tone you want. | Một phím để lấy màu có sẵn trên trang. Bấm phím, rồi chạm vào màu bạn muốn.
-drill shade shape=ball n=5 show=1 demo=1 | Five tones now. The darkest one is a band, not a rim. | Giờ có năm độ. Độ tối nhất là một dải, không phải vành ngoài.
+drill shade shape=ball n=5 show=1 demo=1 | Five values in this example. Notice the dark core and the reflected light. | Năm độ sáng tối trong mẫu. Quan sát lõi bóng và ánh sáng phản xạ.
 drill shade shape=ball,drum n=5 show=1 | Take the tones from the model with I. | Lấy màu từ mẫu bằng phím I.
-drill shade shape=ball,drum n=5 rounds=2 back=1 | From your head: light, middle, dark band, a little lighter at the rim. | Tự nhớ: sáng, vừa, dải tối, rồi sáng lại một chút ở rìa.
+drill shade shape=ball,drum n=5 rounds=2 back=1 | Rebuild the demonstrated lighting: direct light, halftone, core shadow and modest bounce. | Dựng lại cách sáng trong mẫu: sáng trực tiếp, trung gian, lõi bóng và sáng dội nhẹ.
 free tones=5 | One egg in strong light, as large as the page allows. | Một quả trứng dưới ánh sáng mạnh, vẽ to hết trang.
-ask Is the rim in the shadow a little lighter than the dark band? | Rìa ở phía tối có sáng hơn dải tối một chút không?
+ask Can you identify the core shadow, bounce and any contact shadow in your setup? | Bạn có nhận ra lõi bóng, sáng dội và bóng tiếp xúc trong mẫu không?
 
 lesson softhard edges | Soft and hard edges | Mép mềm và mép cứng
 goal Choose for each edge whether it is soft or hard. | Biết mép nào nên mềm, mép nào nên cứng.
-learn borders | A corner makes a hard edge. A slow bend makes a soft one. Soft everywhere looks like fog, hard everywhere looks like paper. | Góc gãy cho mép cứng. Chỗ cong từ từ cho mép mềm. Mềm hết thì như sương mù, cứng hết thì như giấy cắt.
-key blend | The blender mixes what is already there. Go along the border. | Cọ hòa trộn những màu đã có. Đi dọc theo đường ranh.
-drill shade shape=ball n=5 soft=1 show=1 demo=1 | Lay the tones first, then blend along the borders. Along, not across. | Đặt các độ trước, rồi hòa dọc theo đường ranh. Đi dọc, đừng đi ngang.
-drill shade shape=ball,drum n=5 soft=1 show=1 | Keep the outline clean. Only the borders inside get soft. | Giữ viền ngoài sạch. Chỉ các ranh bên trong mới mềm.
+learn borders | Edge softness depends on form, light size, distances, value contrast and focus. Use hard, soft and lost edges deliberately; avoid blending everything. | Độ mềm của mép phụ thuộc khối, cỡ nguồn sáng, khoảng cách, tương phản và điểm nhấn. Chủ động dùng mép cứng, mềm và mất nét; đừng hòa hết.
+key blend | The blender mixes paint already there. Use a short stroke to soften selected transitions without erasing the value structure. | Cọ hòa trộn màu có sẵn. Dùng nét ngắn làm mềm nơi cần, giữ cấu trúc sáng tối.
+drill shade shape=ball n=5 soft=1 show=1 demo=1 | Lay the values first, then selectively soften transitions. | Đặt độ sáng tối trước, rồi chọn vị trí làm mềm.
+drill shade shape=ball,drum n=5 soft=1 show=1 | Keep the outline defined in this drill; soften selected inner transitions. | Trong bài này giữ đường bao rõ; làm mềm một số ranh phía trong.
 drill shade shape=ball,drum,cone n=5 soft=1 rounds=2 back=1 | On a drum the lid keeps its hard edge. | Ở hình trụ, mặt nắp vẫn giữ mép cứng.
-free tones=5 | A pillow and a book beside each other. | Cái gối và quyển sách đặt cạnh nhau.
-ask Can one feel which of them is soft? | Nhìn vào có cảm được món nào mềm không?
+free tones=5 | Observe a pillow and book in one light. Make a small edge map: hard, soft, lost. Then paint it without blending every edge. | Quan sát gối và sách dưới một nguồn sáng. Đánh dấu mép cứng, mềm, mất nét; rồi tô, không hòa trộn tất cả.
+ask Which edge did you leave hard, and which soften or lose? Why? | Bạn giữ mép nào cứng, làm mềm hay mất nét mép nào? Vì sao?
 
 lesson joined m-stack | Light on joined forms | Ánh sáng trên khối ghép
 goal Light things made of several forms. | Tô sáng tối cho đồ vật ghép từ nhiều khối.
-learn sunball soft=1 | Every part follows the same rules: boxes in flat tones, round parts in bands. And one part can stand in the way of the light for another. | Phần nào cũng theo đúng luật đó: khối hộp thì từng mảng phẳng, khối tròn thì từng dải. Và phần này có thể chắn sáng của phần kia.
+learn sunball soft=1 | Separate joined forms into planes and curved surfaces. Let their orientation guide direct light, and check where one piece blocks light from another. | Tách khối ghép thành mặt phẳng và cong. Hướng mặt dẫn ánh sáng trực tiếp; xem phần nào che sáng của phần khác.
 drill shade shape=stack,barrel n=3 show=1 demo=1 | Look for the shadow that one part throws on the other. | Tìm cái bóng mà phần này đổ lên phần kia.
 drill shade shape=lamp,mushroom,potion n=3 show=1 | A lamp, a mushroom, a bottle. | Cây đèn, cây nấm, cái chai.
 drill shade shape=hammer,chest,stack n=3 rounds=2 back=1 | First the big parts, then the small ones. | Khối lớn trước, khối nhỏ sau.
@@ -132,7 +132,7 @@ ask Do all shadows point away from the fire? | Mọi cái bóng có hướng ra 
 
 lesson ground ballshadow | Standing or floating | Đứng hay lơ lửng
 goal Use the shadow to put things on the ground. | Dùng cái bóng để đặt đồ vật xuống đất.
-learn touching | The shadow says where a thing is. If it touches, the thing stands. If there is a gap, it jumps or flies. Right where things touch it is darkest, because no light gets in. | Cái bóng cho biết vật ở đâu. Bóng dính vào chân thì vật đang đứng. Có khoảng hở thì nó đang nhảy hoặc bay. Ngay chỗ chạm là tối nhất, vì ánh sáng không lọt vào được.
+learn touching | Cast and contact shadows help locate an object. With one light, a touching object often has a darker contact edge; a floating one may leave a gap. Softness changes with source size and distance. | Bóng đổ và bóng tiếp xúc giúp định vị vật. Với một đèn, vật sát nền thường có mép tiếp xúc tối; vật lơ lửng có thể để khoảng cách. Độ mềm còn tùy cỡ đèn và khoảng cách.
 drill shade shape=box,drum n=3 floor=1 show=1 demo=1 | Paint the form and its shadow. | Tô khối và cả cái bóng của nó.
 drill shade shape=box,drum,ball n=3 floor=1 show=1 | The shadow has a clean edge near the foot. | Bóng có mép gọn ở gần chân.
 drill shade shape=box,drum,ball,cone n=3 floor=1 rounds=2 back=1 | Where does the shadow go? Look at the small form in the corner. | Bóng đi về đâu? Nhìn khối nhỏ ở góc.
@@ -141,28 +141,28 @@ ask Can one tell the three apart by the shadow alone? | Chỉ nhìn bóng có ph
 
 lesson bounced bounce | Light that comes back | Ánh sáng dội lại
 goal Bring air into the shadows without breaking them. | Cho phần tối có không khí mà không làm nó vỡ.
-learn bounce | The floor throws light back into the shadow side. It is always weaker than the light itself: the lightest place in the shadow stays darker than the darkest place in the light. | Sàn dội ánh sáng lên phía tối. Nó luôn yếu hơn nguồn sáng: chỗ sáng nhất trong bóng vẫn tối hơn chỗ tối nhất ngoài sáng.
+learn bounce | Nearby surfaces reflect light into shadows. In a simple single-light setup, keep the shadow family distinct. Strong bounce or secondary lights can alter this hierarchy. | Mặt bên cạnh phản xạ ánh sáng vào vùng tối. Với mẫu một đèn, giữ nhóm tối tách biệt. Phản xạ mạnh hoặc đèn phụ có thể đổi thứ bậc ấy.
 drill shade shape=ball,slime n=5 soft=1 show=1 | Look how little lighter the lower rim is. | Để ý rìa dưới chỉ sáng hơn chút xíu.
 drill shade shape=ball,drum,potion n=5 rounds=2 back=1 | Keep light and shadow apart. | Giữ phần sáng và phần tối tách bạch.
-free tones=5 form=ball | Paint the ball on a white table, then once more on a dark one. | Tô quả bóng trên bàn trắng, rồi tô lần nữa trên bàn tối.
+free tones=5 form=ball | Put a matte ball or egg on white paper, then dark paper, under a fixed lamp. Compare small studies. Beside it put coloured paper and observe the bounce. | Đặt quả cầu mờ hoặc trứng trên giấy trắng rồi giấy tối dưới đèn cố định. So hai bài nhỏ. Thử thêm giấy màu bên cạnh để quan sát sáng dội.
 ask When you squint, is the shadow still one piece? | Khi nheo mắt, phần tối có còn liền một mảng không?
 
 lesson highlight shine | The highlight | Đốm sáng
 goal Put the highlight where it belongs. | Đặt đốm sáng đúng chỗ.
-learn shine | The highlight is a mirror of the lamp. It lies halfway between the light and your eye. Move your head and it moves, too. Rough things have a wide weak one, smooth things a small sharp one. | Đốm sáng là hình phản chiếu của nguồn sáng. Nó nằm giữa hướng sáng và hướng mắt bạn. Bạn dời đầu thì nó cũng dời. Vật nhám có đốm rộng và mờ, vật nhẵn có đốm nhỏ và sắc.
+learn shine | A specular highlight depends on the surface normal, viewing angle and light source. Smooth surfaces reflect a sharper image; rough surfaces spread the reflection. The source size also matters. | Đốm phản chiếu phụ thuộc hướng mặt, góc nhìn và nguồn sáng. Mặt nhẵn phản chiếu rõ; mặt nhám tán phản chiếu. Cỡ nguồn sáng cũng ảnh hưởng.
 drill spot shown=1 demo=1 | Tap where the highlight lies. The sun tells the direction. | Chấm vào chỗ có đốm sáng. Mặt trời cho biết hướng.
-drill spot rounds=3 back=1 | Not at the rim, not in the middle: between the two. | Không ở rìa, cũng không ở giữa: nằm giữa hai chỗ đó.
-free tones=5 | An eye, a cherry and a drop of water. Leave the highlight for the very end: one dot. | Con mắt, trái cherry và giọt nước. Đốm sáng để cuối cùng: đúng một chấm.
-ask Do the highlights sit on the same side everywhere? | Các đốm sáng có nằm cùng một phía không?
+drill spot rounds=3 back=1 | Estimate where a reflection would meet your view in this example. | Ước lượng vị trí phản chiếu hướng về mắt bạn trong mẫu.
+free tones=5 | Observe a glossy cup and a matte cup. Paint small studies, then move your head without moving the lamp. Note which highlights move. | Quan sát cốc bóng và cốc mờ. Vẽ bài nhỏ rồi dời đầu, giữ nguyên đèn. Ghi nhận vùng phản chiếu nào di chuyển.
+ask Did changing the viewpoint move the highlight while the lamp stayed put? | Đổi góc nhìn, đốm sáng có di chuyển dù đèn đứng yên không?
 
 lesson materials glass | Metal, cloth, skin, glass | Kim loại, vải, da, thủy tinh
 goal Show what a thing is made of. | Cho thấy vật làm bằng gì.
-learn stuffs | The form is always the same ball. Only the steps change. Metal jumps from light to dark. Cloth stays flat and calm. Skin glides. Glass is dark at the rim and light on the side away from the lamp. | Lúc nào cũng cùng một quả bóng. Chỉ cách chuyển độ là khác. Kim loại nhảy vọt từ sáng sang tối. Vải thì phẳng và lặng. Da chuyển êm. Thủy tinh tối ở rìa và sáng ở phía ngược với đèn.
-drill shade shape=ball,drum n=5 stuff=metal show=1 demo=1 | Metal. The dark band is where the ground meets the sky. | Kim loại. Dải tối là chỗ mặt đất gặp bầu trời.
-drill shade shape=ball,drum n=5 stuff=cloth,skin show=1 | Cloth or skin. Little contrast, no highlight. | Vải hoặc da. Ít tương phản, không có đốm sáng gắt.
+learn stuffs | Material appearance depends on surface roughness, transparency, reflection and light. Metal reflects its environment; satin can shine; skin can be matte or glossy; glass reveals and distorts what is behind it. | Chất liệu hiện ra nhờ độ nhám, độ trong, phản xạ và ánh sáng. Kim loại phản cảnh; lụa có thể bóng; da có thể mờ hoặc bóng; kính cho thấy và làm biến dạng nền sau.
+drill shade shape=ball,drum n=5 stuff=metal show=1 demo=1 | Polished metal in this model: compare the dark and light reflected shapes. | Kim loại bóng trong mẫu: so các mảng phản chiếu tối và sáng.
+drill shade shape=ball,drum n=5 stuff=cloth,skin show=1 | This drill uses matte cloth and soft skin lighting; watch the transitions. | Bài này dùng vải mờ và da dưới sáng dịu; quan sát cách chuyển độ.
 drill shade shape=ball n=5 stuff=glass,plastic show=1 rounds=2 back=1 | Glass or shiny plastic. | Thủy tinh hoặc nhựa bóng.
-free tones=5 | One sword or one helmet: metal, leather and cloth side by side. | Một thanh kiếm hoặc cái mũ giáp: kim loại, da thuộc và vải nằm cạnh nhau.
-ask Can one tell the materials apart without colour? | Không cần màu có phân biệt được chất liệu không?
+free tones=5 | Study a spoon, folded cotton and glass on one table. Draw the background behind the glass; compare sharp and soft reflections and shadows. | Quan sát thìa, vải cotton gấp và ly trên cùng bàn. Vẽ cả nền sau ly; so phản chiếu và bóng sắc hay mềm.
+ask Can I distinguish the materials without labels? | Mình có phân biệt được chất liệu không cần nhãn không?
 
 lesson slimelight m-slime | A character in the light | Nhân vật trong ánh sáng
 goal Light a simple character. | Tô sáng tối cho một nhân vật đơn giản.
@@ -178,11 +178,11 @@ goal Tell everything with two tones. | Kể hết mọi thứ chỉ bằng hai �
 learn squint | Take away everything but light and shadow. If the picture still reads, its base is strong. Many game artists begin exactly like this. | Bỏ hết, chỉ giữ phần sáng và phần tối. Nếu tranh vẫn đọc được thì nền của nó vững. Nhiều họa sĩ game bắt đầu đúng như vậy.
 drill shade shape=mushroom,stack,house n=2 show=1 demo=1 | Two tones. No middle to hide in. | Hai độ. Không có độ vừa để trốn vào.
 drill shade shape=lamp,barrel,chest,cone n=2 rounds=2 back=1 | Decide for each place: does the light reach it or not? | Quyết định từng chỗ: ánh sáng có tới đó không?
-free tones=2 | A face or a figure in two tones, without a single line. | Một khuôn mặt hoặc dáng người bằng hai độ, không một nét viền.
-ask Does it still read when it is as small as a thumbnail? | Thu nhỏ như móng tay thì có còn nhận ra không?
+free tones=2 | Choose the supplied painting or a real photo with readable light and shadow. Make a two-value thumbnail, then hide the reference and try another subject. | Chọn tranh mẫu hoặc ảnh thật có sáng tối rõ. Phác nhỏ hai độ, ẩn mẫu rồi thử một chủ thể khác.
+ask When small, does the silhouette and value grouping still read? | Khi thu nhỏ, dáng và nhóm sáng tối có còn rõ không?
 
 lesson plan layers | Three layers of light | Ba lớp sáng tối
-goal Give each layer of a scene its own tone. | Cho mỗi lớp của cảnh một độ riêng.
+goal Plan value groups for foreground, middle ground and background. | Lên nhóm sáng tối cho tiền cảnh, trung cảnh, hậu cảnh.
 learn moods | The same place, four times. Only the tones of near, middle and far have changed. Decide them before you paint a single leaf. | Cùng một nơi, bốn lần. Chỉ có độ sáng của gần, giữa, xa là thay đổi. Hãy quyết định chúng trước khi tô chiếc lá đầu tiên.
 drill mood m=fog | The small picture is the plan. Fill the large one the same way. | Hình nhỏ là kế hoạch. Đổ màu vào hình lớn cho giống.
 drill mood m=evening | Light from behind. | Ánh sáng từ phía sau.
@@ -192,7 +192,7 @@ ask Does each frame feel different? | Mỗi khung có cho cảm giác khác nhau
 
 lesson focus night | Where the eye goes | Mắt nhìn vào đâu
 goal Lead the eye with light. | Dùng ánh sáng dẫn mắt người xem.
-learn moods | The eye runs to the strongest contrast. One light window in the night is enough. Put your strongest contrast on the most important thing, and keep it quiet elsewhere. | Mắt luôn chạy tới chỗ tương phản mạnh nhất. Một ô cửa sáng giữa đêm là đủ. Hãy đặt tương phản mạnh nhất vào thứ quan trọng nhất, còn chỗ khác giữ yên tĩnh.
+learn moods | Strong value contrast can attract attention. Edge, colour, placement and recognizable shapes matter too. Choose the focal area deliberately. | Tương phản sáng tối mạnh có thể dẫn mắt. Mép, màu, vị trí và hình dễ nhận cũng có tác dụng. Chủ động chọn vùng nhấn.
 drill mood m=night | One light place, all the rest close together. | Một chỗ sáng, phần còn lại sát độ với nhau.
 drill sun | A quick look: where is the light? | Nhìn nhanh: ánh sáng ở đâu?
 free tones=5 | A cave, a cellar or a forest at night. Only one thing is in the light. | Hang động, tầng hầm hoặc khu rừng ban đêm. Chỉ một thứ được chiếu sáng.
@@ -200,12 +200,12 @@ ask Where does your eye go first after looking away? | Nhìn chỗ khác rồi n
 ask Is that the most important thing? | Đó có phải thứ quan trọng nhất không?
 
 lesson greyscene ballshadow | A scene of your own in greys | Cảnh của riêng bạn bằng màu xám
-goal Paint a place from your game in light and shadow. | Tô một nơi trong game của bạn bằng sáng tối.
+goal Plan and paint a place in light and shadow, from observation or imagination. | Lên bố cục và tô một cảnh bằng sáng tối, từ quan sát hoặc tưởng tượng.
 learn moods | This closes the stage. Take the place you drew in perspective, or a new one. What time is it? What should one feel? | Đây là bài khép lại chặng này. Lấy nơi bạn đã vẽ ở chặng phối cảnh, hoặc nghĩ nơi mới. Lúc đó là mấy giờ? Người xem nên cảm thấy gì?
-free tones=3 | Four tiny plans, three tones each, two minutes each. No details. | Bốn kế hoạch tí hon, mỗi cái ba độ, mỗi cái hai phút. Không chi tiết.
+free tones=3 | Choose a real place or a personal photo. Make four tiny three-value thumbnails, two minutes each; vary the focus and large shapes. | Chọn cảnh thật hoặc ảnh của bạn. Vẽ bốn phác nhỏ ba độ, mỗi cái hai phút; đổi điểm nhấn và mảng lớn.
 ask Is one of them clear from across the room? | Có cái nào đứng xa vẫn thấy rõ không?
 free tones=5 | The best one, large. Lines light, then the big tones with G and B, from far to near. | Cái tốt nhất, vẽ to. Nét nhẹ, rồi các mảng lớn bằng G và B, từ xa tới gần.
 ask Is there one clear direction of light? | Có một hướng sáng rõ ràng không?
 ask Do things stand on the ground through their shadows? | Đồ vật có đứng trên đất nhờ bóng của chúng không?
 free tones=5 | Once more, or the same with another hour of the day. Then "Colour it in Smock" to go on with real brushes. | Thêm một lần nữa, hoặc cũng cảnh đó vào giờ khác trong ngày. Rồi bấm "Tô màu trong Smock" để tô tiếp bằng cọ thật.
-ask Would you know the hour without being told? | Không ai nói thì có đoán được lúc đó là mấy giờ không?
+ask Compare with your first thumbnail: what improved, and what will you try next? | So với phác đầu: điều gì tốt hơn, lần tới bạn sẽ thử sửa gì?

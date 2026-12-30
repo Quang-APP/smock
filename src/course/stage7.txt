@@ -4,7 +4,7 @@ end your own character with an item and a floor, running in Godot | nhân vật 
 
 lesson fromafar shadowman | Known by its shadow | Nhận ra chỉ nhờ cái bóng
 goal Design figures that one knows at a glance. | Thiết kế nhân vật mà nhìn thoáng qua đã nhận ra.
-learn shrink | On the screen a figure is small and moves. Nobody sees the buttons then, only the outline. So outline first, details last. | Trên màn hình nhân vật nhỏ và luôn chuyển động. Lúc đó không ai thấy cái cúc áo, chỉ thấy đường viền. Vậy nên viền trước, chi tiết sau.
+learn shrink | At game size and speed, silhouette and large value groups often matter more than tiny detail. Test the design on the actual background at the intended scale. | Ở kích thước và tốc độ trong game, dáng và nhóm sáng tối lớn thường quan trọng hơn chi tiết nhỏ. Thử thiết kế trên nền thật ở kích cỡ định dùng.
 drill choose q=clear | The same pose twice, only from another side. Tap the shadow that tells more. | Cùng một dáng, chỉ khác phía nhìn. Chạm vào cái bóng kể được nhiều hơn.
 drill choose q=clear rounds=3 back=1 | Quickly. You have less than a second in a game too. | Nhanh nhé. Trong game bạn cũng chỉ có chưa tới một giây.
 free tones=5 mini=48 | Six figures all in the darkest tone: a guard, a thief, a child, a cook, two of your own. The small picture shows them as in the game. | Sáu nhân vật tô toàn màu tối nhất: lính gác, kẻ trộm, đứa trẻ, đầu bếp, hai người của bạn. Hình nhỏ bên trái cho thấy chúng trông ra sao trong game.
@@ -13,7 +13,7 @@ ask Does each one have another big shape? | Mỗi người có một hình khố
 
 lesson foursides views4 | Front, side, back | Mặt trước, bên, sau
 goal Draw the sheet that you model from in Blender. | Vẽ được bản mẫu để dựng model trong Blender.
-learn turnaround | A model needs a plan: the same figure from the front and from the side. Arms a little away from the body, legs apart. Every height runs straight across. | Dựng model cần bản vẽ: cùng một nhân vật nhìn trước và nhìn bên. Tay hơi tách khỏi thân, chân mở ra. Độ cao nào cũng chạy thẳng ngang qua.
+learn turnaround | Use matching orthographic front, side and back views for construction. Keep landmarks aligned; choose a neutral pose appropriate for rigging. | Dùng các hình chiếu vuông góc trước, bên và sau để dựng. Căn các mốc; chọn dáng trung tính phù hợp gắn xương.
 drill across demo=1 | Five level lines on the right: crown, chin, shoulders, hips, knees. Only then the side view fits. | Kẻ năm đường ngang ở bên phải: đỉnh đầu, cằm, vai, hông, đầu gối. Có chúng thì mặt bên mới khớp.
 drill across rounds=2 back=1 | Look across, not down. | Nhìn ngang sang, đừng nhìn xuống.
 free grid=lines | Your hero from the last stage: front on the left, side on the right. Simple, as if made of clay. | Nhân vật bạn làm ở chặng trước: bên trái là mặt trước, bên phải là mặt bên. Đơn giản như nặn bằng đất sét.
@@ -22,7 +22,7 @@ ask Could you build it from ten simple forms? | Bạn có dựng được nó ch
 
 lesson flatsheet netsign | The model laid flat | Trải phẳng model
 goal Know where on the sheet a side of the model lies. | Biết mỗi mặt của model nằm ở đâu trên tờ trải.
-learn unfold | Paint for a model is a flat picture, like the paper of a gift box. The UV map says which piece of paper goes where. Smock makes this map by itself if your model has none. | Màu của model là một tấm hình phẳng, giống giấy gói hộp quà. Bản đồ UV nói mảnh giấy nào dán vào đâu. Model chưa có thì Smock tự làm cho bạn.
+learn unfold | A UV map assigns surface points to a flat texture. Smock can create a starting map when none exists; check seams, island distortion and texel density before painting. | UV map gán điểm trên bề mặt vào ảnh texture phẳng. Smock có thể tạo bản đồ khởi đầu nếu thiếu; kiểm tra seam, méo đảo UV và mật độ texel trước khi tô.
 drill choose q=net | Two sides are already coloured on the sheet. Tap the place of the side with the ring. | Trên tờ trải đã tô sẵn hai mặt. Chạm vào chỗ của mặt có vòng tròn.
 drill choose q=net rounds=3 back=1 | Start from a coloured side and walk over the edge. | Bắt đầu từ mặt đã tô màu rồi đi qua cạnh chung.
 free colours=1 | Draw the flat sheet of a treasure chest or a crate and paint its six sides. | Vẽ tờ trải phẳng của một cái rương hoặc thùng gỗ, rồi tô sáu mặt của nó.
@@ -30,27 +30,27 @@ ask Do the boards run on over the edges that touch? | Ở những cạnh chạm 
 
 lesson lightinpaint gradsign | Light that is painted in | Ánh sáng vẽ sẵn trong màu
 goal Make a simple model look rich with paint alone. | Làm cho model đơn giản trông đẹp chỉ nhờ màu.
-learn inpaint | A low-poly model has few forms, so the paint must tell the rest. Pale and warm at the top, darker and colder at the bottom. That also leads the eye up to the face. | Model low-poly có ít khối, nên màu phải kể phần còn lại. Bên trên nhạt và ấm, bên dưới đậm và lạnh hơn. Cách này còn dắt mắt người xem lên khuôn mặt.
+learn inpaint | Hand-painted unlit textures can include intentional lighting to suggest form. For lit materials, avoid baking directional shadows into albedo unless the style needs them. Choose an approach before painting. | Texture vẽ tay unlit có thể chứa ánh sáng chủ động để gợi khối. Với vật liệu có chiếu sáng, tránh vẽ bóng định hướng vào albedo trừ khi phong cách cần. Chọn cách trước khi tô.
 drill shade shape=house,robot,chest n=3 c=clay,leaf,sea show=1 | Light from above, three steps of one colour. | Sáng từ trên xuống, ba bậc của một màu.
-drill ramp n=2 trap=1 | For this you need good ramps. Towards the dark the hue turns to blue. | Muốn vậy cần ramp màu tốt. Đi về phía tối, sắc màu xoay về xanh.
-free colours=1 form=robot | Paint this figure as if nothing in the world gave light except your brush. | Tô nhân vật này như thể trên đời không có đèn nào, chỉ có cây cọ của bạn.
-ask Is the head the lightest part? | Cái đầu có phải chỗ sáng nhất không?
-free | Now for real: start page of Smock, A character from Blender or A model file. Fill each part with G, then darker towards the feet. Come back and sketch what you learned. | Giờ làm thật: ở trang đầu của Smock, chọn nhân vật từ Blender hoặc mở file model. Đổ màu từng phần bằng G, rồi tô đậm dần về phía chân. Xong quay lại phác điều bạn học được.
+drill ramp n=2 trap=1 | Use this warm-light, cool-shadow ramp as one stylized choice; other light contexts differ. | Dùng dải sáng ấm, tối lạnh trong mẫu như một lựa chọn cách điệu; bối cảnh khác có thể đổi.
+free colours=1 | Paint one prop twice: with neutral base values for dynamic lighting and with deliberate baked light for an unlit style. Compare at game size. | Tô một đạo cụ hai lần: màu nền trung tính cho ánh sáng động và vẽ sẵn ánh sáng có chủ ý cho phong cách unlit. So ở kích thước game.
+ask Does the value structure communicate the intended light and focal point? | Cấu trúc sáng tối có diễn đạt ánh sáng và điểm nhấn đã chọn không?
+free | Open a model in Smock and compare a flat base-colour layer under scene lighting with a separate hand-painted light layer. Keep the base so you can revise. | Mở model trong Smock, so lớp màu nền phẳng dưới ánh sáng cảnh với lớp ánh sáng vẽ tay riêng. Giữ lớp nền để dễ sửa.
 ask Did you paint on a real model? | Bạn đã tô trên một model thật chưa?
 ask Can you keep the base, shadows and details in groups, then use a mask to hide unwanted paint without deleting it? | Bạn có thể gom màu nền, bóng và chi tiết thành nhóm, rồi dùng mặt nạ để che nét thừa mà không xóa chúng không?
 
 lesson wornedges wearsign | Light on the edges | Sáng ở mép
 goal Give hard things their weight with a few thin lines. | Cho đồ cứng có sức nặng chỉ bằng vài nét mảnh.
-learn inpaint | Edges are rubbed off by use and catch the light. In the corners, where nothing rubs, dirt and shadow stay. Light lines on the edges that stand out, dark ones in the creases. | Mép thì bị cọ mòn nên bắt sáng. Trong góc khuất không ai chạm tới thì bụi và bóng tối ở lại. Mép lồi vẽ nét sáng, khe lõm vẽ nét tối.
+learn inpaint | Wear depends on material, contact, use and exposure. Exposed edges may chip or polish; recesses may collect dirt. Decide which marks tell the object's history, not every edge. | Độ mòn tùy chất liệu, tiếp xúc, cách dùng và môi trường. Mép lộ có thể sứt hoặc bóng; khe có thể bám bụi. Chọn vết kể lịch sử vật, không vẽ vết ở mọi cạnh.
 drill wear dots=1 demo=1 | Only the three edges where two visible sides meet. | Chỉ ba cạnh nơi hai mặt nhìn thấy gặp nhau.
 drill wear rounds=2 back=1 | No dots any more. Not the outline, only the inner edges. | Không còn chấm nữa. Đừng vẽ viền ngoài, chỉ các cạnh bên trong.
-free colours=1 form=chest | Paint this chest: ground colour, darker creases, then thin light edges. Break the lines here and there. | Tô cái rương này: màu nền, khe tối, rồi mép sáng mảnh. Chỗ này chỗ kia để nét đứt quãng.
-ask Are the light edges thinner than you wanted them at first? | Mép sáng có mảnh hơn ý định ban đầu của bạn không?
-ask Does it look used and not dirty everywhere? | Nó trông như đồ đã dùng, chứ không phải bẩn khắp nơi chứ?
+free colours=1 form=chest | Observe a used key, tool or door handle. Paint the base colour and add wear only where the observed contact suggests it; try one invented chest with the same logic. | Quan sát chìa khóa, dụng cụ hay tay nắm cũ. Tô màu nền, thêm mòn ở nơi tiếp xúc thấy được; thử một rương tưởng tượng theo cùng lý lẽ.
+ask Do the materials and use explain where wear appears? | Chất liệu và cách dùng có giải thích vị trí vết mòn không?
+ask Does the material read even without edge accents? | Bỏ nhấn cạnh vẫn đọc được chất liệu không?
 
 lesson noseam tilesign | Patterns without end | Hoa văn không có điểm dừng
 goal Paint a floor or a wall that repeats without a visible edge. | Vẽ sàn hoặc tường lặp mãi mà không lộ mép.
-learn seams | A wall is one small picture, laid side by side many times. Whatever crosses the edge has to go on at the opposite side. And nothing in it may shout, or one counts the copies. | Bức tường chỉ là một hình nhỏ xếp cạnh nhau nhiều lần. Thứ gì đi qua mép thì phải chạy tiếp ở phía đối diện. Và đừng có chi tiết nào quá nổi, kẻo người ta đếm được số lần lặp.
+learn seams | A tile repeats across a grid. Match both opposing borders, then preview several repeats to detect large contrast clusters, patterns and visible seams. | Một tile lặp theo lưới. Khớp cả hai cặp mép đối diện, rồi xem nhiều lần lặp để phát hiện cụm tương phản, họa tiết và đường nối lộ.
 drill seam demo=1 | Each line leaves the tile on the right or below. Draw where it comes in again. | Mỗi nét rời ô gạch ở bên phải hoặc bên dưới. Hãy vẽ chỗ nó đi vào lại.
 drill seam rounds=2 back=1 | Same height, same slant. | Cùng độ cao, cùng độ nghiêng.
 free | On the start page of Smock choose Seamless pattern: stones, planks or grass. Strokes over the edge go on by themselves there. First try the idea here. | Ở trang đầu của Smock, chọn Hoa văn liền mạch: đá, ván gỗ hoặc cỏ. Ở đó nét chạy qua mép sẽ tự nối tiếp. Nháp ý tưởng ở đây trước đã.
@@ -58,18 +58,18 @@ ask Are big and small stones mixed? | Có trộn viên đá to với viên đá 
 
 lesson gameicons flasksign | Icons and items | Icon và vật phẩm
 goal Draw things that one knows at the size of a fingernail. | Vẽ món đồ mà nhỏ bằng móng tay vẫn nhận ra.
-learn icons | Four steps: a clear outline, three tones, a dark rim, one highlight. Slanted things fill a square better, that is why swords always lie across. | Bốn bước: dáng rõ ràng, ba độ sáng tối, viền đậm, một đốm sáng. Đồ đặt chéo lấp đầy ô vuông tốt hơn, vì vậy kiếm luôn nằm chéo.
+learn icons | Start with a clear silhouette, then value grouping and a few intentional accents. Compare diagonal and upright compositions at final size. Direction, outline and highlights are design choices. | Bắt đầu từ dáng rõ, nhóm sáng tối và vài điểm nhấn có chủ đích. So bố cục chéo với thẳng ở cỡ cuối. Hướng, viền và đốm sáng là lựa chọn thiết kế.
 drill copy art=flask,shield demo=1 | The outline first, everything inside later. | Viền ngoài trước, mọi thứ bên trong sau.
 drill copy art=sword,doorkey,flask,shield rounds=2 back=1 | Long straight lines, short clear corners. | Nét dài thì thẳng, góc thì gọn.
 key fill | In a closed outline one tap fills a part. | Viền đã khép kín thì chạm một cái là đầy màu.
-free colours=1 mini=32 | One potion, large. Look at the small picture after every step. | Một lọ thuốc, vẽ lớn. Sau mỗi bước nhìn lại hình nhỏ.
-ask Do you know it on the dark ground as well? | Trên nền tối bạn có nhận ra nó không?
+free colours=1 mini=32 | Design two silhouettes of the same potion or key: upright and diagonal. Compare at 32 px on light and dark grounds, then refine the clearer option. | Thiết kế hai dáng của cùng lọ thuốc hoặc khóa: thẳng và chéo. So ở 32 px trên nền sáng, tối rồi hoàn thiện dáng rõ hơn.
+ask Can I identify it at 32 pixels on both grounds? | Ở 32 pixel trên cả hai nền mình vẫn nhận ra vật không?
 free colours=1 mini=32 | Four items of one set: weapon, food, key, treasure. One at a time or side by side. | Bốn món cùng một bộ: vũ khí, đồ ăn, chìa khóa, kho báu. Vẽ từng món hoặc cạnh nhau.
 ask Does the light come from the same side in all of them? | Ánh sáng có tới từ cùng một phía ở tất cả không?
 
 lesson pixels stairsign | Pixel art: clean stairs | Pixel art: bậc thang sạch
 goal Place single points so that they read as a line. | Đặt từng điểm ảnh sao cho nhìn ra một nét liền.
-learn stairs | With so few points every one counts. A slanted line looks clean if its steps are equally long. In a curve they get longer or shorter one after the other, never at random. | Có quá ít điểm nên điểm nào cũng đáng giá. Nét nghiêng trông sạch khi các bậc dài bằng nhau. Ở đường cong, bậc dài dần hoặc ngắn dần, không bao giờ lộn xộn.
+learn stairs | Clean pixel lines often use consistent stair-step runs; curved edges adjust them gradually. Intentional irregularities may express texture or shape. Judge at native 1x size. | Nét pixel sạch thường có dải bậc đều; mép cong thay đổi bậc dần. Bất đều có chủ đích có thể gợi chất liệu hoặc hình. So ở kích cỡ gốc 1x.
 drill choose q=stairs | One of the two is clean. Tap it. | Một trong hai nét là sạch. Chạm vào nó.
 drill choose q=stairs rounds=2 back=1 | Count the steps if you are not sure. | Chưa chắc thì đếm bậc.
 free | In Smock choose Pixel art on the start page, 32 by 32. Draw your potion again there, with four colours. Sketch it here first. | Trong Smock, chọn Pixel art ở trang đầu, cỡ 32 x 32. Vẽ lại lọ thuốc của bạn ở đó với bốn màu. Phác ở đây trước.
@@ -77,7 +77,7 @@ ask Are there no lonely points that mean nothing? | Có còn điểm lẻ loi n�
 
 lesson onestyle samesign | One world, one style | Một thế giới, một phong cách
 goal Make everything look as if one hand had drawn it. | Làm cho mọi thứ trông như cùng một bàn tay vẽ.
-learn onestyle | Style is a handful of decisions that you never break: how thick the outline, where the light comes from, soft or hard steps, how strong the colours, how round the corners. | Phong cách là vài quyết định mà bạn không bao giờ phá: viền dày bao nhiêu, sáng từ đâu tới, chuyển mềm hay từng bậc, màu rực cỡ nào, góc bo tròn ra sao.
+learn onestyle | A style guide records repeated decisions about shape, line, lighting and palette. Keep enough consistency for a shared world; intentional exceptions can support story and function. | Bản hướng dẫn phong cách ghi các quyết định lặp về hình, nét, ánh sáng và bảng màu. Giữ nhất quán đủ cho một thế giới; ngoại lệ có chủ đích có thể phục vụ truyện và chức năng.
 drill choose q=style | In each row one thing comes from another game. Tap it. | Mỗi hàng có một món lạc từ game khác. Chạm vào nó.
 drill choose q=style rounds=3 back=1 | Outline, light, steps, colour: check one after the other. | Viền, hướng sáng, bậc, màu: kiểm từng thứ một.
 free colours=1 | Your style sheet: one tree, one house, one item, one face. Write your five decisions beside them. | Bảng phong cách của bạn: một cái cây, một ngôi nhà, một món đồ, một khuôn mặt. Ghi năm quyết định của bạn bên cạnh.
@@ -85,7 +85,7 @@ ask Could they stand together in one picture? | Chúng có đứng chung trong m
 
 lesson stagelayers layers | Hero in front, world behind | Nhân vật phía trước, thế giới phía sau
 goal Build a background that never swallows the player. | Vẽ nền không bao giờ nuốt mất người chơi.
-learn loud | In a game the eye must find the hero at once. So the world behind gets paler and quieter, and strong colours and strong contrast are kept for what matters. | Trong game, mắt phải tìm ra nhân vật ngay. Nên thế giới phía sau nhạt và lặng hơn, còn màu rực và tương phản mạnh để dành cho thứ quan trọng.
+learn loud | Design readable foreground and background relationships at the intended scale. Contrast, motion, hue and placement can all help the player find important elements. | Thiết kế quan hệ tiền cảnh, hậu cảnh dễ đọc ở cỡ dự định. Tương phản, chuyển động, sắc và vị trí giúp người chơi tìm phần quan trọng.
 drill mood m=fog,evening | Three layers: far pale, middle, near dark. | Ba lớp: xa thì nhạt, giữa thì vừa, gần thì đậm.
 drill choose q=strong | Which of the two would pull the eye? | Màu nào trong hai màu sẽ kéo mắt nhìn?
 free colours=1 | One screen of your game: ground, middle, distance, and a small hero in it. Check it without colour. | Một màn hình game của bạn: mặt đất, lớp giữa, phía xa, và một nhân vật nhỏ trong đó. Kiểm lại bằng nút xem không màu.
@@ -93,26 +93,26 @@ ask Do you see the hero first? | Bạn có thấy nhân vật trước tiên kh�
 
 lesson inbetween arcsign | Between two drawings | Giữa hai hình vẽ
 goal Make a movement out of single drawings. | Tạo ra chuyển động từ những hình riêng lẻ.
-learn tweens | First the important moments, then the ones between. Living things move on arcs. Drawings close together are slow, far apart they are fast. | Vẽ các khoảnh khắc quan trọng trước, rồi tới các hình ở giữa. Vật sống chuyển động theo đường cung. Hình sát nhau là chậm, xa nhau là nhanh.
+learn tweens | Plan key poses, then breakdowns, timing and spacing. Natural motion often follows arcs, but mechanics may travel straight. Larger spacing between equal-time drawings means faster motion. | Lên dáng chính, rồi dáng chuyển tiếp, thời điểm và khoảng cách. Chuyển động tự nhiên thường theo cung, cơ khí cũng có thể theo đường thẳng. Hình cách xa hơn ở các khoảng thời gian bằng nhau nghĩa là nhanh hơn.
 drill between demo=1 | A sword at the start and at the end. Draw where it is exactly halfway, equally long. | Thanh kiếm lúc đầu và lúc cuối. Vẽ vị trí ở chính giữa, dài bằng nhau.
-drill between rounds=2 back=1 | The tip runs on an arc, so the middle one reaches higher than you think. | Mũi kiếm chạy theo đường cung, nên hình giữa vươn cao hơn bạn tưởng.
+drill between rounds=2 back=1 | In this pivoting example, the tip follows an arc. Preserve the drawn length and pivot. | Trong mẫu xoay quanh chốt, đầu vật chạy theo cung. Giữ chiều dài và điểm xoay.
 drill between soft=1 | Now it slows down towards the small circle. Three quarters of the way, closer to the end. | Giờ nó chậm dần về phía vòng tròn nhỏ. Vẽ ở khoảng ba phần tư đường, gần cuối hơn.
-free | A door that opens, five drawings. A head that turns, five drawings. | Một cánh cửa mở ra, năm hình. Một cái đầu quay sang, năm hình.
-ask Are they closer together where the movement starts and ends? | Ở chỗ bắt đầu và kết thúc, các hình có sát nhau hơn không?
+free | Sketch five poses of a door opening from a fixed hinge, then a head turn. Choose timing and spacing; use Ply to compare playback if available. | Phác năm dáng cửa mở quanh bản lề cố định, rồi đầu xoay. Chọn thời điểm và khoảng cách; dùng Ply để so khi phát nếu có.
+ask Does the spacing communicate the intended speed and arc? | Khoảng cách có diễn tả tốc độ và đường chuyển động dự định không?
 
 lesson hopping hopsign | Weight and bounce | Sức nặng và độ nảy
 goal Make a jump feel soft, heavy or strong. | Làm cho cú nhảy có cảm giác mềm, nặng hoặc mạnh.
-learn hop | Before every big movement comes a small one the other way. Then the body stretches, and at the end it is squashed. In a game these few drawings are what makes a jump feel good. | Trước cử động lớn luôn có một cử động nhỏ ngược lại. Rồi cơ thể duỗi dài, và cuối cùng bị ép bẹp. Trong game, chính vài hình này làm cú nhảy thấy đã tay.
+learn hop | Anticipation, squash and stretch can strengthen a jump in appropriate styles. Rigid parts keep volume and shape; timing and spacing carry the weight. Not every action needs exaggeration. | Chuẩn bị động tác, nén và giãn có thể làm cú nhảy rõ trong phong cách phù hợp. Phần cứng giữ khối và hình; thời điểm và khoảng cách diễn tả trọng lượng. Không phải động tác nào cũng cần phóng đại.
 drill action pose=run,jump,throw,kick,push,cheer rounds=2 | Warm up: the line of force. | Khởi động: đường của lực.
-drill bones pose=run,jump,kick yaw=1.2 rounds=2 | A running figure needs four of these: foot down, body low, foot passing, in the air. | Nhân vật chạy cần bốn hình thế này: chân chạm đất, người hạ thấp, chân lướt qua, lơ lửng trên không.
-free | A slime that jumps, six drawings side by side on one ground line. | Một con slime nhảy, sáu hình cạnh nhau trên cùng một đường đất.
-ask Is it wider where it is flatter? | Chỗ nào nó bẹp hơn thì có rộng ra không?
+drill bones pose=run,jump,kick yaw=1.2 rounds=2 | Study distinct contact, low, passing and airborne moments. Their timing varies with the movement. | Quan sát các lúc chạm đất, thấp, bước qua và bay. Thời điểm khác nhau tùy hành động.
+free | Sketch a soft bouncing ball or slime in six poses, preserving approximate volume. Mark timing at contact and in flight; test in Ply if available. | Phác bóng mềm hoặc slime nảy qua sáu dáng, giữ thể tích gần đúng. Đánh dấu thời điểm chạm đất và bay; thử bằng Ply nếu có.
+ask Does compression preserve the overall volume, and does timing suggest weight? | Khi nén khối có được giữ tương đối, và thời điểm có gợi trọng lượng không?
 free | Your hero running, four drawings. Only the lines, small. | Nhân vật của bạn đang chạy, bốn hình. Chỉ nét khung, vẽ nhỏ.
-ask Does the head go up and down a little? | Cái đầu có nhấp nhô lên xuống một chút không?
+ask Does the head path and spacing fit the character's intended running style? | Đường đầu và khoảng cách có hợp kiểu chạy dự định của nhân vật không?
 
 lesson intogodot waysign | From Smock into Godot | Từ Smock vào Godot
 goal See your own work running in a game. | Nhìn thấy tác phẩm của mình chạy trong game.
-learn way | Blender sends the form to Smock with one button, and shows your paint while you work. Bones and movements are made in Blender. Then File, Export, glTF 2.0, and drag the .glb file into your Godot project. | Blender gửi hình khối sang Smock bằng một nút, và hiện màu ngay trong lúc bạn tô. Xương và chuyển động làm trong Blender. Sau đó File, Export, glTF 2.0, rồi kéo file .glb vào dự án Godot.
+learn way | For 3D, build and rig in Blender, paint in Smock, and export glTF when appropriate. For a 2D asset, export PNG or use Ply for skeletal animation. Test importing in your Godot project. | Với 3D, dựng và gắn xương trong Blender, tô Smock rồi xuất glTF khi phù hợp. Với asset 2D, xuất PNG hoặc dùng Ply cho animation xương. Thử nhập vào dự án Godot.
 free | With bones: export from Blender. Without: press Export in Smock and take the painted .glb. Drag it into Godot, then drag it from there into a scene. Sketch how it looks in the game. | Có xương thì xuất từ Blender. Không có thì bấm Export trong Smock rồi lấy file .glb đã tô. Kéo nó vào Godot, rồi từ đó kéo vào một scene. Phác lại xem nó trông ra sao trong game.
 ask Did you see it in Godot? | Bạn đã thấy nó trong Godot chưa?
 free | Is the light already in the paint? Double-click the .glb in Godot, choose Actions, Extract Materials, and pick a folder. Open the new .tres file, then Shading, Shading Mode: Unshaded. Compare both and draw the one that you like better. | Ánh sáng đã vẽ sẵn trong màu? Bấm đúp file .glb trong Godot, chọn Actions, Extract Materials, rồi chọn thư mục. Mở file .tres mới, vào Shading, Shading Mode: Unshaded. So hai kiểu rồi vẽ lại kiểu bạn thích hơn.
@@ -122,22 +122,22 @@ ask Are your icons sharp in Godot? | Icon của bạn trong Godot có sắc nét
 
 lesson mygame herosign | Your character in your game | Nhân vật vào game
 goal Finish one small thing completely. | Hoàn thành trọn vẹn một thứ nhỏ.
-learn way | The last piece of work, for one or two weeks. Small and finished teaches more than large and half done. | Bài cuối cùng, cho một hoặc hai tuần. Nhỏ mà xong dạy bạn nhiều hơn lớn mà dở dang.
+learn way | Finish a small coherent set over multiple sessions, test it in context and revise. Choose either a 2D or 3D workflow suited to your project. | Hoàn thành một bộ nhỏ nhất quán qua nhiều buổi, thử trong bối cảnh thực rồi sửa. Chọn quy trình 2D hay 3D phù hợp dự án.
 free tones=5 mini=48 | Eight shadows of your character. Choose one. | Tám cái bóng của nhân vật. Chọn một.
 ask Would you know it among ten others? | Đứng giữa mười nhân vật khác, bạn có nhận ra nó không?
 free grid=lines | Front and side of the chosen one. | Mặt trước và mặt bên của hình đã chọn.
 ask Do all heights agree? | Các độ cao có khớp nhau không?
 free colours=1 mini=48 | Its colours, three tries. Take the one that reads best when small. | Màu của nó, thử ba kiểu. Chọn kiểu nhìn rõ nhất khi thu nhỏ.
-ask Is the face or the hands the clearest place? | Mặt hoặc tay có phải chỗ rõ nhất không?
-free | Build it in Blender from simple forms, paint it in Smock, bring it into Godot. Then one item and one floor in the same style. Draw your screen as it is now. | Dựng nó trong Blender bằng khối đơn giản, tô trong Smock, đưa vào Godot. Rồi thêm một món đồ và một nền đất cùng phong cách. Vẽ lại màn hình của bạn lúc này.
+ask Is the intended focal area clear at game size? | Vùng nhấn dự định có rõ ở kích thước game không?
+free | Make a small 2D sprite/icon set or a 3D prop in Blender and Smock. Use Ply if skeletal motion is needed. Import into Godot, test at actual scale, then revise one weakness. | Tạo bộ sprite/icon 2D nhỏ hoặc prop 3D với Blender và Smock. Dùng Ply nếu cần animation xương. Nhập Godot, thử đúng kích thước rồi sửa một điểm yếu.
 ask Does it run in Godot? | Nó đã chạy trong Godot chưa?
 ask Do all three belong together? | Cả ba món có hợp nhau không?
 
 lesson keepgoing onsign | How to go on | Đi tiếp thế nào
-goal Keep learning without a teacher. | Tiếp tục học mà không cần ai dạy.
-learn running | You know now how to look, build, light, colour and move. From here every drawing is practice. Choose one weak place for each week, and draw something you love beside it. | Giờ bạn đã biết nhìn, dựng khối, đánh sáng, lên màu và tạo chuyển động. Từ đây hình nào cũng là luyện tập. Mỗi tuần chọn một chỗ còn yếu, và vẽ thêm thứ bạn thích.
+goal Use a self-directed study cycle and seek helpful critique. | Tự lên vòng học và tìm phản hồi hữu ích.
+learn running | Repeat focused practice alongside drawing for enjoyment. Each week choose one specific skill, a real reference, an independent transfer drawing and a critique. Keep dated studies to compare. | Luyện kỹ năng có mục tiêu xen vẽ tự do. Mỗi tuần chọn một kỹ năng, mẫu thật, một bài tự vận dụng và phần nhận xét. Lưu bài có ngày để so.
 drill bones rounds=2 | A last pose together. | Một dáng cuối cùng cùng nhau.
 free poses=60 n=6 | Ten minutes like these every day carry you far. Practice brings back whatever grows weak. | Mỗi ngày mười phút thế này là đi được rất xa. Mục Luyện tập sẽ nhắc lại những gì đang yếu đi.
 ask Do you know what you want to draw tomorrow? | Bạn đã biết ngày mai muốn vẽ gì chưa?
-free | The same thing that you drew in the very first week. Then open Progress and put both side by side. | Vẽ lại đúng thứ bạn đã vẽ trong tuần đầu tiên. Rồi mở mục Tiến bộ và đặt hai hình cạnh nhau.
-ask Do you see how far you have come? | Bạn có thấy mình đã đi xa tới đâu không?
+free | Redraw the same early subject without tracing, then draw a new subject in the same skill. Compare proportions, form, lighting, edge and readability. Ask another artist for one specific critique. | Vẽ lại mẫu đầu mà không đồ nét, rồi vẽ mẫu mới với cùng kỹ năng. So tỉ lệ, khối, sáng tối, mép và độ rõ. Xin họa sĩ khác góp ý một điểm cụ thể.
+ask Name one observed improvement and one next experiment; course completion alone is not mastery. | Nêu một tiến bộ thấy được và một thử nghiệm tiếp theo; hoàn thành khóa không đồng nghĩa thành thạo.

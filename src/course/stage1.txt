@@ -5,20 +5,20 @@ end an animal of your own, drawn cleanly and coloured in Smock | một con vật
 
 lesson tablet tablet | Pen, tablet, screen | Bút, bảng và màn hình
 goal Draw on the tablet while looking at the screen. | Tay vẽ trên bảng, mắt nhìn màn hình.
-learn tablet | Your eyes stay on the screen, never on your hand. Lay the tablet straight in front of the screen: a turned tablet makes every line come out turned. This feels odd for a few days, then it's normal. | Mắt luôn ở trên màn hình, không nhìn xuống tay. Đặt bảng thẳng trước màn hình: bảng bị xoay thì nét nào cũng xoay theo. Vài ngày đầu thấy kỳ, sau đó sẽ quen.
+learn tablet | On a screenless tablet, watch the cursor; on a pen display, watch the page. Align the tablet comfortably and relax your grip. Stop if your wrist hurts. | Với bảng không màn hình, nhìn con trỏ; với màn hình bút, nhìn trang vẽ. Đặt bảng vừa tay, thả lỏng cách cầm. Dừng nghỉ nếu cổ tay đau.
 drill tap n=16 | Touch the blue dot, one after the other. Don't hurry; watch the screen. | Chấm vào điểm xanh, lần lượt từng điểm. Đừng vội, mắt nhìn màn hình.
 drill trail n=2 demo=1 shown=1 | Follow the blue path from the dot. Look a little ahead of the pen. | Đi theo đường xanh từ chấm đầu. Mắt nhìn trước đầu bút một chút.
 drill tap n=20 | Again, a little quicker this time. | Lại lần nữa, lần này nhanh hơn một chút.
 drill trail n=4 back=1 rounds=1 | Smaller paths now. | Đường nhỏ hơn.
-free base=slime | Two minutes of anything you like. A bad little slime is perfect: today only the hand has to get used to things. | Hai phút vẽ gì cũng được. Một con slime xấu xí là đủ: hôm nay chỉ cần tay làm quen thôi.
-ask Did you look at the screen the whole time? | Bạn có nhìn màn hình suốt không?
-ask Was your hand loose at the end? | Lúc cuối tay bạn có thả lỏng không?
+free | Draw a mug from your desk for two minutes. Keep the pen relaxed. Save this imperfect baseline to compare with your last drawing. | Vẽ chiếc cốc trên bàn trong hai phút. Cầm bút nhẹ. Lưu bản đầu chưa hoàn hảo để so với tranh cuối khóa.
+ask Was my grip relaxed and did I capture the mug? | Tay mình có thả lỏng và vẽ được dáng cốc không?
+ask Will I keep this drawing as my baseline? | Mình sẽ giữ bản vẽ này làm mốc ban đầu chứ?
 
 lesson joints joints | Wrist, elbow, shoulder | Cổ tay, khuỷu tay, vai
 goal Know which part of the arm makes which line. | Biết nét nào thì dùng phần nào của tay.
-learn joints | Every joint swings in a circle. The wrist's circle is small, so long lines from the wrist bend. The elbow's is much larger. On a small tablet: wrist for short lines, forearm for everything longer than a finger. | Khớp nào cũng quay theo vòng tròn. Vòng của cổ tay nhỏ, nên nét dài mà dùng cổ tay thì bị cong. Vòng của khuỷu tay lớn hơn nhiều. Với bảng nhỏ: nét ngắn dùng cổ tay, nét dài hơn một ngón tay thì dùng cẳng tay.
+learn joints | Try short strokes from the fingers or wrist and longer ones from elbow and shoulder. Let the joints cooperate. Choose the movement that feels controlled and relaxed. | Thử nét ngắn bằng ngón tay hoặc cổ tay, nét dài bằng khuỷu và vai. Để các khớp phối hợp tự nhiên. Chọn chuyển động nhẹ nhàng và dễ kiểm soát.
 drill loose n=7 dir=flat short=1 help=over demo=1 | Short lines, from the wrist. Draw over the blue. | Nét ngắn, dùng cổ tay. Vẽ đè lên nét xanh.
-drill loose n=6 dir=flat help=over demo=1 shown=2 | Long lines. Lock the wrist and push the whole forearm. | Nét dài. Khóa cổ tay lại, đẩy cả cẳng tay.
+drill loose n=6 dir=flat help=over demo=1 shown=2 | Long lines. Use a relaxed forearm and shoulder movement; let the wrist cooperate. | Nét dài. Thả lỏng cẳng tay và vai, để cổ tay phối hợp.
 drill trail n=2 | A long path from the elbow, without stopping. | Một đường dài bằng khuỷu tay, không dừng.
 drill loose n=6 dir=flat back=1 guess=1 | Long lines on your own, along the blue marks. How straight matters, not where they end. | Tự kéo nét dài theo mốc xanh. Quan trọng là thẳng, không phải dừng ở đâu.
 free | Rain, grass, hair: fill the page with long and short lines. Feel which joint moves. | Mưa, cỏ, tóc: vẽ đầy trang bằng nét dài và ngắn. Để ý khớp nào đang chạy.
@@ -26,19 +26,19 @@ ask Could you feel the forearm move in the long lines? | Lúc kéo nét dài, b�
 
 lesson straight straight | One clean stroke | Một nét dứt khoát
 goal Pull a straight line without trembling. | Kéo một nét thẳng mà không run.
-learn slowfast | A slow hand trembles; every little shake stays in the line. A swift pull has no time to shake. So we want sure lines first. Hitting the mark comes later. | Kéo chậm thì tay run, và run bao nhiêu hiện hết lên nét. Kéo nhanh gọn thì không kịp run. Vì vậy trước hết cần nét dứt khoát, trúng đích để sau.
+learn slowfast | Plan the direction first. Find a comfortable speed: too slow may wobble, too fast may miss. For this exercise, favor one confident stroke, then assess accuracy. | Định hướng trước. Tìm tốc độ vừa tay: chậm quá dễ rung, nhanh quá dễ lệch. Ở bài tập này, ưu tiên một nét dứt khoát rồi tự xem độ chính xác.
 learn ghost | Before each line, hover: move the pen above the page along the line, twice. Then touch down and pull without thinking again. | Trước mỗi nét hãy lướt thử: đưa bút trên không dọc theo nét, hai lần. Rồi hạ bút và kéo luôn, đừng nghĩ thêm.
 drill loose n=6 dir=flat help=over demo=1 | Hover twice, then one pull over the blue line. | Lướt thử hai lần, rồi kéo một hơi đè lên nét xanh.
 key undo | A stroke went wrong? This takes it back. In practice, better leave bad lines alone: they show you what to change. | Lỡ tay? Phím này bỏ nét vừa vẽ. Lúc luyện thì cứ để nét hỏng ở đó: nó cho bạn biết cần sửa gì.
 drill loose n=7 dir=flat | On your own. Quick and calm. | Tự kéo. Nhanh mà bình tĩnh.
 drill loose n=8 back=1 rounds=2 guess=1 | Now in all directions. | Giờ thì đủ mọi hướng.
 free base=crystal | Something out of straight lines only: a crystal, a sword, a fence. | Vẽ thứ gì chỉ gồm nét thẳng: viên pha lê, thanh kiếm, hàng rào.
-ask Is every edge one single stroke? | Mỗi cạnh có đúng một nét không?
+ask Did I use confident strokes and compare their endpoints? | Mình đã kéo nét dứt khoát rồi so các điểm cuối chưa?
 ask Did you hover before the long ones? | Trước nét dài bạn có lướt thử không?
 
 lesson turn turn | Turn the page | Xoay trang giấy
 goal Find the direction your arm likes and turn the page to it. | Tìm hướng tay bạn kéo dễ nhất rồi xoay giấy theo hướng đó.
-learn turnpage | Every arm has one direction it draws best, usually from lower left to upper right for right-handers. Don't twist your arm for the other ones. Turn the page. | Tay ai cũng có một hướng kéo dễ nhất, người thuận phải thường là từ dưới trái lên trên phải. Hướng khác thì đừng vặn tay, xoay giấy đi.
+learn turnpage | Find the direction your hand draws comfortably. Rotate the page as needed instead of twisting the wrist. Your preferred angle need not match anyone else's. | Tìm hướng tay bạn kéo nét thoải mái nhất. Xoay trang khi cần thay vì vặn cổ tay. Không cần giống hướng vẽ của người khác.
 key pan | Hold Space and drag with the pen. | Giữ Space rồi kéo bút.
 key turn | Hold Shift and Space, and drag around the middle. | Giữ Shift và Space, rồi kéo vòng quanh giữa trang.
 key zoom | Turn the wheel, or slide two fingers on a touchpad. | Lăn con lăn chuột, hoặc vuốt hai ngón trên touchpad.
@@ -50,7 +50,7 @@ ask Do you know your easiest direction now? | Giờ bạn đã biết hướng d
 
 lesson dots dots | From dot to dot | Nối hai điểm
 goal Start and end a line where you want. | Bắt đầu và kết thúc nét đúng chỗ mình muốn.
-learn eyes | Look at your pen and the line wanders. Look at the end dot and the hand goes there by itself, like throwing a ball. | Nhìn đầu bút thì nét đi lạc. Nhìn chấm cuối thì tay tự đi tới đó, giống như ném bóng.
+learn eyes | Set the endpoints and rehearse the movement without touching the tablet. Let your eyes anticipate the destination, then check both endpoints after the stroke. | Đánh dấu hai đầu nét và tập chuyển động khi chưa chạm bảng. Nhìn trước về điểm đến, rồi kiểm tra cả hai đầu sau khi vẽ.
 drill line n=6 help=over demo=1 | Hover between the dots, eyes on the far one. Then draw. | Lướt thử giữa hai chấm, mắt nhìn chấm xa. Rồi kéo.
 drill line n=8 | Only the dots now. Going a bit past the end is better than stopping short. | Giờ chỉ còn chấm. Thà đi quá một chút còn hơn dừng sớm.
 drill line n=8 back=1 rounds=2 guess=1 | Again. If the start is off, take more time to put the pen down. | Lại lần nữa. Nếu điểm đầu lệch, đặt bút xuống chậm hơn.
@@ -63,23 +63,23 @@ learn gaps | Even hatching comes from even gaps. Look at the white space between
 drill hatch n=10 gap=40 help=over demo=1 shown=4 | Wide gaps first. | Khoảng rộng trước.
 drill hatch n=12 gap=34 | From one dashed line to the other. Find a rhythm. | Từ đường đứt này sang đường kia. Tìm một nhịp đều.
 drill hatch n=14 gap=26 back=1 fall=1 rounds=2 | Closer, and the other way. Turn the page if it helps. | Dày hơn, và theo hướng ngược lại. Xoay giấy nếu thấy dễ hơn.
-free base=crystal | Draw a gem and hatch the sides that lie in shadow. One direction for each side. | Vẽ một viên đá rồi gạch bóng những mặt bị tối. Mỗi mặt một hướng.
-ask Are the gaps about the same? | Các khoảng trắng có gần bằng nhau không?
-ask Does the hatched side look darker than the rest? | Mặt gạch bóng nhìn có tối hơn không?
+free | Place a real cup by a window. Use one direction of hatching to group light and shadow. Compare the gaps with the observed values. | Đặt một cốc thật cạnh cửa sổ. Gạch nét một hướng để gom nhóm sáng tối. So khoảng nét với tông quan sát được.
+ask Are the hatching gaps intentional? | Khoảng cách nét gạch có chủ ý không?
+ask Do the light and shadow masses read? | Hai mảng sáng và tối có đọc được không?
 
 lesson ccurve ccurve | One curve, one swing | Một đường cong, một cú vung
 goal Draw round curves without flat spots. | Vẽ nét cong tròn đều, không bị gãy.
-learn swing | Pushing a curve forward bit by bit leaves corners. Let the forearm swing once, like a windscreen wiper. | Nhích đường cong từng chút sẽ để lại góc. Để cẳng tay vung một lần, như cần gạt nước.
+learn swing | Plan the whole curve and follow through in one smooth movement. Use a comfortable joint or combination of joints rather than tiny corrective strokes. | Định trước cả đường cong rồi kéo liền mạch. Dùng khớp hoặc phối hợp các khớp vừa tay thay vì chắp từng nét sửa nhỏ.
 drill curve n=6 help=over demo=1 | Hover the whole swing twice. Then draw it in one go. | Lướt thử cả cú vung hai lần. Rồi kéo một hơi.
 drill curve n=6 help=dots | Through the three dots. The middle one shows how deep the curve goes. | Đi qua ba chấm. Chấm giữa cho biết đường cong sâu bao nhiêu.
-drill curve n=6 back=1 rounds=2 guess=1 help=dots | Again. A smooth curve that misses a little beats a bumpy one that hits. | Lại lần nữa. Cong mượt mà lệch một chút vẫn hơn là trúng mà gồ ghề.
+drill curve n=6 back=1 rounds=2 guess=1 help=dots | Repeat with a smooth stroke first. Then compare the target and adjust your next attempt toward accuracy. | Lặp lại với nét mượt trước. Sau đó so với mẫu và chỉnh lần vẽ sau chính xác hơn.
 free base=leaf | Leaves: one middle line, two swings, then the veins. | Lá cây: một đường giữa, hai cú vung, rồi tới gân lá.
 ask Is each side of the leaf one stroke? | Mỗi bên lá có đúng một nét không?
 
 lesson scurve scurve | S-curves | Nét chữ S
 goal Let a line change its bend without a break. | Đổi chiều cong mà không bị gãy nét.
-learn scurve | An S is two curves that share one short straight piece in the middle. Hair, tails, flames and capes are made of it. | Chữ S là hai đường cong nối nhau bằng một đoạn thẳng ngắn ở giữa. Tóc, đuôi, lửa, áo choàng đều từ nét này mà ra.
-drill curve shape=s n=6 help=over demo=1 | Don't slow down in the middle. | Tới giữa đừng chậm lại.
+learn scurve | An S-curve changes its direction of bending smoothly. The transition need not contain a straight segment. Look for this rhythm in flowing shapes. | Đường chữ S đổi chiều cong một cách liên tục, không nhất thiết có đoạn thẳng ở giữa. Hãy tìm nhịp này trong những hình có dáng uyển chuyển.
+drill curve shape=s n=6 help=over demo=1 | Keep the transition continuous, at a speed you can control. | Giữ đoạn chuyển liền mạch ở tốc độ bạn kiểm soát được.
 drill curve shape=s n=6 help=dots | Hover until the change in the middle feels soft. | Lướt thử tới khi chỗ đổi chiều thấy êm.
 drill curve shape=s n=4 back=1 rounds=2 help=dots | Larger ones now. | Giờ vẽ nét to hơn.
 free base=flame | A campfire, a dragon's tail or long hair. Only C and S curves. | Đống lửa, đuôi rồng hoặc tóc dài. Chỉ dùng nét C và S.
@@ -87,7 +87,7 @@ ask Do the lines flow, or do they stop and start? | Nét chảy liền, hay cứ
 
 lesson circle circle | Circles | Hình tròn
 goal Draw a round circle by hand. | Vẽ tay một hình tròn cho tròn.
-learn swing | A circle is a swing that never stops. Get the hand going around in the air first, then lower the pen while it's moving. | Hình tròn là một cú vung không dừng. Cho tay quay trên không trước, rồi hạ bút khi tay đang quay.
+learn swing | Rehearse a continuous loop with the hand above the tablet, then draw it. Aim for a smooth shape and finish near the start before refining accuracy. | Tập chuyển động vòng tròn liền mạch khi tay chưa chạm bảng rồi vẽ. Ưu tiên nét mượt, khép gần điểm đầu rồi luyện chính xác.
 drill round n=4 help=over demo=1 shown=2 | Go around twice before you lift. | Đi hai vòng rồi mới nhấc bút.
 drill round n=6 help=dots | Touch all four dots. | Chạm đủ bốn chấm.
 drill round n=8 back=1 rounds=2 guess=1 help=dots | Smaller ones. Keep the speed, also at the bottom. | Vòng nhỏ hơn. Giữ tốc độ đều, cả ở phía dưới.
@@ -96,26 +96,26 @@ ask Do the start and the end run into each other? | Chỗ đầu và chỗ cuố
 
 lesson oval oval | Ellipses | Elip
 goal Draw a circle as it looks from the side. | Vẽ hình tròn khi nhìn nghiêng.
-learn plate | Tip a plate and it turns into an ellipse. Its long width stays the same, only the short one changes. Every cup, wheel and coin in a drawing is one. | Nghiêng cái đĩa thì nó thành hình elip. Chiều dài giữ nguyên, chỉ chiều hẹp đổi. Miệng cốc, bánh xe, đồng xu trong tranh đều là elip.
+learn plate | A circle tilted away from you projects as an ellipse. In this simplified view its minor axis narrows as it turns. Real perspective can also change its apparent size. | Một hình tròn nghiêng ra xa sẽ hiện thành elip. Trong hình chiếu đơn giản này, trục ngắn hẹp dần khi xoay. Phối cảnh thực còn làm thay đổi kích thước biểu kiến.
 drill round shape=flat n=6 help=over demo=1 shown=2 | The narrow ends are round too, never pointed. | Hai đầu hẹp cũng phải tròn, không được nhọn.
 drill round shape=flat n=6 help=dots | Four dots, two rounds. | Bốn chấm, hai vòng.
 drill round shape=tilt n=6 help=dots back=1 rounds=2 | Tilted ones. Turn the page if one feels awkward. | Elip nghiêng. Thấy khó tay thì xoay giấy.
-free base=coins | A stack of coins, then a mug or a hat. | Một chồng xu, rồi thêm cái cốc hoặc cái mũ.
-ask Are the narrow ends round? | Hai đầu hẹp có tròn không?
+free | Observe a cup at two viewing heights. Sketch its opening as ellipses, then check the width-to-height ratio against the real cup. | Quan sát miệng cốc ở hai tầm nhìn. Phác hai elip rồi so tỉ lệ rộng/cao với cốc thật.
+ask Do the ellipses open differently and join smoothly? | Hai elip có độ mở khác nhau và nối nét mượt không?
 
 lesson axle axle | An ellipse on its axis | Elip đúng trục
 goal Set an ellipse square on a line, as a wheel sits on its axle. | Đặt elip vuông góc với một đường, như bánh xe trên trục.
-learn spin shape=pipe lie=1 axis=1 axes=1 swing=1.1 speed=0.5 | Red: the axle, and the short width of each rim. They always lie on one line, however the form turns. This one rule makes wheels and cylinders look right. | Màu đỏ: trục, và chiều hẹp của mỗi vành. Chúng luôn nằm trên một đường, khối xoay kiểu gì cũng vậy. Chỉ một quy tắc này là bánh xe và hình trụ nhìn đúng ngay.
+learn spin shape=pipe lie=1 axis=1 axes=1 swing=1.1 speed=0.5 | In a simplified orthographic drawing, the minor axes of circular rims align with the projected cylinder axis. In perspective, construct the end planes and check each ellipse against them. | Trong hình chiếu song song đơn giản, trục ngắn của các vành tròn thẳng hàng với trục hình trụ. Trong phối cảnh, dựng hai mặt đầu rồi kiểm tra từng elip với mặt của nó.
 drill round shape=axis n=6 help=over demo=1 shown=2 | The dashed line is the axle. | Đường đứt là trục.
 drill round shape=axis n=6 help=dots | See how the short width follows the dashed line. | Để ý chiều hẹp nằm dọc theo đường đứt.
 drill round shape=lane n=6 back=1 rounds=2 | Between the outer lines, square on the middle one. How open it is, you choose. | Nằm vừa giữa hai đường ngoài, vuông với đường giữa. Mở rộng bao nhiêu tùy bạn.
 free base=axle | Wheels on an axle, a barbell, or a skewer with fruit. Draw the axle first. | Bánh xe trên trục, tạ tay, hoặc xiên trái cây. Vẽ trục trước.
-ask Does each round sit square on its axle? | Vòng nào cũng vuông góc với trục chưa?
+ask Do the rims agree with the cylinder axis in this construction? | Các vành có khớp với trục hình trụ trong cách dựng này không?
 
 lesson weight weight | Light and heavy | Nhẹ và đậm
 goal Change the weight of a line while you draw it. | Đổi độ đậm của nét ngay trong lúc vẽ.
 learn press | Your hand is heavy enough. Don't push with the fingers: let a little of the hand's weight in, or take it out. | Bàn tay tự nó đã đủ nặng. Đừng dùng ngón tay ấn: chỉ cần thả bớt sức nặng của tay vào, hoặc nhấc bớt ra.
-drill weight n=5 shape=light help=over demo=1 | Barely touching. Helping lines are always this light. | Chỉ chạm nhẹ. Nét phác lúc nào cũng nhẹ cỡ này.
+drill weight n=5 shape=light help=over demo=1 | Try light pressure for construction marks; increase it if needed for visibility. | Thử lực nhẹ cho nét dựng; tăng nếu cần nhìn rõ.
 drill weight n=6 help=over demo=1 | Grow, fade, swell: as the blue shows. | Đậm dần, nhạt dần, phình giữa: theo mẫu xanh.
 key size | In Smock these two keys change the pen. Try both. | Hai phím này đổi cỡ bút trong Smock. Thử cả hai.
 drill weight n=6 back=1 rounds=2 help=dots | The blue line above shows what to make. | Nét xanh phía trên cho biết cần vẽ gì.
@@ -133,7 +133,7 @@ ask Would colour stay inside everywhere? | Đổ màu vào thì có chỗ nào t
 
 lesson angle angle | See the angle | Nhìn ra góc
 goal See how steep a line really is. | Thấy đúng một cạnh nghiêng bao nhiêu.
-learn bias | The eye pulls angles towards a right angle. Sharp ones are drawn too wide, wide ones too narrow. Nearly everyone does it. Compare with an upright line instead of trusting the feeling. | Mắt hay kéo góc về phía góc vuông. Góc nhọn thì vẽ rộng quá, góc tù thì vẽ hẹp quá, gần như ai cũng vậy. Đừng tin cảm giác, hãy so với một đường thẳng đứng.
+learn bias | Compare the slope with horizontal or vertical before drawing. Check against the observed object rather than rounding every angle toward familiar shapes. | So độ nghiêng với phương ngang hoặc đứng trước khi vẽ. Kiểm tra bằng vật đang quan sát thay vì làm tròn góc thành hình quen thuộc.
 drill angle n=6 demo=1 shown=2 | Left is the model. Draw the missing arm on the right, from the blue dot. | Bên trái là mẫu. Vẽ cạnh còn thiếu ở bên phải, bắt đầu từ chấm xanh.
 drill angle n=8 back=1 rounds=2 | Now tell yourself first: is it flatter or steeper than half upright? | Giờ tự nói trước: nó thoải hơn hay dốc hơn 45 độ?
 free | Look around you: draw only the slopes of a chair, a lamp, a roof. Just lines. | Nhìn quanh: chỉ vẽ các đường nghiêng của ghế, đèn, mái nhà. Chỉ nét thôi.
@@ -141,7 +141,7 @@ ask Did you compare with upright before drawing? | Trước khi vẽ bạn có s
 
 lesson measure measure | See the size | Nhìn ra tỉ lệ
 goal Judge how long one side is against another. | Ước được cạnh này dài gấp mấy cạnh kia.
-learn measure | Take the shortest side as your ruler. Ask how often it fits into the longer ones. You need no numbers in centimetres, only "three times". | Lấy cạnh ngắn nhất làm thước. Hỏi xem nó nằm vừa trong cạnh dài mấy lần. Không cần xăng-ti-mét, chỉ cần "gấp ba".
+learn measure | Choose a visible length as a measuring unit. Compare width, height and the position of key landmarks. Keep the viewpoint fixed while measuring. | Chọn một đoạn nhìn thấy làm đơn vị đo. So chiều rộng, chiều cao và vị trí các mốc quan trọng. Giữ nguyên góc nhìn khi đo.
 drill flat shape=door,square,slab demo=1 | Copy the shape on the right half. It may be larger or smaller, the proportions count. | Chép lại hình ở nửa bên phải. To hay nhỏ hơn đều được, quan trọng là tỉ lệ.
 drill flat shape=door,slab,square rounds=3 | Measure first, then draw. | Đo trước, vẽ sau.
 drill flat shape=house,boat back=1 rounds=2 | More sides. Start with the longest. | Nhiều cạnh hơn. Bắt đầu từ cạnh dài nhất.
@@ -150,36 +150,36 @@ ask Did you measure with the short side? | Bạn có lấy cạnh ngắn ra đo 
 
 lesson flat flat | Copy a shape | Chép một hình
 goal Copy any flat shape by eye. | Chép được một hình phẳng bất kỳ bằng mắt.
-learn envelope shape=arrow | Don't walk along the edge. First the big outline that holds everything, then cut in. An early mistake stays small that way. | Đừng đi men theo mép. Vẽ đường bao lớn chứa cả hình trước, rồi gọt vào. Làm vậy thì sai lúc đầu vẫn nhỏ.
+learn envelope shape=arrow | Block in the overall height, width and silhouette before refining contour. Check the negative spaces (empty shapes around the object), then place details. | Chặn chiều cao, chiều rộng và dáng bao lớn trước khi chỉnh đường viền. Kiểm tra hình khoảng trống quanh vật, rồi mới đặt chi tiết.
 drill flat shape=kite,gem demo=1 | Dots at the corners first, lightly. | Chấm các góc trước, thật nhẹ.
 drill flat shape=gem,kite,house rounds=2 | Check each slope against upright. | So từng cạnh nghiêng với đường thẳng đứng.
 drill flat shape=arrow,bolt back=1 rounds=2 | Shapes with a notch. Look at the empty space inside the notch too. | Hình có chỗ khuyết. Nhìn cả khoảng trống bên trong chỗ khuyết.
-free | Copy the outline of something in a game you like: a sword, a hat, a logo of your own. | Chép đường viền của một món trong game bạn thích: thanh kiếm, cái mũ, hay logo tự nghĩ.
-ask Would someone recognise it from the outline alone? | Chỉ nhìn đường viền có ai nhận ra không?
+free | Observe a mug, shoe or scissors. Mark the overall bounding shape, angles and negative spaces. Redraw from another side without tracing. | Quan sát cốc, giày hoặc kéo. Đánh dấu dáng bao, góc và khoảng trống. Vẽ lại từ góc khác, không tô theo viền.
+ask Does the silhouette and negative space match the reference? | Dáng bao và khoảng trống có khớp mẫu không?
 
 lesson clean leaf | From sketch to clean line | Từ phác thảo tới nét sạch
 goal Search lightly, then decide with one clean line. | Dò bằng nét nhẹ, rồi chốt bằng một nét sạch.
-learn inkover | Nobody finds the right line at once. Search with light strokes. When you can see it, lay one clean line over it: thicker on the outside and in shadow, thinner inside. | Không ai vẽ trúng ngay từ đầu. Dò bằng nét nhẹ. Khi đã thấy đường đúng, đè một nét sạch lên: viền ngoài và chỗ tối thì đậm, bên trong thì mảnh.
+learn inkover | Search with light strokes, then choose the lines that communicate the form. Vary weight for overlap, emphasis or light when useful; not every outside edge needs to be thick. | Dò bằng nét nhẹ, rồi chọn nét diễn tả khối rõ nhất. Đổi độ đậm nhạt để nhấn chỗ chồng lấp, trọng tâm hoặc ánh sáng khi cần; không phải viền ngoài nào cũng đậm.
 learn build art=leaf each=0.5 | The order: the big line, the outline, and small things last. | Thứ tự: đường lớn, viền ngoài, chi tiết nhỏ để cuối.
 drill curve n=6 help=over | Clean lines over a light sketch. One stroke each. | Nét sạch đè lên phác nhẹ. Mỗi đường một nét.
 drill weight n=6 help=dots shape=swell | Outlines that swell in the middle look alive. | Nét viền phình ở giữa nhìn sống động hơn.
-free base=leaf | Sketch a leaf or a fish lightly, make the pen a bit larger with the ] key, and draw the clean lines over it. | Phác nhẹ một chiếc lá hoặc con cá, bấm phím ] cho bút to hơn một chút, rồi đi nét sạch lên trên.
-ask Can you tell the clean lines from the sketch? | Nhìn có phân biệt được nét sạch với nét phác không?
-ask Is the outside heavier than the inside? | Viền ngoài có đậm hơn bên trong không?
+free | Draw a real leaf: block in its big shape lightly, then choose clear lines and simplify smaller details. Draw a second leaf using the same method. | Vẽ một chiếc lá thật: chặn hình lớn nhẹ nhàng, rồi chọn nét rõ và bỏ bớt chi tiết nhỏ. Vẽ chiếc lá thứ hai bằng cùng phương pháp.
+ask Can I recognize the two different silhouettes? | Mình có nhận ra hai dáng bao khác nhau không?
+ask Did I choose line weight to communicate overlap or focus? | Mình có chọn độ đậm nét để diễn tả chồng lấp hoặc điểm nhấn không?
 
 lesson cat cat | A cat from simple shapes | Con mèo từ hình đơn giản
 goal Build an animal from two rounds. | Dựng một con vật từ hai vòng tròn.
-learn build art=cat each=0.45 | Two light rounds for head and body, a line through the middle, one for the eyes. Only then the cat itself. The face sits on the crossing of the lines. | Hai vòng nhẹ cho đầu và thân, một đường dọc ở giữa, một đường cho mắt. Sau đó mới tới con mèo. Khuôn mặt nằm ở chỗ hai đường cắt nhau.
-key mirror | From the front an animal is the same on both sides. This key draws the other half for you, also when you paint. | Nhìn thẳng thì con vật giống nhau hai bên. Phím này vẽ giúp nửa bên kia, lúc tô màu cũng vậy.
+learn build art=cat each=0.45 | Simplify one observed cat into head, ribcage and pelvis masses. A centerline helps place features, but their spacing changes as the head turns. | Giản lược một con mèo bạn quan sát thành khối đầu, lồng ngực và hông. Đường giữa giúp đặt ngũ quan nhưng khoảng cách thay đổi theo góc quay của đầu.
+key mirror | Use symmetry for a deliberately symmetric front design. Real animals and turned poses are not perfectly symmetric. | Dùng đối xứng khi chủ ý thiết kế chính diện cân hai bên. Con vật thật và dáng xoay không đối xứng hoàn hảo.
 drill round n=4 help=dots | Warm the hand: rounds for head and body. | Cho nóng tay: vòng cho đầu và thân.
-free base=cat | Your turn. Rounds first and light, then ears, eyes, body, tail. Press H for both sides at once. | Tới lượt bạn. Vẽ vòng trước, thật nhẹ, rồi tai, mắt, thân, đuôi. Bấm H để vẽ hai bên cùng lúc.
+free base=cat | Draw with the centerline, feature placement and simple masses. Use H only if you are intentionally designing a symmetric front view. | Vẽ với đường giữa, vị trí ngũ quan và khối đơn giản. Chỉ dùng H nếu chủ ý thiết kế hình chính diện đối xứng.
 ask Are both eyes on one line? | Hai mắt có nằm trên một đường không?
 ask Is the body larger than the head, or did you choose otherwise on purpose? | Thân có to hơn đầu không, hay bạn cố ý làm khác?
 ask Do the outlines close, ready for colour? | Viền đã khép kín để tô màu chưa?
 
 lesson animal fish | Your own animal | Con vật của bạn
 goal Draw an animal that nobody showed you, and colour it. | Vẽ một con vật không ai chỉ, rồi tô màu.
-learn build art=fish each=0.5 | Any animal starts the same way: which one or two simple shapes hold it? A fish is a leaf with a tail. A bird is an egg with a ball. | Con nào cũng bắt đầu giống nhau: một hai hình đơn giản nào ôm trọn nó? Con cá là chiếc lá có đuôi. Con chim là quả trứng thêm quả bóng.
+learn build art=fish each=0.5 | Choose a few masses from reference, then design their proportions and rhythm. Simplification should retain what makes the animal recognizable, not force every animal into the same shape. | Chọn vài khối lớn từ mẫu thật, rồi thiết kế tỉ lệ và nhịp của chúng. Giản lược vẫn phải giữ đặc điểm nhận dạng của con vật, không ép mọi loài vào một khuôn.
 drill trail n=2 | Loosen up first. | Thả lỏng tay trước đã.
 free | Try three tiny versions first, each in a minute. Pick the best and draw it large. | Vẽ thử ba bản thật nhỏ, mỗi bản một phút. Chọn bản được nhất rồi vẽ to lên.
 ask Do you know at a glance which animal it is? | Liếc qua có biết con gì không?

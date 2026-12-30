@@ -3,12 +3,12 @@ aim Choose colours that belong together and give a scene its mood. | Chọn màu
 end a small scene of your own in full colour | một cảnh nhỏ của riêng bạn, đủ màu
 
 lesson dials hues | The three dials of colour | Ba núm chỉnh của màu
-goal Mix any colour you see. | Pha được bất cứ màu nào bạn nhìn thấy.
-learn dials | Every colour has three dials: which hue, how strong, how light. In Smock the ring is the hue. In the square, right means stronger and up means lighter. | Màu nào cũng có ba núm: sắc màu gì, rực tới đâu, sáng tới đâu. Trong Smock, vòng tròn là sắc màu. Trong ô vuông, sang phải thì rực hơn, lên trên thì sáng hơn.
+goal Match a visible colour by hue, saturation and perceived lightness. | Pha khớp màu nhìn thấy theo sắc, độ bão hòa và độ sáng cảm nhận.
+learn dials | The ring selects hue. In the HSV square, right increases saturation and up increases value (V). Equal V does not mean equal perceived lightness: compare colours in grayscale. | Vòng chọn sắc. Trong ô HSV, sang phải tăng bão hòa, lên trên tăng Value (V). Cùng V chưa chắc sáng như nhau: hãy so bằng ảnh xám.
 drill mix n=3 | Mix each upper colour and fill it in below. Hue first, then the square. | Pha từng màu ở trên rồi đổ vào ô dưới. Chỉnh sắc màu trước, rồi tới ô vuông.
 drill mix n=3 rounds=2 back=1 | Compare edge against edge. Ask: lighter? stronger? | So hai màu ngay chỗ chúng chạm nhau. Hỏi: sáng hơn không? Rực hơn không?
-free colours=1 | Five things around you. For each, one patch in its real colour. | Năm món đồ quanh bạn. Mỗi món một ô đúng màu thật của nó.
-ask Was one of them greyer than you had thought? | Có món nào xám hơn bạn tưởng không?
+free colours=1 | Pick five real objects near a window. Paint one swatch per object, then check against the objects. Compare pure yellow and blue at equal HSV V in grayscale. | Chọn năm đồ vật gần cửa sổ. Pha mỗi vật một mẫu rồi so với vật thật. Thử so vàng và xanh dương cùng HSV V ở chế độ xám.
+ask Which swatch was hardest to match? Was the error hue, saturation or lightness? | Mẫu nào khó pha nhất? Sai ở sắc, bão hòa hay độ sáng?
 
 lesson neighbours swatches | Neighbours deceive | Màu cạnh nhau đánh lừa mắt
 goal See a colour as it is, not as its neighbours make it. | Nhìn đúng màu thật, không bị màu xung quanh đánh lừa.
@@ -20,7 +20,7 @@ ask On which ground does it shine most? | Trên nền nào nó nổi nhất?
 
 lesson lightfirst greys | Lightness first | Độ sáng trước, màu sau
 goal Hear the lightness inside a colour. | Nhìn ra độ sáng nằm trong một màu.
-learn ingrey | If light and dark are right, almost any colour works. If they are wrong, no colour saves the picture. The button "Look at it without colour" shows it at once. | Sáng tối đúng thì gần như màu nào cũng được. Sáng tối sai thì không màu nào cứu nổi. Nút "Xem thử không màu" cho bạn thấy ngay.
+learn ingrey | Value grouping helps describe form and readability. Colour can still communicate mood, lighting and material. Use grayscale as a diagnostic, not the only judge. | Nhóm sáng tối giúp diễn tả khối và độ rõ. Màu còn truyền tải không khí, ánh sáng và chất liệu. Dùng ảnh xám để chẩn đoán, không chấm tranh chỉ bằng nó.
 drill choose q=dark | Two colours in each picture. Tap the darker one. | Mỗi hình có hai màu. Chạm vào màu tối hơn.
 drill equal n=5 | Under each grey: the colour that is just as light. | Dưới mỗi màu xám: chọn màu có độ sáng bằng nó.
 drill choose q=dark hard=1.4 rounds=2 back=1 | Closer together now. Squint. | Giờ sát nhau hơn. Nheo mắt lại.
@@ -37,7 +37,7 @@ ask Does the colourful detail stand out more? | Chi tiết rực màu có nổi 
 
 lesson quiet one | Quiet colours | Màu lặng
 goal Use strong colours rarely and on purpose. | Dùng màu rực thật ít, và có chủ ý.
-learn loud | Most colours in the world are quiet. Beginners take them all too strong, and then nothing stands out. | Phần lớn màu ngoài đời đều lặng. Người mới hay lấy màu nào cũng quá rực, thế là chẳng gì nổi bật.
+learn loud | A limited area of saturated colour can attract attention, especially against muted surroundings. High saturation can also be a deliberate style choice. | Một vùng màu bão hòa nhỏ có thể hút mắt, nhất là trên nền dịu. Màu rực diện rộng cũng có thể là lựa chọn phong cách có chủ đích.
 drill choose q=strong | Tap the stronger colour. | Chạm vào màu rực hơn.
 drill mix n=4 weak=1 | Quiet colours. They lie far to the left in the square. | Các màu lặng. Chúng nằm gần mép trái của ô vuông.
 drill mix n=4 weak=1 rounds=2 back=1 | Which hue does this grey lean to? | Màu xám này ngả về sắc nào?
@@ -46,41 +46,41 @@ ask Is the flower the only strong colour? | Bông hoa có phải màu rực duy 
 
 lesson temperature halves2 | Warm and cold | Ấm và lạnh
 goal Tell which of two colours is warmer. | Biết trong hai màu thì màu nào ấm hơn.
-learn warmcold | Warm lies around orange, cold around blue. But it is always a comparison: a grey beside orange already looks blue. | Ấm nằm quanh màu cam, lạnh nằm quanh màu xanh dương. Nhưng luôn là so sánh: màu xám đặt cạnh màu cam đã trông xanh rồi.
+learn warmcold | Warm and cool are relative comparisons and context-dependent. A blue can be warmer than another blue; compare colours under the same light. | Ấm và lạnh mang tính tương đối, tùy bối cảnh. Một màu xanh có thể ấm hơn màu xanh khác; hãy so dưới cùng ánh sáng.
 drill choose q=warm | Tap the warmer one. | Chạm vào màu ấm hơn.
-drill choose q=warm hard=1.5 rounds=2 back=1 | Both from one family now. Which one leans to orange? | Giờ hai màu gần họ nhau. Màu nào ngả về cam?
+drill choose q=warm hard=1.5 rounds=2 back=1 | In this palette compare which hue leans warmer relative to its neighbour. | Trong bảng màu này, so sắc nào ấm tương đối hơn sắc bên cạnh.
 free colours=1 | The same cup twice: once only in warm colours, once only in cold ones. | Cùng một cái cốc hai lần: một lần chỉ màu ấm, một lần chỉ màu lạnh.
 ask Do the two cups feel different? | Hai cái cốc có cho cảm giác khác nhau không?
 
 lesson sunandsky sun | Sun and sky | Nắng và trời
 goal Give shadows their colour. | Cho bóng có màu.
-learn skylight | Outdoors there are two lights: the warm sun and the wide blue sky. Where the sun can't reach, only the sky is left. That is why shadows are blue, not black. | Ngoài trời có hai nguồn sáng: nắng ấm và bầu trời xanh rộng. Chỗ nắng không tới thì chỉ còn bầu trời. Vì vậy bóng ngả xanh chứ không đen.
-drill shade shape=box,cube,house n=3 c=clay show=1 demo=1 | A clay box in the sun. The dark side turns towards violet. | Cái hộp đất nung dưới nắng. Mặt tối ngả sang tím.
-drill shade shape=ball,drum n=5 c=clay,leaf,cloth show=1 | Take the colours from the model with I. | Lấy màu từ mẫu bằng phím I.
-drill shade shape=ball,drum,cone n=5 c=clay,leaf,sea,berry rounds=2 back=1 | Only the small form shows the light. | Chỉ có khối nhỏ cho biết hướng sáng.
-free colours=1 form=ball | A white ball in the sun. Not one pure white and not one pure grey. | Quả bóng trắng dưới nắng. Không dùng trắng tinh, cũng không dùng xám trơn.
-ask Does the ball still look white? | Quả bóng nhìn có còn là màu trắng không?
+learn skylight | On a clear day, direct sunlight may be warm and sky fill cooler. Shadows may also receive warm ground bounce, coloured walls or cloud light. Observe before choosing a hue. | Ngày trời quang, nắng trực tiếp có thể ấm và ánh trời dịu mát hơn. Vùng tối còn nhận sáng dội từ đất ấm, tường màu hoặc mây. Hãy quan sát trước khi chọn sắc.
+drill shade shape=box,cube,house n=3 c=clay lighting=warm_cool show=1 demo=1 | This example uses warm sunlight and cool skylight; its shadow shifts toward violet. | Mẫu này có nắng ấm và ánh trời lạnh; bóng ngả tím.
+drill shade shape=ball,drum n=5 c=clay,leaf,cloth lighting=warm_cool show=1 | Take the colours from the model with I. | Lấy màu từ mẫu bằng phím I.
+drill shade shape=ball,drum,cone n=5 c=clay,leaf,sea,berry lighting=cool_warm rounds=2 back=1 | In this cooler-light example, only the small form shows the light. | Trong mẫu ánh sáng mát này, hình khối nhỏ cho biết hướng sáng.
+free colours=1 form=ball | Observe a neutral object outdoors or near a window. Put warm paper beside the shadow, then blue paper. Make two small studies of the reflected colour; don't assume blue. | Quan sát vật màu trung tính ngoài trời hoặc gần cửa sổ. Đặt giấy ấm cạnh vùng tối rồi đổi giấy xanh. Vẽ hai bài phản xạ màu; đừng mặc định bóng xanh.
+ask What colour actually entered the shadow? Did the nearby surface change it? | Màu gì thực sự xuất hiện trong vùng tối? Bề mặt cạnh đó có làm đổi màu không?
 
 lesson ramps ladder | Steps that live | Các bậc màu có sức sống
-goal Build light and dark steps without white and black. | Tạo bậc sáng và bậc tối mà không cần trắng với đen.
-learn ramps c=berry | Don't just add white or black. On the way to the light, turn the hue towards yellow. On the way to the dark, turn it towards blue. Pixel artists call this a ramp. | Đừng chỉ pha thêm trắng hoặc đen. Khi đi về phía sáng, xoay sắc màu về phía vàng. Khi đi về phía tối, xoay về phía xanh. Dân vẽ pixel gọi đây là một ramp màu.
-drill ramp n=1 | One colour is given. Fill in its two lighter and two darker steps. | Cho sẵn một màu. Điền hai bậc sáng hơn và hai bậc tối hơn.
-drill ramp n=2 trap=1 | Some of the colours belong nowhere. | Có vài màu không thuộc về đâu cả.
+goal Build usable value and hue ramps for a chosen lighting context. | Tạo dải sáng tối và sắc màu phù hợp một bối cảnh ánh sáng đã chọn.
+learn ramps c=berry | A colour ramp is a sequence of values. Compare these neutral, warm-light/cool-fill and cool-light/warm-bounce possibilities. Choose by observation and readability. | So các ví dụ trung tính, sáng ấm/bù mát và sáng mát/dội ấm. Chọn dải màu theo quan sát và độ rõ.
+drill ramp n=1 | Three anchor colours are given. Fill the two missing intermediate steps. | Có ba màu làm mốc. Điền hai bậc trung gian còn thiếu.
+drill ramp n=2 trap=1 | Match the missing swatches to the value and hue of both neighbouring anchors. | Chọn màu còn thiếu theo sáng tối và sắc của cả hai màu mốc bên cạnh.
 drill ramp n=2 trap=1 rounds=2 back=1 | Lightness first, then the hue. | Xét độ sáng trước, rồi tới sắc màu.
-free colours=1 | Your own ramps: skin, leaf, stone, five steps each. Keep them, you will need them again. | Ramp của riêng bạn: da, lá, đá, mỗi thứ năm bậc. Giữ lại nhé, sau này còn dùng.
-ask Are all steps equally far apart? | Các bậc có cách đều nhau không?
+free colours=1 | Make two five-step ramps for one real coloured object: warm lamp with cool fill, then cool lamp with warm bounce. Use the measured values, not a fixed hue recipe. | Tạo hai dải năm bậc cho một vật màu thật: đèn ấm, sáng bù lạnh; rồi đèn lạnh, sáng dội ấm. Dựa vào độ sáng quan sát, không dùng công thức sắc cố định.
+ask Do the values read clearly? Which hue changes are due to the light rather than a rule? | Các độ sáng tối có rõ không? Sắc nào thay đổi vì ánh sáng thay vì công thức?
 
 lesson lamplight bulb | Coloured light | Ánh sáng có màu
 goal Know what a thing looks like under a coloured lamp. | Biết đồ vật trông thế nào dưới đèn màu.
-learn lamps | A thing only throws back what the light brings. In orange light white turns orange, and blue turns almost black. | Vật chỉ dội lại những gì ánh sáng mang tới. Dưới ánh sáng cam, trắng thành cam, còn xanh dương gần như thành đen.
+learn lamps | The colour you see depends on the light spectrum, surface reflectance and your surroundings. A white object usually follows a coloured light; a blue object may become dark under orange-only light. | Màu nhìn thấy phụ thuộc phổ sáng, phản xạ bề mặt và môi trường. Vật trắng thường ngả màu theo đèn; vật xanh có thể tối dưới đèn chỉ có sắc cam.
 drill lit n=3 | Above: the things in white light. Below: how they look under this lamp. | Ở trên: đồ vật dưới ánh sáng trắng. Ở dưới: chúng trông thế nào dưới cái đèn này.
 drill lit n=4 rounds=2 back=1 | What does this lamp not bring along? | Cái đèn này thiếu màu gì?
-free colours=1 | A room at night: once with a warm lamp, once in the light of a screen. | Một căn phòng ban đêm: một lần với đèn ấm, một lần với ánh sáng màn hình.
+free colours=1 | Observe a coloured object under a white lamp, then a warm lamp or coloured screen. Paint the same three areas twice. Keep object and camera position unchanged. | Quan sát vật màu dưới đèn trắng, rồi đèn ấm hoặc màn hình màu. Vẽ lại ba vùng giống nhau. Giữ nguyên vị trí vật và góc nhìn.
 ask Did white things take on the colour of the light? | Đồ màu trắng có ngả theo màu của ánh sáng không?
 
 lesson fewcolours swatches | Few colours | Ít màu thôi
 goal Make a whole picture with three or four colours. | Vẽ cả bức tranh chỉ bằng ba, bốn màu.
-learn few | With few colours everything belongs together by itself. Many famous games live from four or five. | Ít màu thì mọi thứ tự ăn khớp với nhau. Nhiều game nổi tiếng chỉ sống nhờ bốn, năm màu.
+learn few | A limited palette can simplify decisions and unify a picture. Its success still depends on value, contrast and intentional placement. | Bảng màu giới hạn giúp dễ quyết định và thống nhất tranh. Kết quả vẫn phụ thuộc sáng tối, tương phản và cách đặt màu có chủ đích.
 drill hours m=fog,evening | Only five colours, and all belong together. Fill the large picture. | Chỉ năm màu, và màu nào cũng hợp nhau. Đổ vào hình lớn.
 free set=three | A landscape with only these three. Leave no white. | Một phong cảnh chỉ với ba màu này. Đừng chừa giấy trắng.
 ask Did you miss a colour? | Bạn có thấy thiếu màu nào không?
@@ -89,7 +89,7 @@ ask Does the eye find that place first? | Mắt có tới chỗ đó đầu tiê
 
 lesson families hues | Colours that get along | Màu nào hợp với màu nào
 goal Find partners for any colour. | Tìm bạn cho bất kỳ màu nào.
-learn friends | Neighbours on the ring are calm together. Opposites push each other. Whatever you choose: one colour leads, the others follow. | Các màu cạnh nhau trên vòng thì êm. Các màu đối diện thì đẩy nhau lên. Chọn cách nào cũng vậy: một màu dẫn, các màu khác theo.
+learn friends | Adjacent and complementary hues are useful starting relationships. Their effect depends on value, saturation, area and context. Try a dominant colour, then decide if it serves the design. | Sắc gần nhau và bổ túc là gợi ý khởi đầu. Hiệu quả còn tùy sáng tối, bão hòa, diện tích và bối cảnh. Thử một màu chủ đạo rồi xem có hợp thiết kế không.
 drill mix n=3 | Get the hand in first. | Khởi động tay trước đã.
 free colours=1 | Three little flags: neighbours, opposites, three corners. | Ba lá cờ nhỏ: màu cạnh nhau, màu đối diện, ba góc.
 ask Does one colour lead in each flag? | Mỗi lá cờ có một màu dẫn dắt không?
@@ -98,24 +98,24 @@ ask Does it stand out from the background? | Nó có nổi lên khỏi nền kh�
 
 lesson substance glass | Skin, leaves, gold | Da, lá, vàng
 goal Paint three stuffs that plain steps can't do. | Tô được ba chất liệu mà bậc màu thường không làm nổi.
-learn fleshes | Skin is reddest where light turns into shadow. Leaves glow when light shines through. Gold is no colour at all: it is brown and pale yellow, set hard against each other. | Da đỏ nhất ở chỗ sáng chuyển sang tối. Lá ánh lên khi có ánh sáng xuyên qua. Vàng kim thật ra không phải một màu: nó là nâu và vàng nhạt đặt gắt cạnh nhau.
-drill shade shape=ball n=5 c=skin show=1 demo=1 | Skin: light on top, reddish before the shadow. | Da: sáng ở trên, ửng đỏ trước khi vào bóng.
-drill shade shape=ball,drum n=5 c=gold stuff=metal show=1 | Gold: hard jumps from pale to brown. | Vàng kim: nhảy gắt từ nhạt sang nâu.
+learn fleshes | Skin colour varies with pigmentation, blood flow and lighting. Thin leaves may transmit light; polished gold reflects a yellow-biased environment. Study the actual subject instead of a universal palette. | Màu da thay đổi theo sắc tố, máu và ánh sáng. Lá mỏng có thể xuyên sáng; vàng bóng phản cảnh thiên vàng. Quan sát mẫu thật thay vì dùng một bảng màu chung.
+drill shade shape=ball n=5 c=skin show=1 demo=1 | In this stylized skin sample, study its warm transition; real skin tones vary. | Trong mẫu da cách điệu này, quan sát chuyển sắc ấm; da thật đa dạng.
+drill shade shape=ball,drum n=5 c=gold stuff=metal show=1 | Study the bright and dark reflections in this polished gold example. | Quan sát mảng phản chiếu sáng và tối của mẫu vàng bóng này.
 drill shade shape=ball,cone,drum n=5 c=leaf,skin,gold rounds=2 back=1 | From your head. | Tự nhớ mà tô.
-free colours=1 | A coin, a leaf and a cheek, side by side. | Một đồng xu, một chiếc lá và một cái má, đặt cạnh nhau.
-ask Can one tell which is which without lines? | Không cần nét viền có nhận ra cái nào là cái nào không?
+free colours=1 | Study your hand, a leaf facing a window and a metal coin. Paint three small swatches and identify how each surface interacts with light. | Quan sát bàn tay, lá trước cửa sổ và đồng xu. Vẽ ba bài nhỏ, nhận xét mỗi bề mặt tương tác với ánh sáng thế nào.
+ask Can I recognize each material from color, value and edge? | Mình phân biệt được từng chất liệu qua màu, tông và rìa không?
 
 lesson air layers | Air between things | Không khí ở giữa
 goal Push things into the distance with colour. | Đẩy đồ vật ra xa bằng màu.
-learn air | Air has a colour, too. The more of it lies in between, the more a thing takes on the colour of the sky: paler, colder, with less contrast. | Không khí cũng có màu. Càng nhiều không khí ở giữa, vật càng ngả theo màu trời: nhạt hơn, lạnh hơn, ít tương phản hơn.
+learn air | Atmospheric perspective often reduces distant contrast and shifts colours toward the intervening air's colour. Fog, dust, sunset and backlight can make distant layers warm or dark instead. | Viễn cảnh không khí thường giảm tương phản vật xa và ngả theo màu không khí giữa hai phía. Sương, bụi, hoàng hôn hoặc ngược sáng có thể làm lớp xa ấm hay tối.
 drill hours m=fog | The farther, the closer to the sky. | Càng xa càng gần với màu trời.
 drill hours m=fog,morning mix=1 | Now mix the five colours yourself. | Giờ tự pha cả năm màu.
 free colours=1 | Five rows of hills or houses, from your feet to the horizon. | Năm lớp đồi hoặc nhà, từ dưới chân tới chân trời.
-ask Is each row paler than the one before? | Mỗi lớp có nhạt hơn lớp trước không?
+ask Does the distant contrast soften in your chosen atmosphere? Compare with the reference. | Trong không khí bạn chọn, tương phản ở xa có dịu đi không? So lại với mẫu.
 
 lesson daytime sunset | Morning, noon, night | Sáng, trưa, đêm
 goal Change the hour of a scene by colour alone. | Chỉ bằng màu mà đổi được giờ của một cảnh.
-learn hours | Only the light has changed, not the place. Low sun: warm light, violet shadow. Night: blue, with little contrast. | Chỉ có ánh sáng thay đổi, nơi chốn thì không. Mặt trời thấp: sáng ấm, bóng tím. Ban đêm: xanh, ít tương phản.
+learn hours | The same place changes with light direction, intensity and colour. Low sun often looks warm; night lighting depends on available sources. These sample palettes are examples only. | Một cảnh thay đổi theo hướng, cường độ và màu sáng. Nắng thấp thường ấm; đêm phụ thuộc nguồn còn lại. Bảng màu trong bài chỉ là ví dụ.
 drill hours m=evening | Evening. | Chiều tà.
 drill hours m=night,noon mix=1 | Mix it yourself: sky first, then the others beside it. | Tự pha: màu trời trước, rồi các màu khác so theo nó.
 drill hours m=morning,noon,evening,night mix=1 rounds=2 back=1 | One more hour. | Thêm một giờ khác.
@@ -124,46 +124,46 @@ ask Would someone else guess the hours? | Người khác có đoán được gi�
 
 lesson nightlight night | Night is not black | Đêm không đen
 goal Paint a night that one can still see in. | Vẽ đêm mà vẫn nhìn thấy được.
-learn hours | In the dark, things lose their strength of colour first. What is left is blue and close together. One warm lamp then does all the work. | Trong bóng tối, vật mất độ rực trước tiên. Còn lại là màu xanh, độ sáng sát nhau. Khi đó một ngọn đèn ấm là đủ làm nên tất cả.
-drill hours m=night mix=1 | Mix the night. Not one black. | Pha màu đêm. Không dùng màu đen nào.
+learn hours | Low light can reduce colour perception; night is not automatically blue. A lamp, moonlight, neon or local reflections can dominate different scenes. | Ánh sáng yếu có thể làm giảm cảm nhận màu; đêm không mặc định xanh. Đèn, trăng, neon hoặc phản chiếu có thể chi phối từng cảnh.
+drill hours m=night mix=1 | Match this night-study palette while preserving readable silhouettes. | Pha theo bảng màu đêm mẫu, giữ dáng rõ.
 drill lit n=3 | Under a coloured lamp once more. | Thêm một lần dưới đèn màu.
 free set=cold | A forest at night with these five. Then switch to one warm light: take the lightest and leave the rest dark. | Khu rừng ban đêm với năm màu này. Rồi cho một chỗ sáng duy nhất: dùng màu nhạt nhất, còn lại để tối.
 ask Can one still see shapes in the dark part? | Trong phần tối có còn thấy hình dáng không?
 
 lesson outfits m-mushroom | Colours of a character | Màu của một nhân vật
 goal Dress a character so that its parts stay clear. | Phối màu cho nhân vật để các phần tách bạch.
-learn outfit | Small on the screen, only light and dark keep the parts apart. Then give one part a colour that is its sign. | Khi nhỏ trên màn hình, chỉ có sáng tối mới tách được các phần. Rồi cho một phần một màu làm dấu hiệu riêng.
+learn outfit | At small scale, value separation, silhouette and colour cues support readability. Distinguish roles using intentional symbols and contrast, not stereotypes about colours. | Khi hình nhỏ, tách sáng tối, dáng và dấu hiệu màu giúp nhận ra. Phân biệt vai trò bằng biểu tượng, tương phản có chủ đích, không gán định kiến cho màu.
 drill choose q=dark hard=1.2 | First sharpen the eye: which one is darker? | Mài mắt trước: màu nào tối hơn?
 free colours=1 form=mushroom | Three versions of one creature. Head and body must differ in lightness. | Ba phiên bản của một sinh vật. Đầu và thân phải khác nhau về độ sáng.
 ask Are the parts clear without colour? | Bỏ màu đi các phần có còn tách bạch không?
-free colours=1 form=robot | A friend and an enemy from the same form. Only the colours say who is who. | Một bạn và một thù từ cùng một hình. Chỉ màu sắc cho biết ai là ai.
-ask Would a player know at once whom to run from? | Người chơi có biết ngay phải chạy khỏi ai không?
+free colours=1 form=robot | Two characters from the same form: invent two roles and use a clear colour cue for each. Do not rely on red meaning danger or green meaning safe. | Hai nhân vật cùng khối: tự chọn hai vai trò, dùng dấu hiệu màu riêng. Đừng mặc định đỏ là nguy hiểm hoặc xanh là an toàn.
+ask Can someone identify the two roles from your intended visual cues? | Người khác có phân biệt hai vai trò theo dấu hiệu bạn thiết kế không?
 
 lesson borrow sunset | Borrow a palette | Mượn bảng màu
 goal Take the colours out of a picture you love. | Lấy bảng màu từ một bức hình bạn thích.
-learn few | Pick five colours from a photo or a painting: the lightest, the darkest, the largest, and two that sit beside each other. Measure, don't guess: photos are greyer than you think. | Lấy năm màu từ một tấm ảnh hoặc bức tranh: màu sáng nhất, tối nhất, chiếm nhiều chỗ nhất, và hai màu nằm cạnh nhau. Hãy lấy đúng chứ đừng đoán: ảnh xám hơn bạn tưởng.
+learn few | Pick dominant, lightest, darkest and accent colours from a painting or reference photo. Estimate first, then compare sampled colours. Apply the relationships to another subject. | Chọn màu chủ đạo, sáng nhất, tối nhất và điểm nhấn từ tranh hoặc ảnh mẫu. Ước lượng rồi so màu lấy mẫu. Áp dụng quan hệ màu vào chủ thể khác.
 drill mix n=4 | Guess first, then compare. | Đoán trước, rồi so.
-free colours=1 | Look at a photo beside this window, or put one beside the canvas in Smock with R. Mix its five colours here. | Mở một tấm ảnh cạnh cửa sổ này, hoặc trong Smock bấm R để đặt ảnh cạnh tranh. Pha năm màu của nó ở đây.
+free colours=1 | Mix five colours from the supplied painting or your own photo. | Pha năm màu từ tranh mẫu hoặc ảnh riêng.
 ask Which of the five surprised you? | Trong năm màu, màu nào làm bạn bất ngờ?
-free colours=1 | Now something of your own with those five colours. | Giờ vẽ một thứ của bạn bằng năm màu đó.
-ask Does it feel like the photo? | Nó có gợi cảm giác của tấm ảnh không?
+free colours=1 | Choose Hide reference. Paint a different subject with the five-colour palette, changing the area and placement for your design. | Chọn Ẩn mẫu. Vẽ chủ thể khác bằng bảng năm màu, đổi diện tích và cách đặt màu theo thiết kế.
+ask Which relationships survived the transfer: value grouping, temperature, saturation or accent? | Quan hệ nào giữ được khi chuyển mẫu: nhóm sáng tối, nóng lạnh, bão hòa hay điểm nhấn?
 
 lesson slimecolour m-slime | One creature, fully painted | Một sinh vật tô hoàn chỉnh
 goal Paint a creature from flat colour to finished light. | Tô một sinh vật từ màu phẳng tới ánh sáng hoàn chỉnh.
-learn fleshes | The order saves you: flat colours, then the shadow side, then the light side, then soft and hard edges, the highlight last. | Thứ tự giúp bạn đỡ rối: màu phẳng, rồi phía tối, rồi phía sáng, rồi mép mềm và mép cứng, cuối cùng là đốm sáng.
+learn fleshes | One workflow: block the large colours and value groups, refine edges and reflections, then detail. Use only as many layers as help you revise. | Một quy trình: đặt mảng màu lớn và nhóm sáng tối, chỉnh mép và phản xạ, rồi chi tiết. Dùng số lớp vừa đủ để dễ sửa.
 drill shade shape=slime n=5 c=slime,berry,sea soft=1 show=1 demo=1 | The body first. Blend along the borders. | Thân trước. Hòa dọc theo đường ranh.
 drill shade shape=slime,mushroom n=5 c=slime,berry,sea,cloth | Now without the model. | Giờ không có mẫu.
 free colours=1 form=slime | Your own slime: body, eyes, mouth, one highlight, the shadow on the ground. | Con slime của bạn: thân, mắt, miệng, một đốm sáng, bóng trên đất.
 ask Does it look soft? | Nhìn nó có mềm không?
-ask Would you want it in your game? | Bạn có muốn nó trong game của mình không?
+ask What would you change if the creature were matte rather than shiny? | Nếu sinh vật có bề mặt mờ thay vì bóng, bạn sẽ sửa gì?
 
 lesson smallscene ballshadow | A small scene in colour | Một cảnh nhỏ có màu
 goal Bring lines, forms, space, light and colour together. | Gộp nét, khối, không gian, ánh sáng và màu lại với nhau.
-learn hours | This closes the stage. First light and dark, then colour. Take a scene from the last stage if you like it. | Đây là bài khép lại chặng này. Sáng tối trước, màu sau. Nếu thích thì lấy lại cảnh ở chặng trước.
-free tones=3 | Three tiny plans in three greys. | Ba kế hoạch tí hon bằng ba độ xám.
+learn hours | Plan value first, then colour relationships. Choose a real scene or invented setting and produce small alternatives before polishing. | Lên nhóm sáng tối trước, rồi chọn quan hệ màu. Chọn cảnh thật hoặc tưởng tượng, thử phác nhỏ trước khi hoàn thiện.
+free tones=3 | Use a photo you took or a real scene as a reference. Make three small plans in three values; change the focal point once. | Dùng ảnh tự chụp hoặc cảnh thật làm mẫu. Vẽ ba phác nhỏ bằng ba độ, đổi điểm nhấn một lần.
 ask Is one of them clear at once? | Có cái nào nhìn phát rõ ngay không?
 free colours=1 | The same plan three times in small, with three moods in colour. | Kế hoạch đó, ba lần cỡ nhỏ, ba không khí màu khác nhau.
 ask Which one tells the story best? | Cái nào kể chuyện hay nhất?
 free colours=1 | Now large, with everything you have. Check it without colour now and then. Then "Colour it in Smock" for the fine work. | Giờ vẽ to, dùng hết những gì bạn có. Thỉnh thoảng xem thử không màu. Rồi "Tô màu trong Smock" để làm kỹ.
 ask Does one place lead the eye? | Có một chỗ dẫn mắt không?
-ask Does everything stand in the same light? | Mọi thứ có cùng chung một ánh sáng không?
+ask Compare to your reference or intended lighting. What is one specific improvement for the next study? | So với mẫu hoặc chủ đích chiếu sáng. Bạn muốn cải thiện cụ thể điều gì ở bài tiếp theo?

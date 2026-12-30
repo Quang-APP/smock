@@ -30,6 +30,24 @@ pub struct Lesson { pub id: &'static str, pub stage: usize, pub name: Two, pub g
 pub struct Stage { pub name: Two, pub goal: Two, pub end: Two, /// What later lessons will be about, while they are not there yet.
     pub soon: Vec<Two> }
 pub struct Plan { pub stages: Vec<Stage>, pub lessons: Vec<Lesson> }
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Track { Fundamentals, Tools, Game }
+impl Lesson {
+    pub fn track(&self) -> Track {
+        match self.id {
+            "groupmask" | "softtransition" | "colourwithoutloss" => Track::Tools,
+            "gameview" => Track::Game,
+            _ if self.stage == 6 => Track::Game,
+            _ => Track::Fundamentals,
+        }
+    }
+}
+pub fn next_in_track(i: usize) -> Option<usize> {
+    let p = plan();
+    let track = p.lessons.get(i)?.track();
+    (i + 1..p.lessons.len()).find(|&j| !p.lessons[j].steps.is_empty() && p.lessons[j].track() == track)
+}
+
 
 pub fn plan() -> &'static Plan { static P: OnceLock<Plan> = OnceLock::new(); P.get_or_init(|| read(&[include_str!("stage1.txt"), include_str!("stage2.txt"), include_str!("stage3.txt"), include_str!("stage4.txt"), include_str!("stage5.txt"), include_str!("stage6.txt"), include_str!("stage7.txt"), include_str!("later.txt")])) }
 fn two(s: &'static str) -> Two { match s.split_once(" | ") { Some((a, b)) => Two(a.trim(), b.trim()), None => Two(s.trim(), s.trim()) } }
@@ -69,6 +87,22 @@ fn read(files: &[&'static str]) -> Plan {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test] fn optional_tracks_do_not_block_the_core() {
+        let p = plan();
+        assert_eq!(p.lessons.len(), 137);
+        assert_eq!(p.lessons.iter().filter(|l| l.track() == Track::Tools).count(), 3);
+        assert_eq!(p.lessons.iter().filter(|l| l.track() == Track::Game).count(), 16);
+        assert_eq!(p.lessons.iter().filter(|l| l.track() == Track::Fundamentals).count(), 118);
+        for track in [Track::Fundamentals, Track::Tools, Track::Game] {
+            let mut i = p.lessons.iter().position(|l| l.track() == track).unwrap();
+            let mut n = 1;
+            while let Some(j) = next_in_track(i) {
+                assert!(j > i && p.lessons[j].track() == track);
+                i = j; n += 1;
+            }
+            assert_eq!(n, p.lessons.iter().filter(|l| l.track() == track).count());
+        }
+    }
     #[test] fn no_lesson_shares_its_name() { let mut v: Vec<_> = plan().lessons.iter().filter(|l| !l.steps.is_empty()).map(|l| l.id).collect(); let n = v.len(); v.sort(); v.dedup(); assert_eq!(v.len(), n); }
     #[test] fn every_word_is_there_twice() {
         let p = plan(); let mut ids: Vec<&str> = vec![];

@@ -3,92 +3,92 @@ aim Draw people and creatures that stand, move and feel. | Vẽ người và sin
 end a character of your own with poses, feelings and colours | nhân vật của riêng bạn, có dáng, có cảm xúc, có màu
 
 lesson inheads stack | Measured in heads | Đo bằng cái đầu
-goal Give any figure believable lengths. | Cho nhân vật nào cũng có tỉ lệ hợp lý.
-learn ruler | The head is the ruler. A grown-up is about seven and a half heads tall, and the legs are half of that. Fewer heads make a figure younger and cuter. | Cái đầu là cây thước. Người lớn cao khoảng bảy đầu rưỡi, riêng chân đã chiếm một nửa. Càng ít đầu thì nhân vật càng trẻ con, càng dễ thương.
+goal Use head-length and landmarks to compare figure proportions. | Dùng chiều dài đầu và mốc cơ thể để so tỉ lệ người.
+learn ruler | Head lengths are a comparative measuring tool, not a rule. This adult model is about 7.5 heads tall; real bodies vary by age, build and foreshortening. | Chiều dài đầu là đơn vị so sánh, không phải quy luật. Mẫu người lớn này cao khoảng 7 đầu rưỡi; người thật khác nhau theo tuổi, dáng và góc nhìn.
 drill heads tall=7.5,7.5 demo=1 help=over | A grown-up. Mark three heights: the shoulders, the hips where the legs begin, the knees. | Người lớn. Đánh dấu ba độ cao: vai, hông (chỗ chân bắt đầu), đầu gối.
-drill heads tall=7.5,7.5,7.5 | On your own. The hips lie halfway, the knees halfway between hips and ground. | Tự làm. Hông nằm chính giữa, đầu gối nằm giữa hông và mặt đất.
-drill heads tall=2.5,3.5,5,7.5 rounds=2 back=1 | Now a small game figure, a child, a teenager and a grown-up. The smaller, the shorter the legs. | Giờ là nhân vật game tí hon, em bé, thiếu niên và người lớn. Càng nhỏ thì chân càng ngắn.
-free form=doll7.5 | Three simple figures side by side: two heads tall, four heads tall, seven and a half. Only a head and a few lines each. | Ba hình người đơn giản đứng cạnh nhau: cao hai đầu, bốn đầu, bảy đầu rưỡi. Mỗi người chỉ một cái đầu và vài nét.
-ask Do the legs of the tall one take up half of it? | Chân của người cao có chiếm một nửa không?
-ask Does the small one look like a child and not like a shrunken adult? | Người nhỏ nhìn có ra trẻ con, hay chỉ như người lớn bị thu nhỏ?
+drill heads tall=7.5,7.5,7.5 | Measure the hips and knees against this model's head-length guide. | So vị trí hông và gối với đơn vị chiều dài đầu của mẫu.
+drill heads tall=2.5,3.5,5,7.5 rounds=2 back=1 | Compare these stylized proportions. Real ages and body types do not share a fixed ratio. | So các tỉ lệ cách điệu này. Tuổi và dáng người thật không theo một tỉ lệ cố định.
+free form=doll7.5 | Use your own reference photos or observe three clothed people standing. Mark head lengths and compare shoulders, pelvis, knees and height. Draw each with simple shapes; respect individual proportions. | Dùng ảnh của bạn hoặc quan sát ba người mặc đồ đang đứng. Đo chiều dài đầu, so vai, chậu hông, gối và chiều cao. Dựng hình đơn giản, giữ tỉ lệ riêng.
+ask How do those three figures differ? Check one ratio against the photos. | Ba người khác nhau thế nào? So một tỉ lệ với ảnh mẫu.
+ask Which visible features helped you separate the three individual body types? | Đặc điểm nhìn thấy nào giúp bạn phân biệt ba dáng người?
 
 lesson poseline bow | The line through a pose | Đường xuyên qua dáng
 goal Catch what a body does with one single stroke. | Bắt được cơ thể đang làm gì chỉ bằng một nét.
-learn action | Before any detail there is one swing, from the head through the back into the leg that carries. It holds the whole feeling of the pose. | Trước mọi chi tiết luôn có một nét vung, từ đầu qua lưng xuống cái chân chịu lực. Cả cảm giác của dáng nằm trong nét đó.
+learn action | Find a main flow or rhythm that communicates the action. It may follow the torso or supporting leg, or several linked rhythms. Do not force every pose into one curve. | Tìm dòng chuyển động chính diễn đạt hành động. Nó có thể theo thân hoặc chân trụ, hoặc nhiều nhịp liên kết. Đừng ép mọi dáng vào một đường cong.
 drill action demo=1 help=over | One quick swing beside each figure. From the shoulder, as in the first stage. | Bên cạnh mỗi người, một nét vung nhanh. Vẽ từ vai, như ở chặng một.
 drill action help=dots | Look at the back first: which way does it bend? | Nhìn cái lưng trước: nó cong về phía nào?
 drill action rounds=3 back=1 | Now without help. Rather one clear bend than three small ones. | Giờ không có gợi ý. Thà một đường cong rõ còn hơn ba khúc cong vụn.
-free poses=20 n=8 | Eight poses, twenty seconds each. Only this one line and a small round for the head. | Tám dáng, mỗi dáng hai mươi giây. Chỉ một nét này và một vòng nhỏ làm đầu.
-ask Can you still tell which line was which pose? | Nhìn lại từng nét, bạn còn nhận ra nó là dáng nào không?
+free poses=20 n=8 | Use the sample poses for eight quick gestures, then do eight more from your own mirror pose or paused video of a person. Focus on direction before detail. | Tập tám ký họa nhanh từ mẫu, rồi tám dáng từ gương hoặc video người đã dừng. Ưu tiên hướng chuyển động trước chi tiết.
+ask Can I recognize the movement from the gesture alone? | Chỉ nhìn nét gesture có nhận ra chuyển động không?
 
 lesson twelvelines stick | A pose in twelve lines | Bắt dáng bằng mười hai nét
 goal Set down any pose so that a body can be built on it. | Đặt được dáng bất kỳ để dựng cơ thể lên trên.
-learn bones | Around the first swing come the head, the shoulders, the hips and the limbs. No body yet, only where everything is. | Quanh nét vung đầu tiên là cái đầu, đường vai, đường hông, rồi tay chân. Chưa có thân hình, chỉ mới biết cái gì nằm ở đâu.
+learn bones | Place the head, shoulders, ribcage, pelvis and limb landmarks around the gesture. Compare angles, lengths, overlaps and negative shapes before detail. | Đặt đầu, vai, lồng ngực, chậu hông và mốc tay chân quanh dòng chuyển động. So góc, độ dài, phần chồng và khoảng trống trước chi tiết.
 drill bones pose=stand,walk,contra demo=1 | Watch the order: head, spine, shoulders, hips, legs, arms. Then draw it on the right half. | Xem thứ tự: đầu, sống lưng, vai, hông, chân, tay. Rồi vẽ ở nửa bên phải.
 drill bones pose=contra,hero,point,think | Compare: how far does the elbow stand out? What lies right under the shoulder? | So sánh: khuỷu tay chìa ra bao xa? Ngay dưới vai là cái gì?
 drill bones pose=walk,throw,kick,reach,cheer rounds=2 back=1 | More movement now. Shapes between arm and body help: is that gap a triangle? | Giờ dáng động hơn. Hãy nhìn khoảng trống giữa tay và thân: nó có phải hình tam giác không?
-free poses=60 n=6 | Six poses, one minute each. The swing first, then the other lines. | Sáu dáng, mỗi dáng một phút. Nét vung trước, rồi tới các nét khác.
-ask Did you draw the swing first every time? | Lần nào bạn cũng vẽ nét vung trước chứ?
+free poses=60 n=6 | Draw six one-minute sample poses, then choose a personal photo of a clothed figure. Mark the shoulder tips, elbows, pelvis and knees. Compare the negative spaces. | Vẽ sáu dáng mẫu mỗi dáng một phút, rồi dùng ảnh cá nhân người mặc đồ. Đánh dấu mỏm vai, khuỷu, chậu hông và gối. So khoảng trống.
+ask Which landmark or negative space made your second attempt more accurate? | Mốc cơ thể hay khoảng trống nào giúp lần vẽ thứ hai chính xác hơn?
 
 lesson tiltlines tilts | Shoulders against hips | Vai nghiêng ngược hông
 goal Make a standing figure look alive. | Làm cho người đang đứng trông có sức sống.
-learn contra | Whoever stands at ease puts the weight on one leg. On that side the hip goes up, and the shoulder comes down to meet it. Sculptors have used this for more than two thousand years. | Ai đứng thoải mái cũng dồn sức lên một chân. Bên đó hông nhô lên, còn vai hạ xuống. Dân điêu khắc đã dùng điều này hơn hai nghìn năm.
+learn contra | A relaxed stance often shifts weight to one leg, creating opposing shoulder and pelvis tilts. Other poses differ. Observe which foot supports weight and where the pelvis tilts. | Dáng đứng thư giãn thường dồn trọng lượng vào một chân, khiến vai và chậu hông nghiêng đối nhau. Dáng khác có thể không vậy. Quan sát chân trụ và hướng nghiêng chậu hông.
 drill tilt on=1 pose=contra,think,hero help=over demo=1 | On each figure two lines: through both shoulders, and through both hips. | Trên mỗi người kẻ hai đường: qua hai vai, và qua hai bên hông.
 drill tilt on=1 pose=contra,think,throw,reach,cheer rounds=2 back=1 | On your own. Hold the pen against the joints first, then draw. | Tự làm. Áp cây bút ngang hai khớp trước, rồi mới kẻ.
-drill bones pose=contra,think,throw,cheer rounds=2 | Now the whole pose. Exaggerate the two tilts a little, that never hurts. | Giờ cả dáng. Cứ cho hai đường nghiêng quá lên một chút, không hại gì.
+drill bones pose=contra,think,throw,cheer rounds=2 | Try the observed tilts first; exaggerate only if it clarifies the gesture. | Tập góc nghiêng quan sát được trước; chỉ phóng đại nếu giúp dáng dễ hiểu.
 free poses=60 n=6 pose=contra,think,throw,reach,cheer,point | Six poses. Draw the two tilts first this time, then the rest. | Sáu dáng. Lần này vẽ hai đường nghiêng trước, rồi tới phần còn lại.
-ask Do shoulders and hips lean against each other? | Vai và hông có nghiêng ngược nhau không?
+ask Do shoulder and pelvis angles match the pose, even if not opposite? | Góc vai và chậu hông có hợp dáng, kể cả khi không ngược nhau không?
 
 lesson standfirm plumb | Standing without falling | Đứng mà không ngã
 goal See why a figure falls over, and set it right. | Thấy vì sao nhân vật bị ngã, và sửa lại được.
-learn balance | Every body has a middle where its weight sits, about behind the navel. Drop a line from there. If it lands between the feet, the figure stands. | Cơ thể nào cũng có một điểm giữa chứa sức nặng, khoảng sau rốn. Thả một đường thẳng từ đó xuống. Rơi vào giữa hai chân thì đứng vững.
+learn balance | For a standing still figure, the vertical projection of its combined centre of mass should fall within the available support area. A bag, lean or one-foot stance shifts this; motion changes the rule. | Với người đứng yên, hình chiếu dọc của trọng tâm chung nên nằm trong vùng chân đỡ. Túi nặng, nghiêng người hoặc đứng một chân làm đổi trọng tâm; chuyển động lại khác.
 drill choose q=stands | One of the two is about to fall. Tap the one that stands. | Một trong hai người sắp ngã. Chạm vào người đứng vững.
 drill plumb pose=contra,think,walk,kick,push,sneak | Tap the ground right where the weight comes down. | Chạm vào đúng chỗ trên mặt đất mà sức nặng rơi xuống.
 drill choose q=stands rounds=3 back=1 | Quickly now. Trust your first look. | Nhanh hơn nào. Tin vào cái nhìn đầu tiên.
 drill plumb rounds=2 | Arms count too. An arm stretched out pulls the middle after it. | Tay cũng có trọng lượng. Tay duỗi ra đâu thì điểm giữa bị kéo theo đó.
-free | Someone carrying a heavy bag, someone pulling a rope, someone on one leg. Lines only, but nobody may fall. | Một người xách túi nặng, một người kéo dây, một người đứng một chân. Chỉ nét thôi, nhưng không ai được ngã.
-ask Does the one with the bag lean to the other side? | Người xách túi có nghiêng người sang phía bên kia không?
+free | Pose safely with a bag, then with one foot raised. Observe the supporting foot and body lean in a mirror. Sketch both and estimate the support area. | Đứng an toàn khi xách túi, rồi nhấc một chân. Quan sát chân trụ và độ nghiêng qua gương. Phác cả hai, ước lượng vùng đỡ.
+ask How does the stance keep its weight over the support area? | Dáng đứng giữ trọng tâm trong vùng đỡ bằng cách nào?
 
 lesson moving runner | Bodies on the move | Cơ thể đang chuyển động
 goal Show speed and force in a still picture. | Cho thấy tốc độ và sức mạnh trong một hình đứng yên.
-learn running | In a run the body falls forward and catches itself with every step. Arms swing against the legs. In the air all of it is stretched, on the ground it is folded. | Khi chạy, cơ thể luôn đổ về trước và tự đỡ mình ở mỗi bước. Tay vung ngược với chân. Trên không thì duỗi ra, chạm đất thì gập lại.
-drill action pose=run,jump,throw,kick,push,cheer n=4 | The line of force. In a jump or a throw the whole body is one bow. | Đường của lực. Khi nhảy hay ném, cả người là một cánh cung.
+learn running | Running alternates contact and flight. Arm and leg swings often oppose each other, but pose varies with speed, intent and moment. Observe the movement sequence. | Chạy luân phiên lúc chạm đất và lúc bay. Tay chân thường vung đối nhau, nhưng dáng thay đổi theo tốc độ, mục đích và thời điểm. Quan sát cả chuỗi chuyển động.
+drill action pose=run,jump,throw,kick,push,cheer n=4 | Find the dominant action rhythm for each pose; not every body forms a bow. | Tìm nhịp hành động chính của từng dáng; không phải cơ thể nào cũng uốn cung.
 drill bones pose=run,jump yaw=1.2 demo=1 | From the side now. What points at you becomes short. | Giờ nhìn từ bên. Phần nào chĩa về phía bạn thì trông ngắn đi.
-drill bones pose=run,jump,push,sneak,kick yaw=1.2 rounds=2 back=1 | Which arm is in front, which leg? They are never on the same side. | Tay nào ở trước, chân nào ở trước? Không bao giờ cùng một bên.
-free poses=30 n=8 pose=run,jump,throw,kick,push,sneak,reach,cheer | Eight poses in motion, thirty seconds each. Push them further than what you see. | Tám dáng đang động, mỗi dáng ba mươi giây. Hãy đẩy dáng mạnh hơn cả cái bạn thấy.
-ask Is there one that could make you hear a sound? | Có dáng nào nhìn vào mà như nghe thấy tiếng động không?
+drill bones pose=run,jump,push,sneak,kick yaw=1.2 rounds=2 back=1 | Compare the front and back limbs in the actual pose. Exaggerate only after observation. | So tay chân phía trước và sau trong dáng mẫu. Chỉ phóng đại sau khi quan sát.
+free poses=30 n=8 pose=run,jump,throw,kick,push,sneak,reach,cheer | Study eight quick poses, then pause a personal video at contact, passing and airborne moments. Make three fresh sketches, keeping the observed timing and support clues. | Tập tám dáng nhanh, rồi dừng video cá nhân ở lúc chạm đất, bước qua và bay. Phác ba hình mới, giữ dấu hiệu thời điểm và chân trụ.
+ask Could a viewer read the action direction and which limb supports the weight? | Người xem có nhận ra hướng hành động và chi đang chịu lực không?
 
 lesson trunk boxes2 | The trunk: two boxes | Thân mình: hai cái hộp
 goal Make a body that can bend and twist. | Vẽ được thân mình biết cúi, biết xoay.
-learn torso | Ribs and hips are hard, the waist between them is soft. So the trunk is two boxes on a bent stick. Where they come close, skin folds. On the other side it stretches. | Lồng ngực và hông thì cứng, phần eo ở giữa thì mềm. Vậy thân mình là hai cái hộp trên một cây que cong. Bên nào hai hộp sát nhau thì da gấp lại, bên kia căng ra.
-drill form shape=torso demo=1 | The upper box first, then the lower one, leaning the other way. | Hộp trên trước, rồi hộp dưới, nghiêng ngược lại.
+learn torso | The rib cage and pelvis are sturdy masses linked by a flexible waist. Use boxes or ovals to show tilt, rotation, compression and stretch. | Lồng ngực và chậu hông là hai khối chắc nối bằng eo linh hoạt. Dùng hộp hoặc bầu dục để diễn tả nghiêng, xoay, nén và giãn.
+drill form shape=torso demo=1 | Upper box first, then lower; match their actual angles. | Dựng hộp trên rồi hộp dưới; so góc thật của hai khối.
 drill form shape=torso | Every edge follows one of three directions, as in the second stage. | Mỗi cạnh đi theo một trong ba hướng, như ở chặng hai.
 drill form shape=torso turn=1 rounds=2 back=1 | Turn it, then draw. Which box shows its top? | Xoay nó rồi vẽ. Hộp nào lộ mặt trên?
-free poses=90 n=4 | Four poses. Only the two boxes and the line between them. | Bốn dáng. Chỉ hai cái hộp và đường nối giữa chúng.
-ask Can you see in each one which way the chest looks? | Ở từng dáng, bạn có thấy ngực đang hướng về đâu không?
+free | Use a mirror or your own photo of a twist and a lean. Draw ribcage and pelvis, mark the centerlines and the side that compresses. Compare the two poses. | Dùng gương hoặc ảnh của mình khi xoắn và nghiêng thân. Vẽ lồng ngực, chậu, đánh dấu đường giữa và bên bị nén. So hai dáng.
+ask Can I read ribcage and pelvis orientation without contours? | Không viền vẫn đọc được hướng lồng ngực và chậu không?
 
 lesson limbs limb | Arms and legs with thickness | Tay chân có độ dày
 goal Turn lines into limbs. | Biến nét thành tay chân.
-learn turn shape=arm | An arm is two drums with a ball between them. Each drum gets thinner towards the end. The ring at the end tells whether it comes towards you or goes away. | Cánh tay là hai khối trụ với một quả cầu ở giữa. Mỗi khối thon dần về cuối. Vòng tròn ở đầu cho biết nó đang chĩa về phía bạn hay ra xa.
+learn turn shape=arm | Cylinders are one starting simplification. Find shoulder, elbow and wrist landmarks; compare cross-sections and overlaps to show volume and foreshortening. | Trụ là một cách giản lược khởi đầu. Tìm mốc vai, khuỷu, cổ tay; so tiết diện và phần chồng để thể hiện khối, thu ngắn phối cảnh.
 drill form shape=arm demo=1 | The middle line, the rings, then the sides. | Đường giữa, các vòng tròn, rồi hai cạnh bên.
 drill form shape=arm | Where one drum lies in front, it covers the other. | Khối nào nằm trước thì che khối kia.
 drill form shape=arm turn=1 rounds=2 back=1 | Turn it until the forearm points at you. That is the hard case, and it is worth it. | Xoay cho tới khi cẳng tay chĩa thẳng về phía bạn. Đây là ca khó, nhưng đáng công.
-free poses=90 n=4 | Lines first, then drums around arms and legs. | Nét trước, rồi bọc khối trụ quanh tay và chân.
-ask Do the rings show which way each limb points? | Các vòng tròn có cho thấy tay chân đang chỉ về đâu không?
+free poses=90 n=4 | Draw four sample poses, then study your forearm in a mirror from the side and pointing towards you. Mark elbow and wrist and compare the apparent lengths. | Vẽ bốn dáng mẫu, rồi quan sát cẳng tay trong gương từ bên cạnh và khi hướng về mắt. Đánh dấu khuỷu, cổ tay, so độ dài nhìn thấy.
+ask Do the rings and joint landmarks show the limb orientation? | Các vòng và mốc khớp có cho thấy hướng tay chân không?
 
 lesson wholebody doll | From lines to a body | Từ nét tới thân hình
 goal Build a whole figure in any pose. | Dựng trọn một hình người ở dáng bất kỳ.
-learn dress | Three layers, always in this order: the swing, the lines, the forms. Press lightly for the first two. | Ba lớp, luôn theo thứ tự này: nét vung, các nét khung, rồi hình khối. Hai lớp đầu vẽ thật nhẹ tay.
+learn dress | A useful order is gesture, construction and contour; overlap or revisit those steps when needed. Begin lightly to keep corrections easy. | Một thứ tự hữu ích là dòng chuyển động, dựng khối và đường bao; có thể đan xen hoặc quay lại khi cần. Vẽ nhẹ lúc đầu để dễ sửa.
 drill bones rounds=2 | Warm up: catch the pose. | Khởi động: bắt dáng.
 free poses=240 n=2 pose=contra,think,hero,reach,point | Two poses, four minutes each. Eggs for head, chest and hips, drums for the limbs, wedges for the feet. | Hai dáng, mỗi dáng bốn phút. Hình trứng cho đầu, ngực, hông, khối trụ cho tay chân, hình nêm cho bàn chân.
 ask Does it stand, or does it float? | Nhân vật đang đứng hay đang lơ lửng?
-ask Are both arms equally long? | Hai tay có dài bằng nhau không?
+ask Do the limb proportions and apparent lengths match the view, including foreshortening? | Tỉ lệ và độ dài nhìn thấy của tay chân có hợp góc nhìn, kể cả thu ngắn phối cảnh không?
 free poses=180 n=4 pose=walk,run,throw,kick,carry,push,sneak | Four in motion, three minutes each. What lies in front covers what is behind. | Bốn dáng đang động, mỗi dáng ba phút. Phần nằm trước che phần nằm sau.
 ask Could somebody else name the pose at once? | Người khác nhìn vào có gọi tên được dáng đó ngay không?
 
 lesson headball headball | The head is a ball | Cái đầu là quả cầu
 goal Build a head that has a front, sides and a jaw. | Dựng được cái đầu có mặt trước, hai bên và hàm.
-learn headbuild | A ball, cut flat at both sides. The jaw hangs from the front half. The brow line runs around the middle of the ball, and a second line runs down the middle of the face. | Một quả cầu, hai bên cắt dẹt. Hàm treo ở nửa phía trước. Đường lông mày chạy ngang giữa quả cầu, đường thứ hai chạy dọc giữa khuôn mặt.
+learn headbuild | A sphere with simplified side planes and a jaw can help construct the head. Wrap the brow and centreline around the volume. Individual skull and jaw shapes vary. | Quả cầu với hai mặt bên giản lược và hàm giúp dựng đầu. Cho đường mày và trục giữa ôm quanh khối. Sọ và hàm mỗi người có thể khác.
 drill form shape=head demo=1 | The round first, then the flat side, the jaw, and at last the two lines. | Vòng tròn trước, rồi mặt dẹt bên hông, hàm, cuối cùng là hai đường.
 drill form shape=head | The flat side is an oval. The narrower it is, the more the head looks at you. | Mặt dẹt là một hình bầu dục. Nó càng hẹp thì cái đầu càng nhìn về phía bạn.
 drill form shape=head rounds=2 back=1 | The jaw begins under the middle of the flat side, not at its front edge. | Hàm bắt đầu từ dưới giữa mặt dẹt, không phải từ mép trước.
@@ -97,40 +97,40 @@ ask Are they four different people? | Bốn cái đầu có ra bốn người kh
 
 lesson headaim headaim | Where the head looks | Cái đầu đang nhìn đi đâu
 goal Draw a head looking up, down and to the side. | Vẽ cái đầu nhìn lên, nhìn xuống, nhìn sang bên.
-learn turn shape=head | Turn it yourself. When the head looks up, the brow line bends upwards and the jaw grows. When it looks down, the line bends down and the skull grows. | Tự xoay thử. Đầu ngẩng lên thì đường lông mày cong lên, hàm trông to ra. Đầu cúi xuống thì đường đó cong xuống, hộp sọ trông to ra.
+learn turn shape=head | When the head tilts, the visible top or underside changes. Wrap the brow and centreline around the same volume; foreshortening changes apparent proportions, not the actual skull. | Khi đầu nghiêng, phần trên hay dưới nhìn thấy đổi. Cho đường mày và trục giữa ôm cùng khối; thu ngắn phối cảnh làm đổi tỉ lệ nhìn thấy, không đổi sọ thật.
 drill form shape=head turn=1 demo=1 | From slightly above. | Nhìn hơi từ trên xuống.
 drill form shape=head turn=1 rounds=3 back=1 | Turn it to a view that you have not drawn yet. | Xoay tới một góc bạn chưa từng vẽ.
-free form=head | Six heads around the middle of the page, all looking at one point. | Sáu cái đầu quanh giữa trang, tất cả cùng nhìn vào một điểm.
-ask Do they really look at the same point? | Chúng có thật sự nhìn vào cùng một điểm không?
+free form=head | Use a mirror or three personal head photos (up, down, side). Draw the same person at all three angles; check landmarks against the photos. | Dùng gương hoặc ba ảnh đầu cá nhân (nhìn lên, xuống, ngang). Vẽ cùng một người ở ba góc; so mốc với ảnh.
+ask Does the same underlying head volume stay consistent across the views? | Khối đầu có giữ nhất quán qua các góc nhìn không?
 
 lesson faceplaces facelines | Where eyes, nose and mouth sit | Mắt, mũi, miệng nằm ở đâu
 goal Put a face where it belongs. | Đặt khuôn mặt vào đúng chỗ.
-learn features | The eyes lie halfway between crown and chin. Between them there is room for one more eye. A child has the eyes lower and a bigger forehead, that is why it looks cute. | Mắt nằm chính giữa đỉnh đầu và cằm. Giữa hai mắt còn đủ chỗ cho một con mắt nữa. Trẻ con mắt thấp hơn, trán to hơn, nên nhìn dễ thương.
+learn features | Typical adult face ratios are starting guides. Measure the actual eye line, spacing, nose and mouth; facial variation and tilt change their projected positions. | Tỉ lệ mặt người lớn thông dụng chỉ là gợi ý. Đo vị trí mắt, khoảng cách, mũi và miệng thực tế; đặc điểm riêng và góc nghiêng làm đổi vị trí trên ảnh.
 drill features demo=1 help=over | Three lines on each head: eyes, bottom of the nose, mouth. | Mỗi cái đầu ba đường: mắt, đáy mũi, miệng.
 drill features | Halve the head first, by eye. | Ước lượng chia đôi cái đầu trước.
 drill features kid=1 rounds=2 back=1 | The one in the middle is a child. | Người ở giữa là trẻ con.
-key mirror | A face from the front is nearly the same on both sides. This key draws the other half along with you. | Khuôn mặt nhìn thẳng thì hai bên gần giống nhau. Phím này vẽ luôn nửa bên kia cho bạn.
-free | Your own face from the front, with a mirror. Measure: is there room for one eye between your eyes? | Khuôn mặt của chính bạn nhìn thẳng, soi gương mà vẽ. Đo thử: giữa hai mắt bạn có chỗ cho một con mắt nữa không?
+key mirror | Symmetry can help with a head-on construction. Real faces are asymmetric and tilted faces are not mirrored; turn the guide off to observe differences. | Đối xứng hỗ trợ dựng đầu nhìn thẳng. Mặt thật không đối xứng hoàn toàn, mặt nghiêng không thể soi gương; tắt hướng dẫn để quan sát khác biệt.
+free | Observe your own face in a mirror and draw it without symmetry first. Compare eye spacing, nose, mouth and asymmetry; repeat at a slight turn. | Quan sát mặt mình trong gương, vẽ không đối xứng trước. So khoảng cách mắt, mũi, miệng và khác biệt hai bên; lặp lại khi xoay nhẹ.
 ask Did you leave enough forehead? | Bạn có chừa đủ trán không?
 
 lesson feelings smile | Feelings | Cảm xúc
 goal Make a face say something. | Làm cho khuôn mặt biết nói.
-learn feelings | Brows and mouth do most of the work, and the lids do the rest. Turn off one of them and the feeling changes. | Lông mày và miệng làm gần hết việc, mí mắt lo phần còn lại. Đổi một thứ thôi là cảm xúc đổi theo.
+learn feelings | Brows, lids and mouth contribute to expressions, along with cheeks, head tilt and posture. The same cue may be interpreted differently across people or contexts. | Mày, mí mắt, miệng góp phần tạo biểu cảm, cùng má, góc đầu và dáng. Cùng một dấu hiệu có thể được hiểu khác nhau tùy người và hoàn cảnh.
 drill face mood=happy,sad,angry demo=1 | Copy this face on the right. Look above all at the slant of the brows. | Chép khuôn mặt này sang bên phải. Nhìn kỹ nhất là độ nghiêng của lông mày.
 drill face mood=afraid,surprised,sad,angry | How far are the eyes open? Does the lid touch the iris? | Mắt mở tới đâu? Mí mắt có chạm tròng đen không?
 drill face mood=smug,tired,disgusted,happy,angry rounds=2 back=1 | The quiet feelings are harder. Often only one side moves. | Cảm xúc nhẹ thì khó hơn. Nhiều khi chỉ một bên mặt cử động.
 free | One round head, six feelings, with as few strokes as possible. Pull the faces yourself while you draw. | Một cái đầu tròn, sáu cảm xúc, càng ít nét càng tốt. Vừa vẽ vừa tự làm mặt theo.
-ask Cover the mouths. Do the brows alone still tell it? | Che miệng lại. Chỉ còn lông mày thì có hiểu được không?
+ask Which combination of cues supports your intended expression? Could it be read another way? | Tổ hợp dấu hiệu nào giúp biểu cảm đúng ý? Người khác có thể hiểu theo cách khác không?
 
 lesson hands handsign | Hands without fear | Vẽ tay không sợ nữa
 goal Build a hand from four forms. | Dựng bàn tay từ bốn khối.
-learn handbuild | Never begin with the fingers. The palm is a flat box, the four fingers together are a mitten with two bends, and the thumb is a small drum on the side. | Đừng bao giờ bắt đầu từ ngón tay. Lòng bàn tay là cái hộp dẹt, bốn ngón chung lại như găng tay có hai chỗ gập, ngón cái là khối trụ nhỏ ở bên cạnh.
+learn handbuild | Block the palm, finger groups and thumb to establish the hand's gesture; add individual fingers and joints when the main volume reads. | Dựng lòng bàn tay, nhóm ngón và ngón cái để xác định hành động; thêm từng ngón và khớp khi khối chính rõ.
 drill form shape=hand demo=1 | Palm, fingers, tips, thumb. | Lòng bàn tay, các ngón, đầu ngón, ngón cái.
-drill form shape=hand turn=1 rounds=2 back=1 | Turn it. The three boxes always bend the same way. | Xoay nó đi. Ba cái hộp luôn gập về cùng một phía.
-drill copy art=handopen,handpoint demo=1 | Now with contours. The middle finger is the longest, and the tips lie on an arc. | Giờ vẽ đường viền. Ngón giữa dài nhất, các đầu ngón nằm trên một đường cung.
-drill copy art=fist,thumbup,handpoint,handopen rounds=2 | In a fist the thumb lies across the fingers, never inside them. | Khi nắm tay, ngón cái nằm vắt ngang các ngón kia, không nằm bên trong.
-free form=hand | Your free hand, three times: flat, holding a pen, making a fist. The mitten first, then the fingers. | Bàn tay đang rảnh của bạn, ba lần: xòe ra, cầm bút, nắm lại. Vẽ dạng găng tay trước, rồi mới tách ngón.
-ask Did you draw the palm before the fingers? | Bạn có vẽ lòng bàn tay trước ngón tay không?
+drill form shape=hand turn=1 rounds=2 back=1 | Compare the angles of the finger segments in this pose; joints permit different bends. | So góc các đoạn ngón trong dáng này; khớp có thể gập theo mức khác nhau.
+drill copy art=handopen,handpoint demo=1 | Use the actual contour and compare finger lengths; the model's fingertips describe an arc. | Theo đường bao thật của mẫu và so độ dài ngón; đầu ngón trong mẫu tạo một cung.
+drill copy art=fist,thumbup,handpoint,handopen rounds=2 | Look at the thumb overlap in each shown pose and how it changes the silhouette. | Quan sát phần ngón cái chồng lên các ngón ở từng dáng mẫu và thay đổi đường bao.
+free | Draw your own free hand flat, holding a pencil and in a fist. Block palm, knuckles and thumb first; redraw one pose from memory and check it. | Vẽ tay còn lại của bạn ở ba dáng: mở, cầm bút và nắm. Chặn lòng bàn tay, khớp và ngón cái trước; vẽ lại một dáng từ trí nhớ rồi kiểm tra.
+ask Do the knuckles, finger direction and overlap agree with the pose? | Khớp, hướng ngón và chồng lấp có khớp dáng không?
 
 lesson feet bootsign | Feet and shoes | Bàn chân và giày
 goal Put a figure firmly on the ground. | Cho nhân vật đứng chắc trên mặt đất.
@@ -143,7 +143,7 @@ ask Do they stand flat on the same ground? | Chúng có đứng phẳng trên c�
 
 lesson hair hairsign | Hair in large pieces | Tóc theo mảng lớn
 goal Draw hair as a form, not as a thousand lines. | Vẽ tóc như một khối, không phải nghìn sợi.
-learn hairs | First the whole mass, a little higher than the skull. Then three to six large strands. Single hairs only at the very end, and only a few. | Đầu tiên là cả khối, cao hơn sọ một chút. Rồi ba tới sáu lọn lớn. Sợi lẻ để sau cùng, và chỉ vài sợi.
+learn hairs | Block the overall hair mass and its growth direction, then group locks that follow the head and gravity. Use individual strands selectively if the scale and style need them. | Chặn khối tóc lớn và hướng mọc, rồi gom lọn theo hình đầu và trọng lực. Chỉ vẽ sợi riêng có chọn lọc khi kích thước và phong cách cần.
 drill copy art=bob demo=1 | Face, mass, parting, strands. | Khuôn mặt, khối tóc, đường ngôi, các lọn.
 drill copy art=spiky,tail,bob rounds=2 back=1 | The outline says everything here. No spike like its neighbour. | Ở đây đường viền nói lên tất cả. Không có chóp nào giống chóp bên cạnh.
 free | One head, five hairstyles. Change only the mass. | Một cái đầu, năm kiểu tóc. Chỉ đổi khối tóc.
@@ -151,11 +151,11 @@ ask Would you know each one by its shadow alone? | Chỉ nhìn cái bóng, bạn
 
 lesson clothes tunicsign | Clothes and folds | Quần áo và nếp gấp
 goal Dress a body so that one still feels it underneath. | Mặc đồ cho cơ thể mà vẫn cảm được thân hình bên dưới.
-learn folds | Cloth hangs from where it is held and folds where it is squeezed. So folds start somewhere: at the shoulder, inside the elbow, at the belt. Draw few, and let them all come from there. | Vải rủ xuống từ chỗ nó được giữ, và gấp lại ở chỗ bị ép. Vậy nếp nào cũng bắt đầu từ đâu đó: vai, phía trong khuỷu, thắt lưng. Vẽ ít thôi, và để chúng xuất phát từ những chỗ ấy.
+learn folds | Observe where cloth is supported, compressed, stretched or hangs under gravity. Material thickness and movement affect the folds. | Quan sát nơi vải được đỡ, bị nén, kéo căng hoặc rủ dưới trọng lực. Độ dày và chuyển động ảnh hưởng nếp gấp.
 drill copy art=tunic demo=1 | Sleeves, sides, hem, then the belt. The folds run down from the belt. | Tay áo, hai bên, gấu áo, rồi thắt lưng. Nếp vải chạy xuống từ thắt lưng.
-drill copy art=hood,tunic,boot rounds=2 back=1 | Cloth has thickness. An edge goes around the body and is never a straight line. | Vải có độ dày. Mép vải ôm quanh người nên không bao giờ là đường thẳng.
-free poses=240 n=2 pose=contra,hero,point,walk | Two poses. Lines, forms, and then dress them: one with a cape, one in work clothes. | Hai dáng. Nét, khối, rồi mặc đồ: một người khoác áo choàng, một người mặc đồ đi làm.
-ask Do the edges of the cloth go around the body? | Mép vải có ôm vòng quanh người không?
+drill copy art=hood,tunic,boot rounds=2 back=1 | Check cloth thickness and how the hem wraps around the body in the example. | Xem độ dày vải và gấu áo ôm quanh người trong mẫu.
+free poses=240 n=2 pose=contra,hero,point,walk | Draw two dressed sample poses. Then observe a real folded sleeve or hanging towel, mark support and compressed areas and make an independent study. | Vẽ hai dáng mặc đồ mẫu. Sau đó quan sát tay áo gấp hay khăn treo thật, đánh dấu chỗ đỡ và nén rồi tự vẽ.
+ask Do the folds show tension, gravity or compression clearly? | Nếp vải có cho thấy rõ căng, trọng lực hoặc nén không?
 
 lesson smallheroes chibi | Small heroes with big heads | Anh hùng đầu to, thân nhỏ
 goal Draw the kind of figure many games live from. | Vẽ kiểu nhân vật mà rất nhiều game sống nhờ nó.
@@ -168,15 +168,15 @@ ask Are they easy to tell apart? | Có dễ phân biệt họ với nhau không?
 
 lesson otherbodies others | Other bodies | Những thân hình khác
 goal Invent bodies by changing lengths. | Nghĩ ra thân hình mới bằng cách đổi độ dài.
-learn crowd | The joints stay, only the lengths change. Long arms and short legs make an ape. A tiny head on a huge chest makes a giant. Start from one big shape: round is friendly, square is strong, pointed is dangerous. | Khớp vẫn vậy, chỉ đổi độ dài. Tay dài chân ngắn thành con khỉ. Đầu bé trên ngực khổng lồ thành người khổng lồ. Bắt đầu từ một hình lớn: tròn thì hiền, vuông thì khỏe, nhọn thì nguy hiểm.
+learn crowd | Compare anatomy and proportions of actual humans and animals before stylizing them. Shape language can suggest a feeling, but rounded or angular shapes do not determine character or moral worth. | So giải phẫu và tỉ lệ người, động vật thật trước khi cách điệu. Ngôn ngữ hình khối có thể gợi cảm giác, nhưng tròn hay góc cạnh không quyết định tính cách hoặc phẩm chất.
 drill tilt on=1 pose=contra,throw,reach,cheer rounds=2 | Warm up: whatever the body, shoulders and hips still lean. | Khởi động: thân hình nào thì vai và hông cũng vẫn nghiêng.
 drill bones heads=4 rounds=2 back=1 | A child of four heads. | Một đứa trẻ cao bốn đầu.
-free | One round creature, one square, one pointed. First only the big shape, then joints, then a face. | Một sinh vật tròn, một vuông, một nhọn. Trước tiên chỉ hình lớn, rồi tới khớp, rồi khuôn mặt.
-ask Can you tell who is kind and who is dangerous, without the faces? | Bỏ mặt đi, bạn có biết con nào hiền, con nào nguy hiểm không?
+free | Invent three body shapes with a clear function: swim, climb, carry. Use a personal reference for anatomy, then simplify the joints and silhouette. | Tạo ba dáng cơ thể có chức năng rõ: bơi, leo, mang đồ. Dùng mẫu cá nhân về giải phẫu rồi giản lược khớp và dáng.
+ask Can the silhouette communicate each body's function without stereotyping appearance? | Dáng có diễn đạt chức năng mỗi cơ thể mà không gán định kiến ngoại hình không?
 
 lesson myhero herosign | A character of your own | Nhân vật của riêng bạn
 goal Take one figure from the first idea to colour. | Đưa một nhân vật từ ý tưởng đầu tiên tới lúc có màu.
-learn dress pose=hero | Now everything comes together. Many small tries first, then one good one. This lesson may take you several days. | Giờ gom mọi thứ lại. Đầu tiên thử nhiều hình nhỏ, rồi làm một hình cho tử tế. Bài này bạn làm vài ngày cũng được.
+learn dress pose=hero | Build one original character over several sessions: reference study, silhouette alternatives, construction, expression and colour. Compare, revise and preserve the strongest decisions. | Dựng một nhân vật gốc qua nhiều buổi: nghiên cứu mẫu, thử dáng, dựng khối, biểu cảm và màu. So sánh, sửa và giữ quyết định tốt nhất.
 free | Eight tiny figures, filled in black. No faces, no details. Who are they, only by their outline? | Tám hình người tí hon, tô đen hết. Không mặt mũi, không chi tiết. Chỉ nhìn đường viền thì họ là ai?
 ask Did you choose the one you would know from afar? | Bạn đã chọn hình mà nhìn từ xa vẫn nhận ra chưa?
 free | The chosen one, large: the swing, the lines, the forms, then face, hair and clothes. | Hình đã chọn, vẽ lớn: nét vung, các nét khung, hình khối, rồi mặt, tóc và quần áo.
@@ -186,4 +186,4 @@ free | The same character in three poses and with three feelings, small. | Vẫn
 ask Is it the same person every time? | Lần nào cũng vẫn là người đó chứ?
 key fill | Close the outlines, then one tap fills each part. | Khép kín đường viền, rồi mỗi chỗ chỉ cần một chạm là đầy màu.
 free colours=1 | Now in colour. Three or four colours, one of them strong. Check it once without colour. | Giờ lên màu. Ba hoặc bốn màu, trong đó một màu rực. Kiểm lại một lần bằng nút xem không màu.
-ask Does the face stand out most? | Khuôn mặt có nổi bật nhất không?
+ask Does the focal point serve the character's role, and do value groups remain clear? | Điểm nhấn có hợp vai trò nhân vật, và nhóm sáng tối còn rõ không?

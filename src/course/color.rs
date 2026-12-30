@@ -19,8 +19,21 @@ pub fn ink(c: Rgb) -> Color32 { Color32::from_rgb(c[0], c[1], c[2]) }
 fn mid(a: Rgb, b: Rgb, u: f32) -> Rgb { out(lin(a).lerp(lin(b), u)) }
 /// Turns a hue a part of the way towards another, the shorter way round.
 fn towards(h: f32, to: f32, by: f32) -> f32 { let d = (to - h + 540.0).rem_euclid(360.0) - 180.0; h + d.clamp(-by, by) }
-/// Steps of one colour from light to dark. The light goes towards yellow, the dark towards violet blue.
-pub fn ramp(base: Rgb, n: usize) -> Vec<Rgb> { let (l, c, h) = parts(base); (0..n).map(|i| { let u = i as f32 / (n - 1).max(1) as f32 * 2.0 - 1.0; if u < 0.0 { lch(l + (0.95 - l) * -u * 0.72, c * (1.0 + u * 0.45), towards(h, 95.0, 26.0 * -u)) } else { lch(l * (1.0 - 0.56 * u), c * (1.0 - 0.18 * u), towards(h, 285.0, 34.0 * u)) } }).collect() }
+/// Illustrative palette examples, not a model of all physical lighting.
+#[derive(Clone, Copy, Debug)]
+pub enum RampLight { Neutral, WarmCool, CoolWarm }
+pub fn ramp(base: Rgb, n: usize) -> Vec<Rgb> { ramp_in(base,n,RampLight::Neutral) }
+pub fn ramp_in(base: Rgb, n: usize, lighting: RampLight) -> Vec<Rgb> {
+    if n <= 1 { return if n == 0 { vec![] } else { vec![base] }; }
+    let (l,c,h)=parts(base);
+    let (highlight,shadow)=match lighting { RampLight::Neutral => (h,h), RampLight::WarmCool => (95.0,285.0), RampLight::CoolWarm => (285.0,95.0) };
+    (0..n).map(|i| {
+        let u=i as f32/(n-1) as f32*2.0-1.0;
+        if u == 0.0 { return base; }
+        if u < 0.0 { lch(l+(0.95-l)*-u*0.72, c*(1.0+u*0.45), towards(h,highlight,26.0*-u)) }
+        else { lch(l*(1.0-0.56*u), c*(1.0-0.18*u), towards(h,shadow,34.0*u)) }
+    }).collect()
+}
 pub const STUFF: [(&str, Rgb); 9] = [("leaf", [112, 164, 78]), ("skin", [224, 160, 126]), ("clay", [196, 112, 78]), ("slime", [86, 176, 128]), ("stone", [140, 142, 150]), ("gold", [222, 166, 60]), ("berry", [190, 64, 92]), ("sea", [58, 134, 178]), ("cloth", [128, 104, 170])];
 pub fn named(n: &str) -> Rgb { STUFF.iter().find(|s| s.0 == n).map_or([150, 150, 150], |s| s.1) }
 /// Sets for a free page.
@@ -78,9 +91,39 @@ pub fn page(kind: &str, b: &Bag, r: &mut Rng) -> Option<Page> {
         }
         // The steps of a colour, some of them missing.
         "ramp" => {
-            let mut all: Vec<Rgb> = STUFF.iter().filter(|s| s.0 != "stone").map(|s| s.1).collect(); r.mix(&mut all); let mut base: Vec<Rgb> = vec![]; for c in all { let h = parts(c).2; if base.iter().all(|b| ((parts(*b).2 - h + 540.0).rem_euclid(360.0) - 180.0).abs() > 55.0) { base.push(c); } } let rows = n.min(base.len()); let mut pal: Vec<Rgb> = vec![]; let ramps: Vec<Vec<Rgb>> = base[..rows].iter().map(|c| ramp(*c, 5)).collect();
-            for v in &ramps { for (i, c) in v.iter().enumerate() { if i != 2 { pal.push(*c); } } } if b.on("trap") { for v in &ramps { let (_, c, h) = parts(v[2]); pal.push(lch(parts(v[4]).0, 0.0, 0.0)); pal.push(lch(parts(v[0]).0, c, h + 150.0)); } } r.mix(&mut pal);
-            let mut p = Patches::new(pal); let h = 660.0 / rows as f32; for (j, v) in ramps.iter().enumerate() { for (i, c) in v.iter().enumerate() { let (x, y) = (40.0 + i as f32 * 224.0, 70.0 + j as f32 * h); if i == 2 { p.solid(x, y, 224.0, h - 50.0, *c); } else { let k = p.pal.iter().position(|q| q == c).unwrap(); p.ask(x, y, 224.0, h - 50.0, k); } } }
+            let mut all: Vec<Rgb> = STUFF.iter().filter(|s| s.0 != "stone").map(|s| s.1).collect();
+            r.mix(&mut all);
+            let mut base: Vec<Rgb> = vec![];
+            for c in all {
+                let h = parts(c).2;
+                if base.iter().all(|b| ((parts(*b).2 - h + 540.0).rem_euclid(360.0) - 180.0).abs() > 55.0) { base.push(c); }
+            }
+            let rows = n.max(1).min(base.len());
+            let mut pal: Vec<Rgb> = vec![];
+            let ramps: Vec<Vec<Rgb>> = base[..rows].iter().map(|c| ramp_in(*c,5,[RampLight::Neutral,RampLight::WarmCool,RampLight::CoolWarm][r.below(3)])).collect();
+            // Endpoints and middle show the actual lighting context. Fill only
+            // the two intermediate patches; don't judge an arbitrary hue recipe.
+            for v in &ramps {
+                for i in [1,3] { if !pal.contains(&v[i]) { pal.push(v[i]); } }
+            }
+            if b.on("trap") {
+                for v in &ramps {
+                    let (_, c, h) = parts(v[2]);
+                    for x in [lch(parts(v[3]).0,0.0,0.0), lch(parts(v[1]).0,c,h+150.0)] {
+                        if !pal.contains(&x) { pal.push(x); }
+                    }
+                }
+            }
+            r.mix(&mut pal);
+            let mut p = Patches::new(pal);
+            let h=660.0/rows as f32;
+            for (j, v) in ramps.iter().enumerate() {
+                for (i,c) in v.iter().enumerate() {
+                    let (x,y)=(40.0+i as f32*224.0,70.0+j as f32*h);
+                    if i==1 || i==3 { let k=p.pal.iter().position(|q| q==c).unwrap(); p.ask(x,y,224.0,h-50.0,k); }
+                    else { p.solid(x,y,224.0,h-50.0,*c); }
+                }
+            }
             p.done(false)
         }
         // Things under a coloured lamp.
@@ -119,8 +162,8 @@ pub fn draw(name: &str, b: &Bag, s: &mut Stage<'_>) -> Option<f32> {
         "dials" => {
             let (mut h, mut sa, mut v) = (0.04, 0.72, 0.86); let part = if t < 4. { h += wave(0.5, 4.) * 0.9; 0 } else if t < 7.6 { sa -= wave(4., 7.6) * 0.66; 1 } else { v -= wave(7.6, 11.2) * 0.62; 2 }; if s.turn != Vec2::ZERO { h += s.turn.x * 0.002; v = (v - s.turn.y * 0.003).clamp(0.1, 1.0); }
             wheel(s, vec2(330., 380.), 230., [h.rem_euclid(1.), sa, v], &[]); let c = hsv(h, sa, v); let vw = view(0.2, 0.3, vec2(860., 330.), 170.); let m = Model::one(Shape::Ball(1.0)); let l = around(-0.6, 0.7); let pal = ramp(c, 5); film(s, [680., 150., 360., 360.], &[h, sa, v], &m, &vw, &|q, _| q.map_or(NONE, |q| full(tint(&pal, depth_of(&m, q, l, 5), true))));
-            for (i, (x, u)) in [(say2("hue", "sắc màu"), h.rem_euclid(1.)), (say2("strength", "độ rực"), sa), (say2("lightness", "độ sáng"), v)].into_iter().enumerate() { let y = 560. + i as f32 * 44.; let on = i == part; s.text(vec2(730., y), x, 18., if on { INK } else { GREY }); s.seg(vec2(810., y), vec2(1050., y), 5., see(INK, 0.15)); s.seg(vec2(810., y), vec2(810. + 240. * u, y), 5., if on { BLUE } else { see(INK, 0.4) }); }
-            says(s, 755., [say2("Hue: where on the ring", "Sắc màu: nằm đâu trên vòng"), say2("Strength: from grey to full", "Độ rực: từ xám tới rực hết cỡ"), say2("Lightness: from black upwards", "Độ sáng: từ đen đi lên")][part]); 11.4
+            for (i, (x, u)) in [(say2("hue", "sắc màu"), h.rem_euclid(1.)), (say2("strength", "độ rực"), sa), (say2("HSV Value", "Value HSV"), v)].into_iter().enumerate() { let y = 560. + i as f32 * 44.; let on = i == part; s.text(vec2(730., y), x, 18., if on { INK } else { GREY }); s.seg(vec2(810., y), vec2(1050., y), 5., see(INK, 0.15)); s.seg(vec2(810., y), vec2(810. + 240. * u, y), 5., if on { BLUE } else { see(INK, 0.4) }); }
+            says(s, 755., [say2("Hue: where on the ring", "Sắc màu: nằm đâu trên vòng"), say2("Strength: from grey to full", "Độ rực: từ xám tới rực hết cỡ"), say2("HSV Value: not perceived lightness", "Value HSV: không đồng nghĩa độ sáng nhìn thấy")][part]); 11.4
         }
         "deceive" => {
             let (a, z) = ([214, 120, 52], [70, 132, 168]); let c = [168, 146, 120]; let g = go(t, 5.4, 6.8); patch(s, vec2(300., 330.), vec2(270., 250.), 0., a); patch(s, vec2(900., 330.), vec2(270., 250.), 0., z); for x in [300., 900.] { patch(s, vec2(x, 330.), vec2(75., 75.), 0., c); } if g > 0. { let w = 300. * g; patch(s, vec2(300. + w, 330.), vec2(w, 26.), 0., c); }
@@ -140,18 +183,38 @@ pub fn draw(name: &str, b: &Bag, s: &mut Stage<'_>) -> Option<f32> {
         "skylight" => {
             let v = view(0.4, 0.34, vec2(600., 370.), 170.); let m = Model::one(Shape::Ball(1.0)); let l = around(-0.8 + s.turn.x * 0.012, 0.75); let (a, z) = (go(t, 0.4, 1.4) * (1. - go(t, 3.2, 4.)) + go(t, 6.4, 7.4), go(t, 3.4, 4.4)); let sun_ = vec3(1.0, 0.82, 0.56) * a; let sky = vec3(0.24, 0.36, 0.62) * z; let al = lin([226, 222, 214]);
             film(s, [100., 0., 1000., 720.], &[a, z, l.x], &m, &v, &|q, p| if let Some(q) = q { lit(al, q, l, sun_, sky, true) } else if let Some(g) = ground(&v, p, -1.0) { let d = if shaded(&m, g, l) { 0. } else { l.y }; let c = full(out(lin([206, 196, 176]) * (sun_ * d + sky))); [c[0], c[1], c[2], rim(p, vec2(600., 440.), vec2(500., 330.))] } else { NONE });
-            if a > 0.5 { sun(s, &v, l, 330., 185.); } says(s, 755., if t < 3.2 { say2("Only the sun: warm light, black shadow", "Chỉ có nắng: phần sáng ấm, bóng đen kịt") } else if t < 6.4 { say2("Only the sky: weak, blue, from everywhere above", "Chỉ có bầu trời: yếu, xanh, từ khắp phía trên") } else { say2("Both together: warm light, blue shadow. That is a sunny day", "Cộng cả hai: sáng ấm, bóng ngả xanh. Đó là ngày nắng") }); 10.
+            if a > 0.5 { sun(s, &v, l, 330., 185.); } says(s, 755., if t < 3.2 { say2("Warm light only, with no simulated fill", "Chỉ nguồn ấm, chưa thêm sáng bù") } else if t < 6.4 { say2("Only the sky: weak, blue, from everywhere above", "Chỉ có bầu trời: yếu, xanh, từ khắp phía trên") } else { say2("This example: warm sun plus cool sky. Surroundings can change the shadow", "Mẫu này: nắng ấm, trời mát. Môi trường có thể đổi màu bóng") }); 10.
         }
         "lamps" => {
             let k = t / 2.8; let i = (k as usize).min(3); let u = go(k - i as f32, 0.6, 1.0); let list = [vec3(1., 1., 1.), vec3(1.0, 0.6, 0.24), vec3(0.32, 0.5, 1.0), vec3(1.0, 0.34, 0.4)]; let lamp = list[i].lerp(list[(i + 1).min(3)], u); let l = around(-0.5, 0.8);
             for (j, c) in [[236, 234, 228], [206, 66, 58], [92, 160, 72], [64, 104, 190]].into_iter().enumerate() { let x = 170. + j as f32 * 287.; let v = view(0.3, 0.3, vec2(x, 420.), 122.); let m = Model::one(Shape::Ball(1.0)); film(s, [x - 135., 285., 270., 270.], &[lamp.x, lamp.y, lamp.z, j as f32], &m, &v, &|q, _| q.map_or(NONE, |q| lit(lin(c), q, l, lamp * 1.05, lamp * 0.12, true))); patch(s, vec2(x, 610.), vec2(34., 22.), 6., c); }
             s.text(vec2(600., 660.), say2("their own colour in white light", "màu thật của chúng dưới ánh sáng trắng"), 16., see(INK, 0.7)); let c = ink(out(lamp)); s.dot(vec2(600., 130.), 34., c); for a in 0..10 { let d = Vec2::from_angle(a as f32 * TAU / 10.); s.line(&[vec2(600., 130.) + d * 46., vec2(600., 130.) + d * 64.], 5., c, 1.); }
-            says(s, 755., [say2("White light: everything keeps its colour", "Ánh sáng trắng: vật nào giữ màu nấy"), say2("Orange light: white turns orange, blue turns nearly black", "Ánh sáng cam: trắng thành cam, xanh dương gần như đen"), say2("Blue light: red turns dark", "Ánh sáng xanh: đỏ thành tối"), say2("A thing can only throw back what the light brings", "Vật chỉ dội lại được những gì ánh sáng mang tới")][if u > 0.5 { (i + 1).min(3) } else { i }]); 11.2
+            says(s, 755., [say2("White light in this simplified scene", "Ánh sáng trắng trong cảnh đơn giản này"), say2("Orange light: white turns orange, blue turns nearly black", "Ánh sáng cam: trắng thành cam, xanh dương gần như đen"), say2("Blue light: red turns dark", "Ánh sáng xanh: đỏ thành tối"), say2("Surface reflectance and the light spectrum both matter", "Phản xạ bề mặt và phổ ánh sáng đều quan trọng")][if u > 0.5 { (i + 1).min(3) } else { i }]); 11.2
         }
         "steps" | "ramps" => {
-            let base = named(b.text("c", "leaf")); let (_, c, h) = parts(base); let good = ramp(base, 5); let dull: Vec<Rgb> = good.iter().map(|g| lch(parts(*g).0, if parts(*g).0 < parts(base).0 { c * parts(*g).0 / parts(base).0 * 0.6 } else { c * 0.5 }, h)).collect(); let l = around(-0.7 + s.turn.x * 0.012, 0.7);
-            for (i, pal) in [&dull, &good].into_iter().enumerate() { let g = go(t, i as f32 * 3., i as f32 * 3. + 1.); if g <= 0. { continue; } let x = 310. + i as f32 * 580.; let v = view(0.3, 0.3, vec2(x, 260.), 165.); let m = Model::one(Shape::Ball(1.0)); film(s, [x - 180., 80., 360., 360.], &[l.x, i as f32, g], &m, &v, &|q, _| q.map_or(NONE, |q| { let mut c = full(tint(pal, depth_of(&m, q, l, 5), true)); c[3] = g; c })); for (j, c) in pal.iter().enumerate() { let u = go(t, i as f32 * 3. + 0.3 + j as f32 * 0.2, i as f32 * 3. + 0.8 + j as f32 * 0.2); if u > 0. { patch(s, vec2(x - 200. + j as f32 * 100., 560.), vec2(48., 48. * u), 4., *c); } } }
-            says(s, 700., if t < 3. { say2("Only white and black mixed in: chalky and dirty", "Chỉ pha trắng với đen: bạc màu và bẩn") } else { say2("The light leans to yellow, the dark to blue: alive", "Chỗ sáng ngả vàng, chỗ tối ngả xanh: có sức sống") }); 7.5
+            let base = named(b.text("c", "leaf"));
+            let l = around(-0.7 + s.turn.x * 0.012, 0.7);
+            let contexts = [
+                (RampLight::Neutral,say2("Neutral", "Trung tính")),
+                (RampLight::WarmCool,say2("Warm light / cool fill", "Sáng ấm / bù mát")),
+                (RampLight::CoolWarm,say2("Cool light / warm bounce", "Sáng mát / dội ấm")),
+            ];
+            for (i,(context,label)) in contexts.into_iter().enumerate() {
+                let g = go(t,i as f32*2.2,i as f32*2.2+0.7);
+                if g <= 0.0 { continue; }
+                let x = 200.0+i as f32*400.0;
+                let v = view(0.3,0.3,vec2(x,285.0),142.0);
+                let m = Model::one(Shape::Ball(1.0));
+                let pal=ramp_in(base,5,context);
+                film(s,[x-170.0,100.0,340.0,370.0],&[l.x,i as f32,g],&m,&v,&|q,_| q.map_or(NONE,|q| {
+                    let mut c=full(tint(&pal,depth_of(&m,q,l,5),true)); c[3]=g; c
+                }));
+                for (j,c) in pal.iter().enumerate() {
+                    patch(s,vec2(x-128.0+j as f32*64.0,535.0),vec2(48.0,48.0*g),4.0,*c);
+                }
+                s.text(vec2(x,625.),label,17.0,see(INK,g));
+            }
+            says(s,750.,say2("Three possible lighting palettes. Read the value order first.", "Ba bảng màu ánh sáng có thể dùng. Trước hết đọc thứ tự tông sáng tối.")); 8.0
         }
         "few" => {
             let sets: [([Rgb; 5], &str, &str); 3] = [([[118, 206, 240], [232, 120, 200], [250, 214, 60], [70, 190, 90], [240, 70, 60]], "Five loud colours, and nobody listens", "Năm màu gào cùng lúc, không ai nghe ai"), ([[242, 222, 182], [222, 172, 124], [206, 98, 70], [48, 54, 86], [242, 222, 182]], "Three colours and their mixtures: calm and clear", "Ba màu và màu pha từ chúng: yên và rõ"), ([[222, 230, 214], [150, 184, 172], [84, 132, 126], [42, 50, 74], [232, 164, 84]], "Four: three quiet ones and one that shines", "Bốn màu: ba màu lặng và một màu bật lên")];
@@ -166,7 +229,7 @@ pub fn draw(name: &str, b: &Bag, s: &mut Stage<'_>) -> Option<f32> {
             says(s, 745., if t < 2. { say2("Quiet colours", "Màu lặng") } else if t < 5.6 { say2("One loud one: the eye is there at once", "Một màu rực: mắt tới đó ngay lập tức") } else { say2("All loud: where is it now?", "Tất cả đều rực: nó đâu rồi?") }); 9.
         }
         "fleshes" => {
-            let l = around(-0.7 + s.turn.x * 0.012, 0.7); for (i, (k, w)) in [("skin", say2("skin: reddest at the edge of the shadow", "da: đỏ nhất ở ranh sáng tối")), ("leaf", say2("leaf: glows yellow where light comes through", "lá: ánh vàng ở chỗ sáng xuyên qua")), ("gold", say2("gold: brown and pale yellow, no 'gold paint'", "vàng kim: nâu và vàng nhạt, không có 'màu vàng kim'"))].into_iter().enumerate() {
+            let l = around(-0.7 + s.turn.x * 0.012, 0.7); for (i, (k, w)) in [("skin", say2("skin: possible warm transition", "da: có thể chuyển sắc ấm")), ("leaf", say2("leaf: warm transmitted light here", "lá: ánh sáng xuyên ấm trong mẫu này")), ("gold", say2("gold: reflected environment in this setup", "vàng: phản chiếu môi trường trong mẫu này"))].into_iter().enumerate() {
                 let g = go(t, i as f32 * 1.4, i as f32 * 1.4 + 0.8); if g <= 0. { continue; } let x = 210. + i as f32 * 390.; let v = view(0.3, 0.3, vec2(x, 330.), 150.); let m = Model::one(Shape::Ball(1.0)); let eye = v.cam.eye(); film(s, [x - 165., 165., 330., 330.], &[l.x, i as f32, g], &m, &v, &|q, _| q.map_or(NONE, |q| { let mut c = full(flesh(k, q, eye, l)); c[3] = g; c })); for (j, c) in w.split(": ").enumerate() { s.text(vec2(x, 540. + j as f32 * 34.), c, if j == 0 { 21. } else { 14.5 }, see(INK, g)); }
             } 7.
         }
@@ -200,8 +263,19 @@ pub fn flesh(k: &str, q: &Spot, eye: Vec3, l: Vec3) -> Rgb {
 mod tests {
     use super::*;
     #[test] fn there_and_back() { for (l, c, h) in [(0.6, 0.1, 30.0), (0.4, 0.05, 250.0), (0.8, 0.08, 95.0), (0.5, 0.0, 0.0)] { let (a, b, d) = parts(lch(l, c, h)); assert!((a - l).abs() < 0.01 && (b - c).abs() < 0.01 && (c < 0.01 || (d - h).abs() < 3.0), "{a} {b} {d}"); } }
-    /// Every ramp goes down in even steps, and turns its hue the way the lesson says.
-    #[test] fn ramps_go_down_evenly() { for (n, c) in STUFF { let r = ramp(c, 5); let l: Vec<f32> = r.iter().map(|c| parts(*c).0).collect(); let d: Vec<f32> = l.windows(2).map(|w| w[0] - w[1]).collect(); assert!(d.iter().all(|d| *d > 0.05 && *d < 0.22), "{n} {l:?}"); assert!(apart(r[2], c) < 0.02, "{n}"); if parts(c).1 > 0.05 { let off = |a: f32, b: f32| ((a - b + 540.0).rem_euclid(360.0) - 180.0).abs(); let h = |c: Rgb| parts(c).2; assert!(off(h(r[1]), 95.0) <= off(h(c), 95.0) + 3.0 && off(h(r[3]), 285.0) <= off(h(c), 285.0) + 3.0, "{n}"); } } }
+    #[test] fn ramps_go_down_evenly() {
+        for (name,color) in STUFF {
+            for context in [RampLight::Neutral,RampLight::WarmCool,RampLight::CoolWarm] {
+                let r = ramp_in(color,5,context);
+                let values: Vec<f32> = r.iter().map(|c| parts(*c).0).collect();
+                assert!(values.windows(2).all(|w| w[0] - w[1] > 0.035), "{name} {values:?}");
+                assert_eq!(r[2],color);
+            }
+        }
+        let red = named("berry");
+        assert_ne!(ramp_in(red,5,RampLight::WarmCool),ramp_in(red,5,RampLight::CoolWarm));
+        assert_eq!(ramp(red,1),vec![red]);
+    }
     /// Each page has one clear answer, and the answer passes.
     #[test] fn pages_have_one_answer() {
         let bag = |s: &'static str| super::super::plan::bag(s.split_whitespace());

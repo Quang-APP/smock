@@ -281,7 +281,7 @@ pub fn draw(name: &str, b: &Bag, s: &mut Stage<'_>) -> f32 {
             let e = Ell { c, a: r, b: r * a.sin().abs().max(0.02), ang: 0. };
             let f: Vec<Pos2> = e.all().iter().map(|p| (s.to)(*p)).collect(); s.p.add(egui::Shape::convex_polygon(f, see(BLUE, 0.13), egui::Stroke::NONE));
             s.ell(&e, 6., INK, 1.); s.seg(c - vec2(r, 0.), c + vec2(r, 0.), 3., BLUE); s.seg(c - vec2(0., e.b), c + vec2(0., e.b), 3., RED);
-            s.text(c + vec2(r * 0.5, 26.), say2("long width: never changes", "chiều dài: không đổi"), 18., BLUE); s.text(c + vec2(0., -e.b - 34.), say2("short width: opens and closes", "chiều hẹp: mở ra khép lại"), 18., RED); 8.0
+            s.text(c + vec2(r * 0.5, 26.), say2("major axis: fixed in this view", "trục dài cố định ở góc chiếu này"), 18., BLUE); s.text(c + vec2(0., -e.b - 34.), say2("short width: opens and closes", "chiều hẹp: mở ra khép lại"), 18., RED); 8.0
         }
         "press" => { let w = |u: f32| 1.6 + 17. * u; for i in 0..3 { let y = 200. + i as f32 * 150.; let u = hand((t - 0.4 - i as f32 * 2.0) / 1.5); let n = 60; let k = |x: f32| match i { 0 => x, 1 => 1. - x, _ => (x * PI).sin() }; let m = (u * n as f32) as usize; if m > 1 { let p: Vec<Pos2> = (0..=m).map(|j| (s.to)(vec2(220. + 760. * j as f32 / n as f32, y))).collect(); let z: Vec<f32> = (0..=m).map(|j| w(k(j as f32 / n as f32)) * s.k).collect(); s.p.add(egui::Shape::mesh(band(&p, &z, INK))); } if u > 0. && u < 1. { let q = vec2(220. + 760. * u, y); s.pen(q, 0.); let g = k(u); s.p.rect_filled(egui::Rect::from_min_max((s.to)(vec2(1040., 640. - 400. * g)), (s.to)(vec2(1066., 640.))), 5. * s.k, BLUE); } } s.text(vec2(1053., 672.), say2("force", "lực"), 17., BLUE); 6.6 }
         "leak" => {
