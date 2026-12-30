@@ -178,7 +178,7 @@ goal Tell everything with two tones. | Kể hết mọi thứ chỉ bằng hai �
 learn squint | Take away everything but light and shadow. If the picture still reads, its base is strong. Many game artists begin exactly like this. | Bỏ hết, chỉ giữ phần sáng và phần tối. Nếu tranh vẫn đọc được thì nền của nó vững. Nhiều họa sĩ game bắt đầu đúng như vậy.
 drill shade shape=mushroom,stack,house n=2 show=1 demo=1 | Two tones. No middle to hide in. | Hai độ. Không có độ vừa để trốn vào.
 drill shade shape=lamp,barrel,chest,cone n=2 rounds=2 back=1 | Decide for each place: does the light reach it or not? | Quyết định từng chỗ: ánh sáng có tới đó không?
-free tones=2 | Choose the supplied painting or a real photo with readable light and shadow. Make a two-value thumbnail, then hide the reference and try another subject. | Chọn tranh mẫu hoặc ảnh thật có sáng tối rõ. Phác nhỏ hai độ, ẩn mẫu rồi thử một chủ thể khác.
+free tones=2 | Make a two-value thumbnail from a photo or the painting. Hide it; try another subject. | Chọn tranh mẫu hoặc ảnh thật có sáng tối rõ. Phác nhỏ hai độ, ẩn mẫu rồi thử một chủ thể khác.
 ask When small, does the silhouette and value grouping still read? | Khi thu nhỏ, dáng và nhóm sáng tối có còn rõ không?
 
 lesson plan layers | Three layers of light | Ba lớp sáng tối

@@ -21,6 +21,19 @@ pub fn quad(p: &egui::Painter, t: &TextureHandle, at: [f32; 4], to: &dyn Fn(Vec2
 fn stroke_of(kind: u8, c: Rgb, way: &[Vec2], wide: f32) -> Stroke { Stroke { dots: way.iter().enumerate().map(|(i, p)| Dot { p: *p, k: 0.5, t: i as f32 * 0.01 }).collect(), mouse: true, wide, paint: Some((kind, c)), ..Default::default() } }
 
 impl Easel {
+    // Minimum height of the same bottom-up controls that easel_ui lays out.
+    // A compact mixer uses the swatch popup; any ring expansion takes spare space only.
+    pub(super) fn compact_coach_reserve(&self, w: f32) -> f32 {
+        let many = 5.0 + self.free as u8 as f32 + self.can_pick as u8 as f32;
+        let toolbar = ((w - 4.0 * (many - 1.0)) / many).clamp(0.0, 32.0);
+        let cols = if self.mix || self.pal.len() > 10 { 8 } else { self.pal.len().max(1) };
+        let rows = self.pal.len().div_ceil(cols);
+        let swatch = ((w - 6.0 * (cols as f32 - 1.0)) / cols as f32).clamp(0.0, 36.0);
+        let palette = if rows > 0 { rows as f32 * (swatch + 6.0) + 8.0 } else { 0.0 };
+        let grey = self.free && (self.mix || self.pal.iter().any(|c| crate::course::color::parts(*c).1 > 0.03));
+        32.0 + 8.0 + 4.0 + 8.0 + toolbar + 8.0 + palette
+            + if grey { 40.0 } else { 0.0 } + if self.mix { 34.0 } else { 0.0 } + 8.0
+    }
     fn new(pal: Vec<Rgb>, sheet: Sheet, free: bool) -> Self { Self { sheet, tex: None, tool: if free { 0 } else { BRUSH }, last: BRUSH, col: pal.len().saturating_sub(1), pal, wide: 44.0, picking: false, can_pick: false, wrong: Default::default(), places: vec![], demo: vec![], shown: 0, long: 0.0, ghost: None, ghost_tex: None, free, mix: false, own: [196, 112, 78], grey: false } }
 }
 impl Run {

@@ -39,7 +39,8 @@ jobs:
           test -n "$VK_ICD_FILENAMES"
           cargo run --locked --profile fast --example course -j 2 -- course-qa/en home tools game practice past tablet:5:2 onepoint:4:2 ramps:0:8
           cargo run --locked --profile fast --example course -j 2 -- course-qa/vi vi small home tools game practice past borrow:2:2 hands:5:2 twotone:3:2
-          test "$(find course-qa -type f -name '*.png' | wc -l)" -eq 16
+          cargo run --locked --profile fast --example course -j 2 -- course-qa/en-small small borrow:2:2 hands:5:2 twotone:3:2
+          test "$(find course-qa -type f -name '*.png' | wc -l)" -eq 19
           test -z "$(find course-qa -type f -name '*.png' -size -5k -print)"
       - uses: actions/upload-artifact@v4
         with:

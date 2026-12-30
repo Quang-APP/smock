@@ -475,9 +475,14 @@ impl Run {
             (Step::Free { .. }, Phase::Done) => 148.0,
             (_, Phase::Draw) if self.easel.is_some() => {
                 let e = self.easel.as_ref().unwrap();
+                if r.height() < 640.0 && matches!(step, Step::Free { .. })
+                    && plan().lessons.get(self.id).and_then(|l| super::references::for_lesson(l.id)).is_some() {
+                    e.compact_coach_reserve(u.available_width())
+                } else {
                 let cols = if e.mix || e.pal.len() > 10 { 8 } else { e.pal.len().max(1) };
                 let rows = e.pal.len().div_ceil(cols) as f32;
                 106.0 + rows * 42.0 + if e.mix { 72.0 } else if matches!(step, Step::Free { .. }) { 42.0 } else { 0.0 }
+                }
             }
             (_, Phase::Show) if !self.moves.is_empty() || self.easel_long() > 0.0 => 156.0,
             (Step::Drill { .. }, Phase::Done) => 100.0,
@@ -572,9 +577,31 @@ impl Run {
         let Some(reference) = plan().lessons.get(self.id).and_then(|l| super::references::for_lesson(l.id)) else { return };
         let t = theme();
         ui.add_space(2.0);
-        if button(ui, Some(if self.reference_visible {icons::EYE_OFF} else {icons::EYE}), if self.reference_visible { say2("Hide reference", "Ẩn mẫu") } else { say2("Show reference", "Hiện mẫu") }, false).clicked() {
-            self.reference_visible = !self.reference_visible;
-        }
+        let attribution = format!("{}\n{} · {}\n{}", reference.title, reference.credit, reference.license,
+            say2("Resized and re-encoded for offline practice.", "Đã thu nhỏ và mã hóa lại để luyện ngoại tuyến."));
+        let toggle = |ui: &mut Ui, visible| button(ui, Some(if visible {icons::EYE_OFF} else {icons::EYE}),
+            if visible { say2("Hide reference", "Ẩn mẫu") } else { say2("Show reference", "Hiện mẫu") }, false).clicked();
+        if compact {
+            // Keep the source and the license ahead of the picture. An overflowing
+            // instructional paragraph can scroll; no wrapped credit is cut in half.
+            ui.horizontal_wrapped(|ui| {
+                if toggle(ui, self.reference_visible) { self.reference_visible = !self.reference_visible; }
+                ui.hyperlink_to(say2("Source", "Nguồn"), reference.source).on_hover_text(&attribution);
+            });
+            ui.horizontal_wrapped(|ui| {
+                let credit = match reference.id {
+                    "cups" => "Vikidim · CC0 1.0",
+                    "corridor" => "Paul The Writer · CC0 1.0",
+                    "still-life" => "Paul Gauguin · Public domain",
+                    "palm" => "ESEMES",
+                    _ => reference.credit,
+                };
+                ui.add(egui::Label::new(egui::RichText::new(credit).font(font(10.5)).color(t.dim)).truncate()).on_hover_text(&attribution);
+                if reference.license == "CC BY 3.0" {
+                    ui.hyperlink_to("CC BY 3.0", "https://creativecommons.org/licenses/by/3.0/").on_hover_text(&attribution);
+                }
+            });
+        } else if toggle(ui, self.reference_visible) { self.reference_visible = !self.reference_visible; }
         if self.reference_visible && !self.reference_tried {
             self.reference_tried = true;
             self.reference = super::references::texture(ui.ctx(), reference);
@@ -590,9 +617,11 @@ impl Run {
                 ui.painter().image(tex.id(), q, Rect::from_min_max(Pos2::ZERO, pos2(1.0, 1.0)), Color32::WHITE);
             } else { ui.painter().text(r.center(), Align2::CENTER_CENTER, say2("Use your own reference", "Dùng mẫu riêng"), font(12.0), t.dim); }
         } else { ui.painter().text(r.center(), Align2::CENTER_CENTER, say2("Draw from memory", "Vẽ theo trí nhớ"), font(12.0), t.dim); }
-        ui.add(egui::Label::new(egui::RichText::new(format!("{} · {}", reference.credit, reference.license)).font(font(10.5)).color(t.dim)).wrap()).on_hover_text(reference.title);
-        ui.hyperlink_to(say2("Source / full image", "Nguồn / ảnh đầy đủ"), reference.source);
-        if reference.license == "CC BY 3.0" { ui.hyperlink_to("CC BY 3.0", "https://creativecommons.org/licenses/by/3.0/").on_hover_text(say2("Resized and re-encoded for offline practice.", "Đã thu nhỏ và mã hóa lại để luyện ngoại tuyến.")); }
+        if !compact {
+            ui.add(egui::Label::new(egui::RichText::new(format!("{} · {}", reference.credit, reference.license)).font(font(10.5)).color(t.dim)).wrap()).on_hover_text(&attribution);
+            ui.hyperlink_to(say2("Source / full image", "Nguồn / ảnh đầy đủ"), reference.source).on_hover_text(&attribution);
+            if reference.license == "CC BY 3.0" { ui.hyperlink_to("CC BY 3.0", "https://creativecommons.org/licenses/by/3.0/").on_hover_text(&attribution); }
+        }
     }
     fn end(&mut self, ui: &Ui, p: &egui::Painter, s: &Store) {
         let me = self.rect; let k = self.scale(); let c = me.center();
