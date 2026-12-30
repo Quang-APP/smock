@@ -98,16 +98,71 @@ jobs:
           retention-days: 30
 
   windows:
-    runs-on: windows-latest
+    runs-on: windows-2022
+    timeout-minutes: 55
+    env:
+      SMOCK_REQUIRE_WIN_RESOURCES: "1"
+      CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS: "-C target-feature=+crt-static"
     steps:
       - uses: actions/checkout@v4
-      - name: Set up Rust
-        run: rustup update stable
-      - name: Check Windows compilation
-        run: cargo check --locked --lib --bins -j 2
+      - name: Set up Rust and native Windows tools
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          rustup update stable
+          if ($LASTEXITCODE) { throw 'rustup failed' }
+          rustup target add x86_64-pc-windows-msvc
+          if ($LASTEXITCODE) { throw 'Windows target setup failed' }
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $vs = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if (-not $vs) { throw 'Visual Studio C++ tools not found' }
+          & "$vs\Common7\Tools\Launch-VsDevShell.ps1" -Arch amd64 -HostArch amd64 -SkipAutomaticLocation
+          $rc = Get-Command rc.exe -ErrorAction Stop
+          (Split-Path $rc.Source) | Out-File $env:GITHUB_PATH -Encoding utf8 -Append
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\NSIS\makensis.exe")) {
+            choco install nsis -y --no-progress
+            if ($LASTEXITCODE) { throw 'NSIS installation failed' }
+          }
+      - name: Test native Windows app
+        shell: pwsh
+        env:
+          SMOCK_BACKEND: dx12
+          SMOCK_REQUIRE_GPU_TESTS: "1"
+        run: |
+          cargo test --locked --target x86_64-pc-windows-msvc --profile fast --lib --tests -j 2
+          if ($LASTEXITCODE) { throw 'Windows tests failed' }
+      - name: Build and package native Windows x64
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          cargo build --locked --release --target x86_64-pc-windows-msvc -j 2
+          if ($LASTEXITCODE) { throw 'Native Windows release build failed' }
+          $version = (Select-String -Path Cargo.toml -Pattern '^version = "([^"]+)"' | Select-Object -First 1).Matches[0].Groups[1].Value
+          $exe = (Resolve-Path 'target/x86_64-pc-windows-msvc/release/smock.exe').Path
+          $license = (Resolve-Path 'LICENSES.txt').Path
+          New-Item -ItemType Directory -Force dist | Out-Null
+          $setup = Join-Path (Resolve-Path dist).Path "smock-$version-windows-x86_64-setup.exe"
+          $nsis = "${env:ProgramFiles(x86)}\NSIS\makensis.exe"
+          if (-not (Test-Path $nsis)) { throw 'NSIS compiler not found' }
+          & $nsis /V2 "/DEXE=$exe" "/DLICENSES=$license" "/DOUT=$setup" "/DVERSION=$version" 'packaging/windows/smock.nsi'
+          if ($LASTEXITCODE -or -not (Test-Path $setup)) { throw 'Installer package failed' }
+          Get-Item $setup | Select-Object Name, Length
+          & ./tests/windows-installer-smoke.ps1 -Installer $setup -Version $version -QaDirectory windows-qa
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: smock-windows-native-qa
+          path: windows-qa/
+          if-no-files-found: warn
+          retention-days: 30
+      - uses: actions/upload-artifact@v4
+        with:
+          name: smock-windows-installer
+          path: dist/smock-*-windows-x86_64-setup.exe
+          if-no-files-found: error
+          retention-days: 30
 
-
-  release-linux:
+  release:
     needs: [linux, windows]
     runs-on: ubuntu-24.04
     if: github.ref == 'refs/heads/main'
@@ -119,7 +174,11 @@ jobs:
         with:
           name: smock-linux-installer
           path: release
-      - name: Publish verified Linux installer
+      - uses: actions/download-artifact@v4
+        with:
+          name: smock-windows-installer
+          path: release
+      - name: Publish verified Linux and Windows installers
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
@@ -133,11 +192,15 @@ jobs:
             exit 0
           fi
           cd release
-          sha256sum smock-*-linux-x86_64.tar.gz > SHA256SUMS.txt
+          linux="smock-$version-linux-x86_64.tar.gz"
+          windows="smock-$version-windows-x86_64-setup.exe"
+          test -s "$linux"
+          test -s "$windows"
+          sha256sum "$linux" "$windows" > SHA256SUMS.txt
           if gh release view "$tag" >/dev/null 2>&1; then
             echo "Release already published; preserving its assets."
             exit 0
           fi
-          gh release create "$tag" smock-*-linux-x86_64.tar.gz SHA256SUMS.txt \
-            --target "$GITHUB_SHA" --latest --title "Smock $version (Linux)" \
-            --notes "Verified Linux x86_64 installer. Extract, run ./install.sh without sudo, and launch Smock from your app menu. Your existing pictures and settings remain intact."
+          gh release create "$tag" "$linux" "$windows" SHA256SUMS.txt \
+            --target "$GITHUB_SHA" --latest --title "Smock $version" \
+            --notes "Linux x86_64: extract the archive and run ./install.sh without sudo. Windows x64: run the setup EXE (per-user; no administrator rights required). Both builds and installer smoke tests passed; upgrades and uninstalls preserve your user settings and artwork."

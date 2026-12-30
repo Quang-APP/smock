@@ -1,10 +1,12 @@
 ; Makes Smock-Setup.exe: installs for one person, without administrator rights.
 ; /S is silent, as every NSIS installer; /again opens the app afterwards, which is how the app updates itself.
-Target amd64-unicode
+; Use the standard official NSIS bootstrap; the installed program is native x64.
+Unicode true
 ManifestDPIAware true
 !include "MUI2.nsh"
 !include "FileFunc.nsh"
 !include "LogicLib.nsh"
+!include "x64.nsh"
 Name "Smock"
 OutFile "${OUT}"
 InstallDir "$LOCALAPPDATA\Programs\Smock"
@@ -28,10 +30,12 @@ VIAddVersionKey "LegalCopyright" "MIT"
 !insertmacro MUI_PAGE_FINISH
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
-!insertmacro MUI_LANGUAGE "Vietnamese"
 !insertmacro MUI_LANGUAGE "English"
+!insertmacro MUI_LANGUAGE "Vietnamese"
 LangString Open ${LANG_VIETNAMESE} "Smock đang mở. Hãy đóng app rồi thử lại."
 LangString Open ${LANG_ENGLISH} "Smock is running. Close it and try again."
+LangString Arch ${LANG_ENGLISH} "Smock requires 64-bit Windows."
+LangString Arch ${LANG_VIETNAMESE} "Smock cần Windows 64-bit."
 
 Var Again
 !define UN "Software\Microsoft\Windows\CurrentVersion\Uninstall\Smock"
@@ -66,6 +70,14 @@ FunctionEnd
 !insertmacro WaitForEnd "un."
 
 Function .onInit
+  ${IfNot} ${RunningX64}
+    SetErrorLevel 1
+    IfSilent +2
+    MessageBox MB_OK|MB_ICONSTOP "$(Arch)"
+    Quit
+  ${EndIf}
+  SetShellVarContext current
+  SetRegView 64
   ${GetParameters} $0
   ClearErrors
   ${GetOptions} $0 "/again" $1
@@ -77,8 +89,11 @@ Function .onInit
 FunctionEnd
 
 Section
+  SetShellVarContext current
+  SetRegView 64
   SetOutPath "$INSTDIR"
   Call WaitForEnd
+  ClearErrors
   File "/oname=smock.exe" "${EXE}"
   File "/oname=licenses.txt" "${LICENSES}"
   WriteUninstaller "$INSTDIR\uninstall.exe"
@@ -100,12 +115,18 @@ Section
   WriteRegDWORD HKCU "${UN}" "NoRepair" 1
   ${GetSize} "$INSTDIR" "/S=0K" $0 $1 $2
   WriteRegDWORD HKCU "${UN}" "EstimatedSize" $0
+  IfErrors 0 installed
+  SetErrorLevel 3
+  Abort "Smock could not complete installation."
+  installed:
   ${If} $Again == 1
     Exec '"$INSTDIR\smock.exe"'
   ${EndIf}
 SectionEnd
 
 Section "Uninstall"
+  SetShellVarContext current
+  SetRegView 64
   Call un.WaitForEnd
   Delete "$INSTDIR\smock.exe"
   Delete "$INSTDIR\licenses.txt"
@@ -113,7 +134,11 @@ Section "Uninstall"
   RMDir "$INSTDIR"
   Delete "$SMPROGRAMS\Smock.lnk"
   DeleteRegKey HKCU "Software\Classes\Smock.Painting"
-  DeleteRegKey HKCU "Software\Classes\.smock"
+  ReadRegStr $0 HKCU "Software\Classes\.smock" ""
+  ${If} $0 == "Smock.Painting"
+    DeleteRegValue HKCU "Software\Classes\.smock" ""
+    DeleteRegKey /ifempty HKCU "Software\Classes\.smock"
+  ${EndIf}
   DeleteRegValue HKCU "Software\Classes\.glb\OpenWithProgids" "Smock.Painting"
   DeleteRegKey HKCU "Software\Smock"
   DeleteRegKey HKCU "${UN}"

@@ -1,4 +1,5 @@
 #pragma code_page(65001)
+#include "smock-version.h"
 1 ICON "smock.ico"
 1 24 "smock.manifest"
 
