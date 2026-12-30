@@ -141,7 +141,7 @@ impl App {
         // Normal launches do not write or change any window state here.
         #[cfg(target_os = "linux")]
         if let Some(path) = std::env::var_os("SMOCK_X11_QA_WINDOW") {
-            let handle = win.window_handle().map_err(|e| e.to_string())?;
+            let handle = rwh::HasWindowHandle::window_handle(&win).map_err(|e| e.to_string())?;
             let wid = match handle.as_raw() {
                 rwh::RawWindowHandle::Xlib(h) => h.window as u64,
                 rwh::RawWindowHandle::Xcb(h) => u64::from(h.window.get()),
