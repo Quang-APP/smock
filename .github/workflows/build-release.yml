@@ -73,6 +73,7 @@ jobs:
           chmod 700 "$XDG_RUNTIME_DIR"
           export VK_ICD_FILENAMES="$(find /usr/share/vulkan/icd.d -iname 'lvp_icd*.json' -print -quit)"
           test -n "$VK_ICD_FILENAMES"
+          export SMOCK_WINDOW_QA="$PWD/window-qa"
           xvfb-run -a -s "-screen 0 1280x800x24" bash tests/window-smoke.sh "$PWD/target/release/smock"
       - name: Actual desktop preferences and restart smoke
         shell: bash
@@ -83,6 +84,13 @@ jobs:
           test -n "$VK_ICD_FILENAMES"
           export SMOCK_PREF_QA="$PWD/preferences-qa"
           xvfb-run -a -s "-screen 0 1360x850x24" bash tests/preferences-smoke.sh "$PWD/target/release/smock"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: smock-window-visual-qa
+          path: window-qa/*.png
+          if-no-files-found: warn
+          retention-days: 30
       - uses: actions/upload-artifact@v4
         if: always()
         with:
