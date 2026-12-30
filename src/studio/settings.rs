@@ -2,7 +2,8 @@
 use super::{FillKind, Pane, SelKind, ShapeKind};
 use crate::{engine::{brush::{Brush, Tip}, gradient::GradientKind}, i18n::Lang, stock, view::Look};
 use serde::{Deserialize, Serialize};
-use std::path::PathBuf;
+use std::{io::{self, Write}, path::{Path, PathBuf}};
+use serde_json::{Map, Value};
 
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 pub struct Recent { pub path: PathBuf, pub name: String, /// The model in Blender it belongs to.
@@ -77,7 +78,25 @@ impl Default for Settings {
 fn file() -> PathBuf { crate::desk::config().join("settings.json") }
 impl Settings {
     pub fn load() -> Self {
-        let mut s: Self = std::fs::read(file()).ok().and_then(|d| serde_json::from_slice(&d).ok()).unwrap_or_default();
+        Self::load_from(&file())
+    }
+    fn load_from(path: &Path) -> Self {
+        // Keep valid settings independently, so an old/new brush or enum (or one
+        // malformed field) cannot reset the language, appearance and everything else.
+        let mut s = Self::default();
+        let fields = match read_fields(path) {
+            Ok(Some(fields)) => fields,
+            Ok(None) => return s,
+            Err(e) => { eprintln!("Smock settings: {e}"); return s; }
+        };
+        macro_rules! read { ($($f:ident),* $(,)?) => { $(if let Some(value) = fields.get(stringify!($f)) {
+            if let Ok(value) = serde_json::from_value(value.clone()) { s.$f = value; }
+        })* }; }
+        read!(lang, dark, calm, brushes, kind, eraser, smear, smear_by, color, other, last, palette,
+            blender, recent, fill, tolerance, gradient_kind, gradient_fade, gradient_start_alpha,
+            gradient_end_alpha, gradient_mask_end, sel, shape, shape_fill, shape_line, shape_width,
+            material_new, shape_round, shape_sides, pane, split, side_split, look, press, pen,
+            material_open, window, large, refs_width, boards, refs_hint);
         // A file from an older or newer version may know another number of brushes.
         let d = Self::default();
         if s.brushes.len() != d.brushes.len() || s.brushes.iter().zip(&d.brushes).any(|(a, b)| a.tip != b.tip) { s.brushes = d.brushes; }
@@ -89,16 +108,140 @@ impl Settings {
         s.gradient_mask_end = s.gradient_mask_end.clamp(0.,1.);
         s
     }
-    pub fn save(&self) {
-        let p = file();
-        let Some(dir) = p.parent() else { return };
-        let _ = std::fs::create_dir_all(dir);
-        let tmp = p.with_extension("part");
-        if std::fs::write(&tmp, serde_json::to_vec_pretty(self).unwrap()).is_ok() { let _ = std::fs::rename(tmp, p); }
+    /// Publish only changed preferences, merging with the latest disk file so
+    /// another window changing a different preference cannot silently undo it.
+    /// The caller acknowledges the snapshot only after this succeeds.
+    pub fn save_since(&self, previous: &Self) -> io::Result<()> {
+        self.save_to(&file(), previous)
+    }
+    fn save_to(&self, path: &Path, previous: &Self) -> io::Result<()> {
+        let values = |s: &Self| -> io::Result<Map<String, Value>> {
+            serde_json::to_value(s).map_err(io::Error::other)?.as_object().cloned()
+                .ok_or_else(|| io::Error::other("invalid preference object"))
+        };
+        let before = values(previous)?;
+        let after = values(self)?;
+        // Lock a stable sibling for the entire read/merge/write transaction.
+        // The output helper also guards publication against external revisions.
+        // Never wait on the UI thread; a busy lock is retried by the event loop.
+        let _lock = lock_settings(path)?;
+        for _ in 0..3 {
+            let expected = crate::io::stamp(path)?;
+            // A malformed whole file must stay intact. Returning this error
+            // keeps the snapshot pending and shows the existing save-error toast,
+            // instead of destroying settings that could still be recovered.
+            let mut current = read_fields(path)?.unwrap_or_else(|| after.clone());
+            for (key, value) in &after {
+                if before.get(key) != Some(value) { current.insert(key.clone(), value.clone()); }
+            }
+            let data = serde_json::to_vec_pretty(&current).map_err(io::Error::other)?;
+            match crate::io::atomic_output_expected(path, expected, |f| f.write_all(&data)) {
+                Err(e) if e.kind() == io::ErrorKind::AlreadyExists => continue,
+                result => return result,
+            }
+        }
+        Err(io::Error::new(io::ErrorKind::WouldBlock, "preferences changed in another window"))
     }
     pub fn seen(&mut self, path: &std::path::Path, name: &str, link: Option<String>) {
         self.recent.retain(|r| r.path != path);
         self.recent.insert(0, Recent { path: path.into(), name: name.into(), link });
         self.recent.truncate(12);
+    }
+}
+
+fn lock_settings(path: &Path) -> io::Result<std::fs::File> {
+    let parent = path.parent().filter(|p| !p.as_os_str().is_empty()).unwrap_or_else(|| Path::new("."));
+    std::fs::create_dir_all(parent)?;
+    let mut name = path.file_name().ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "missing settings filename"))?.to_os_string();
+    name.push(".lock");
+    let lock = std::fs::OpenOptions::new().create(true).truncate(false).read(true).write(true).open(parent.join(name))?;
+    lock.try_lock().map_err(|_| io::Error::new(io::ErrorKind::WouldBlock, "another Smock window is saving preferences"))?;
+    // Leave the sibling in place even after the lock is released, so no
+    // concurrent window can lock a different inode for the same preferences.
+    Ok(lock)
+}
+
+fn read_fields(path: &Path) -> io::Result<Option<Map<String, Value>>> {
+    let bytes = match std::fs::read(path) {
+        Ok(bytes) => bytes,
+        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(None),
+        Err(e) => return Err(e),
+    };
+    serde_json::from_slice::<Map<String, Value>>(&bytes).map(Some)
+        .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn folder() -> PathBuf {
+        let p = std::env::temp_dir().join(format!("smock-settings-{}-{}", std::process::id(), crate::io::new_id()));
+        std::fs::create_dir_all(&p).unwrap();
+        p
+    }
+    #[test]
+    fn load_keeps_good_fields_when_other_fields_are_invalid_or_new() {
+        let dir = folder(); let p = dir.join("settings.json");
+        std::fs::write(&p, br#"{"lang":"Vi","dark":false,"press":1.7,"large":true,"brushes":[{"tip":"Unknown"}],"fill":"Future","unknown":42}"#).unwrap();
+        let s = Settings::load_from(&p);
+        assert_eq!(s.lang, Lang::Vi); assert!(!s.dark); assert!(s.large);
+        assert_eq!(s.press, 1.7); assert_eq!(s.brushes, Settings::default().brushes);
+        assert_eq!(s.fill, Settings::default().fill);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+    #[test]
+    fn roundtrip_and_independent_windows_preserve_each_others_fields() {
+        let dir = folder(); let p = dir.join("settings.json");
+        let first = Settings::default();
+        let mut a = first.clone(); a.lang = Lang::Vi; a.dark = false;
+        a.save_to(&p, &first).unwrap();
+        let loaded = Settings::load_from(&p);
+        assert_eq!(loaded, a);
+        let mut raw = read_fields(&p).unwrap().unwrap(); raw.insert("future".into(), Value::from(42));
+        std::fs::write(&p, serde_json::to_vec(&raw).unwrap()).unwrap();
+        let mut b = first.clone(); b.press = 1.7; b.large = true; b.palette.push([0.1,0.2,0.3]);
+        b.save_to(&p, &first).unwrap();
+        let loaded = Settings::load_from(&p);
+        assert_eq!(loaded.lang, Lang::Vi); assert!(!loaded.dark); assert!(loaded.large);
+        assert_eq!(loaded.press, 1.7); assert_eq!(loaded.palette, b.palette);
+        assert_eq!(read_fields(&p).unwrap().unwrap()["future"], 42);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+    #[test]
+    fn config_lock_is_nonblocking_and_retry_merges_latest_values() {
+        let dir = folder(); let p = dir.join("settings.json");
+        let old = Settings::default();
+        let mut a = old.clone(); a.dark = false; a.save_to(&p, &old).unwrap();
+        let original = std::fs::read(&p).unwrap();
+        let lock = lock_settings(&p).unwrap();
+        let mut b = old.clone(); b.lang = Lang::Vi;
+        assert_eq!(b.save_to(&p, &old).unwrap_err().kind(), io::ErrorKind::WouldBlock);
+        assert_eq!(std::fs::read(&p).unwrap(), original);
+        drop(lock);
+        b.save_to(&p, &old).unwrap();
+        let loaded = Settings::load_from(&p);
+        assert!(!loaded.dark); assert_eq!(loaded.lang, Lang::Vi);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+    #[test]
+    fn malformed_json_is_reported_and_preserved_byte_for_byte() {
+        let dir = folder(); let p = dir.join("settings.json");
+        let damaged = br#"{"lang":"Vi","dark":false,"palette": ["#;
+        std::fs::write(&p, damaged).unwrap();
+        let old = Settings::default();
+        let mut next = old.clone(); next.dark = false;
+        assert_eq!(next.save_to(&p, &old).unwrap_err().kind(), io::ErrorKind::InvalidData);
+        assert_eq!(std::fs::read(&p).unwrap(), damaged);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+    #[test]
+    fn failed_write_is_reported_without_replacing_existing_file() {
+        let dir = folder(); let p = dir.join("settings.json");
+        std::fs::write(&p, b"not a directory").unwrap();
+        let previous = Settings::default();
+        let mut next = previous.clone(); next.dark = false;
+        assert!(next.save_to(&p.join("settings.json"), &previous).is_err());
+        assert_eq!(std::fs::read(&p).unwrap(), b"not a directory");
+        std::fs::remove_dir_all(dir).unwrap();
     }
 }

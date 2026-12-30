@@ -1758,3 +1758,6 @@ Trắng hiện
 
 Add or edit layer mask
 Thêm hoặc sửa mặt nạ lớp
+
+Could not save preferences. Smock will retry.
+Không thể lưu tùy chọn. Smock sẽ thử lại.

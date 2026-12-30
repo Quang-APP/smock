@@ -17,7 +17,7 @@ jobs:
         run: |
           rustup update stable
           sudo apt-get update
-          sudo apt-get install -y build-essential pkg-config libxkbcommon-dev libwayland-dev libvulkan1 mesa-vulkan-drivers xvfb xauth xdotool openbox x11-utils
+          sudo apt-get install -y build-essential pkg-config libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libvulkan1 mesa-vulkan-drivers xvfb xauth xdotool openbox x11-utils imagemagick
       - name: Test app and software Vulkan rendering
         shell: bash
         run: |
@@ -53,12 +53,19 @@ jobs:
         run: |
           cargo build --release --locked -j 2
           sh packaging/linux.sh
+          expected="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)"
           check="$(mktemp -d)"
           tar -xzf dist/smock-*-linux-x86_64.tar.gz -C "$check"
-          mkdir -p "$check/home" "$check/data"
+          mkdir -p "$check/home" "$check/config/smock" "$check/data/smock/course"
+          printf '%s\n' '{"lang":"Vi","dark":false,"press":1.7}' > "$check/config/smock/settings.json"
+          printf '%s\n' '{"version":1,"done":{"tablet":20000},"works":7,"width":5.0}' > "$check/data/smock/course/progress.json"
+          sha256sum "$check/config/smock/settings.json" "$check/data/smock/course/progress.json" > "$check/prior.sha256"
           cd "$check"/smock-*-linux-x86_64
-          HOME="$check/home" XDG_DATA_HOME="$check/data" sh install.sh
-          "$check/home/.local/bin/smock" --version
+          export HOME="$check/home" XDG_CONFIG_HOME="$check/config" XDG_DATA_HOME="$check/data"
+          sh install.sh
+          sh install.sh
+          sha256sum -c "$check/prior.sha256"
+          test "$("$check/home/.local/bin/smock" --version)" = "Smock $expected"
       - name: Actual X11 window F11 and drawing startup smoke
         shell: bash
         run: |
@@ -67,6 +74,22 @@ jobs:
           export VK_ICD_FILENAMES="$(find /usr/share/vulkan/icd.d -iname 'lvp_icd*.json' -print -quit)"
           test -n "$VK_ICD_FILENAMES"
           xvfb-run -a -s "-screen 0 1280x800x24" bash tests/window-smoke.sh "$PWD/target/release/smock"
+      - name: Actual desktop preferences and restart smoke
+        shell: bash
+        run: |
+          export XDG_RUNTIME_DIR="$(mktemp -d)"
+          chmod 700 "$XDG_RUNTIME_DIR"
+          export VK_ICD_FILENAMES="$(find /usr/share/vulkan/icd.d -iname 'lvp_icd*.json' -print -quit)"
+          test -n "$VK_ICD_FILENAMES"
+          export SMOCK_PREF_QA="$PWD/preferences-qa"
+          xvfb-run -a -s "-screen 0 1360x850x24" bash tests/preferences-smoke.sh "$PWD/target/release/smock"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: smock-preferences-visual-qa
+          path: preferences-qa/*.png
+          if-no-files-found: warn
+          retention-days: 30
       - uses: actions/upload-artifact@v4
         with:
           name: smock-linux-installer

@@ -31,4 +31,7 @@ missing=$(ldd "$bin/smock" 2>/dev/null | awk '/not found/{print $1}')
 if ! ldconfig -p 2>/dev/null | grep -q libvulkan.so.1; then
     echo "Vulkan is missing. On Ubuntu or Zorin: sudo apt install libvulkan1 mesa-vulkan-drivers"
 fi
+if ! ldconfig -p 2>/dev/null | grep -q libxkbcommon-x11.so; then
+    echo "X11 keyboard support is missing. On Ubuntu or Zorin: sudo apt install libxkbcommon-x11-0"
+fi
 echo "Smock is installed. Open it from the app menu, or run: $bin/smock"

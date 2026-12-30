@@ -52,6 +52,7 @@ struct App {
     look: (bool, bool),
     saved: Settings,
     saved_at: Instant,
+    settings_failed: bool,
     stats: Option<Stats>,
     pen_trace: bool,
     /// Where the hand dragged something to since the last picture. A mouse reports far more often than the screen can show.
@@ -104,8 +105,8 @@ impl ApplicationHandler for Boot {
         if a.st.quit { a.leave(); el.exit(); return; }
         let now = Instant::now();
         if a.again.is_some_and(|t| t <= now) { a.again = None; a.touch(); }
-        a.remember();
-        let t = [next.map(|d| now + d), a.again].into_iter().flatten().min();
+        let prefs = a.remember();
+        let t = [next.map(|d| now + d), a.again, prefs].into_iter().flatten().min();
         el.set_control_flow(t.map_or(ControlFlow::Wait, ControlFlow::WaitUntil));
     }
 }
@@ -166,7 +167,7 @@ impl App {
         let look = (set.dark, set.calm);
         let mut a = Self {
             surface, conf, st, ctx, paint, jobs: vec![], screen: egui_wgpu::ScreenDescriptor { size_in_pixels: [1, 1], pixels_per_point: 1.0 }, input: egui::RawInput::default(), bar: Win::default(), shelf: Shelf::default(), start,
-            mods: ModifiersState::empty(), at: Vec2::ZERO, fresh: true, again: None, painting: None, pressed: vec![], cursor: (Some(CursorIcon::Default), true), ime: false, drag: None, paste: None, shown: false, clock: Clock::default(), round, look, saved: set, saved_at: Instant::now(),
+            mods: ModifiersState::empty(), at: Vec2::ZERO, fresh: true, again: None, painting: None, pressed: vec![], cursor: (Some(CursorIcon::Default), true), ime: false, drag: None, paste: None, shown: false, clock: Clock::default(), round, look, saved: set, saved_at: Instant::now(), settings_failed: false,
             pen_trace: std::env::var_os("SMOCK_PEN_TRACE").is_some(),
             dragged: None, stats: std::env::var_os("SMOCK_STATS").map(|f| Stats { file: f.into(), first: None, frames: 0, touch: None, delays: vec![], work: vec![], kinds: Default::default(), last: (None, 0.0, ""), slow: Default::default() }), win,
         };
@@ -182,15 +183,40 @@ impl App {
     /// When the hand was at the place just reported.
     fn tick(&mut self) -> f64 { let t = self.time(); self.clock.tick(t) }
 
-    /// The first strokes should be as quick as all others: gets the graphics card ready while nothing goes on.
-    fn remember(&mut self) {
-        if self.saved_at.elapsed().as_secs() < 3 || self.st.hand.busy() { return; }
-        self.saved_at = Instant::now();
-        self.keep();
+    /// Persist explicit appearance changes promptly. Other preferences are
+    /// throttled so brushing/dragging stays smooth; the event loop wakes even
+    /// if the user stops interacting before the debounce interval.
+    fn remember(&mut self) -> Option<Instant> {
+        self.capture_window();
+        if self.st.set == self.saved || self.st.hand.busy() { return None; }
+        let urgent = self.st.set.lang != self.saved.lang || self.st.set.dark != self.saved.dark;
+        let due = self.saved_at + Duration::from_secs(3);
+        if (urgent && !self.settings_failed) || Instant::now() >= due {
+            self.keep();
+            if self.st.set == self.saved { None } else { Some(self.saved_at + Duration::from_secs(3)) }
+        } else { Some(due) }
+    }
+    fn capture_window(&mut self) {
+        if !self.win.is_maximized() && self.win.fullscreen().is_none() {
+            let s = self.win.surface_size().to_logical::<u32>(self.win.scale_factor());
+            if s.width > 100 && s.height > 100 { self.st.set.window = Some([s.width, s.height]); }
+        }
     }
     fn keep(&mut self) {
-        if !self.bar.maximized && !self.bar.full { let s = self.win.surface_size().to_logical::<u32>(self.win.scale_factor()); if s.width > 100 { self.st.set.window = Some([s.width, s.height]); } }
-        if self.st.set != self.saved { self.st.set.save(); self.saved = self.st.set.clone(); }
+        self.capture_window();
+        if self.st.set == self.saved { return; }
+        self.saved_at = Instant::now();
+        match self.st.set.save_since(&self.saved) {
+            Ok(()) => { self.saved = self.st.set.clone(); self.settings_failed = false; }
+            Err(e) => {
+                if !self.settings_failed {
+                    eprintln!("Smock settings: {e}");
+                    self.st.toast(crate::i18n::tr("Could not save preferences. Smock will retry."), true, None);
+                    self.touch();
+                }
+                self.settings_failed = true;
+            }
+        }
     }
     fn leave(&mut self) {
         self.keep();
