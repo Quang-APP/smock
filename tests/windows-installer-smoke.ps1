@@ -111,7 +111,7 @@ function Capture-Window([Diagnostics.Process]$Process, [string]$Name) {
 function Start-RenderedApp([string]$Label) {
     $env:SMOCK_BACKEND = 'dx12'
     $env:SMOCK_STATS = Join-Path $QaDirectory "$Label-stats.txt"
-    $p = Start-Process -FilePath $exe -PassThru
+    $p = Start-Process -FilePath $exe -RedirectStandardError (Join-Path $QaDirectory "$Label-gpu.log") -PassThru
     try {
         $deadline = [DateTime]::UtcNow.AddSeconds(90)
         do {

@@ -17,6 +17,32 @@ pub struct Gpu {
 pub const RGBA: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
 pub const MASK: wgpu::TextureFormat = wgpu::TextureFormat::R16Float;
 
+// Only the Windows CI software-rendering gate opts into an external, newer
+// Microsoft WARP runtime. The packaged desktop app uses its normal system
+// graphics drivers; no CI runtime is bundled or loaded without this opt-in.
+#[cfg(windows)]
+fn load_test_warp() {
+    use std::{os::windows::ffi::{OsStrExt, OsStringExt}, path::PathBuf, sync::OnceLock};
+    use windows_sys::Win32::System::LibraryLoader::{LoadLibraryW, GetModuleFileNameW};
+    let Some(path) = std::env::var_os("SMOCK_TEST_WARP_DLL").map(PathBuf::from) else { return; };
+    static LOADED: OnceLock<()> = OnceLock::new();
+    LOADED.get_or_init(|| {
+        assert!(path.is_absolute() && path.file_name().and_then(|n| n.to_str()).is_some_and(|n| n.eq_ignore_ascii_case("d3d10warp.dll")), "SMOCK_TEST_WARP_DLL must be an absolute d3d10warp.dll path");
+        let expected = path.canonicalize().expect("official CI WARP DLL exists");
+        let wide: Vec<u16> = path.as_os_str().encode_wide().chain([0]).collect();
+        let module = unsafe { LoadLibraryW(wide.as_ptr()) };
+        assert!(!module.is_null(), "cannot load official CI WARP DLL: {}", std::io::Error::last_os_error());
+        let mut buf = vec![0u16; 32768];
+        let n = unsafe { GetModuleFileNameW(module, buf.as_mut_ptr(), buf.len() as u32) } as usize;
+        assert!(n > 0 && n < buf.len(), "could not identify the loaded WARP module");
+        let actual = PathBuf::from(std::ffi::OsString::from_wide(&buf[..n])).canonicalize().expect("loaded WARP module path");
+        assert_eq!(actual, expected, "unexpected WARP DLL loaded");
+        eprintln!("CI WARP loaded: {}", actual.display());
+        // Intentionally retain the module for the lifetime of the process.
+        // Microsoft requires loading it before initializing D3D resources.
+    });
+}
+
 impl Gpu {
     /// The ways to the graphics card, best first. Windows has a second one for when Vulkan is missing.
     pub fn ways() -> Vec<wgpu::Backends> {
@@ -27,6 +53,8 @@ impl Gpu {
         }
     }
     pub fn instance(way: wgpu::Backends) -> wgpu::Instance {
+        #[cfg(windows)]
+        if way == wgpu::Backends::DX12 { load_test_warp(); }
         let mut d = wgpu::InstanceDescriptor::new_without_display_handle();
         d.backends = way;
         d.flags = if cfg!(debug_assertions) || std::env::var_os("SMOCK_VALIDATE").is_some() { wgpu::InstanceFlags::VALIDATION } else { wgpu::InstanceFlags::empty() };
@@ -40,7 +68,15 @@ impl Gpu {
             compatible_surface: surface,
             ..Default::default()
         }));
-        let adapter = pick(false).or_else(|_| pick(true)).map_err(|e| e.to_string())?;
+        let ci_warp = cfg!(windows) && std::env::var_os("SMOCK_TEST_WARP_DLL").is_some();
+        let adapter = if ci_warp { pick(true) } else { pick(false).or_else(|_| pick(true)) }.map_err(|e| e.to_string())?;
+        if ci_warp {
+            let info = adapter.get_info();
+            if info.backend != wgpu::Backend::Dx12 || info.device_type != wgpu::DeviceType::Cpu {
+                return Err(format!("CI requires software DX12 WARP, got {info:?}"));
+            }
+            eprintln!("CI GPU adapter: {info:?}");
+        }
         let have = adapter.limits();
         let limits = wgpu::Limits {
             max_texture_dimension_2d: have.max_texture_dimension_2d.min(16384),

@@ -39,7 +39,7 @@ winit-wayland = { version = "=0.31.0-beta.5", default-features = false }
 
 [target.'cfg(windows)'.dependencies]
 wgpu = { version = "30.0", default-features = false, features = ["vulkan", "dx12"] }
-windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_UI_Controls_Dialogs", "Win32_UI_WindowsAndMessaging"] }
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_UI_Controls_Dialogs", "Win32_UI_WindowsAndMessaging", "Win32_System_LibraryLoader"] }
 
 [patch.crates-io]
 winit-wayland = { path = "vendor/winit-wayland" }

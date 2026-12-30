@@ -123,13 +123,39 @@ jobs:
             choco install nsis -y --no-progress
             if ($LASTEXITCODE) { throw 'NSIS installation failed' }
           }
+      - name: Provision pinned Microsoft software DX12 runtime for CI only
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          # Microsoft WARP deployment guidance: absolute-path load before
+          # creating D3D resources, never replace the Windows system DLL.
+          $warpVersion = '1.0.23'
+          $warpRoot = Join-Path $env:RUNNER_TEMP "smock-warp-$warpVersion"
+          New-Item -ItemType Directory -Force $warpRoot | Out-Null
+          $package = Join-Path $warpRoot 'warp.nupkg'
+          $uri = "https://api.nuget.org/v3-flatcontainer/microsoft.direct3d.warp/$warpVersion/microsoft.direct3d.warp.$warpVersion.nupkg"
+          Invoke-WebRequest -Uri $uri -OutFile $package
+          dotnet nuget verify $package --all --verbosity normal
+          if ($LASTEXITCODE) { throw 'Microsoft WARP NuGet signature verification failed' }
+          Get-FileHash $package -Algorithm SHA256
+          $archive = Join-Path $warpRoot 'warp.zip'
+          Copy-Item $package $archive
+          Expand-Archive -Path $archive -DestinationPath (Join-Path $warpRoot 'package') -Force
+          $warp = Join-Path $warpRoot 'package/build/native/bin/x64/d3d10warp.dll'
+          if (-not (Test-Path $warp)) { throw 'Pinned Microsoft WARP x64 runtime not found' }
+          $warp = (Resolve-Path $warp).Path
+          Get-Item $warp | Select-Object FullName, Length, @{n='Version';e={$_.VersionInfo.FileVersion}}
+          Get-FileHash $warp -Algorithm SHA256
+          "SMOCK_TEST_WARP_DLL=$warp" | Out-File $env:GITHUB_ENV -Encoding utf8 -Append
       - name: Test native Windows app
         shell: pwsh
         env:
           SMOCK_BACKEND: dx12
           SMOCK_REQUIRE_GPU_TESTS: "1"
+          SMOCK_VALIDATE: "1"
+          RUST_BACKTRACE: "1"
         run: |
-          cargo test --locked --target x86_64-pc-windows-msvc --profile fast --lib --tests -j 2
+          cargo test --locked --target x86_64-pc-windows-msvc --profile fast --lib --tests -j 2 -- --test-threads=1 --nocapture
           if ($LASTEXITCODE) { throw 'Windows tests failed' }
       - name: Build and package native Windows x64
         shell: pwsh
