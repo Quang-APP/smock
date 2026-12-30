@@ -277,6 +277,13 @@ impl EventLoop {
         // `MsgWaitForMultipleObjectsEx`.
         //
         self.runner.prepare_wait();
+        // AboutToWait is a user callback and may call ActiveEventLoop::exit().
+        // Do not enter an indefinite native wait after the application has
+        // exited; no further OS messages are guaranteed. Keep the runner Idle
+        // so loop_destroyed() finishes it without another AboutToWait callback.
+        if self.runner.exit_code().is_some() {
+            return;
+        }
         wait_for_messages_impl(
             &mut self.high_resolution_timer,
             self.runner.control_flow(),

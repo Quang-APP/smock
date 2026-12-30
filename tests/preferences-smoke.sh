@@ -5,7 +5,8 @@ app="$(realpath "$1")"
 session="$(mktemp -d)"
 export HOME="$session/home" XDG_CONFIG_HOME="" XDG_DATA_HOME="$session/data" XDG_CACHE_HOME="$session/cache"
 mkdir -p "$HOME/.config/smock" "$XDG_DATA_HOME" "$XDG_CACHE_HOME" "$session/elsewhere"
-unset WAYLAND_DISPLAY
+unset WAYLAND_DISPLAY WAYLAND_SOCKET
+export XDG_SESSION_TYPE=x11
 profile="$HOME/.config/smock/settings.json"
 # An unsupported enum must not wipe otherwise valid settings (or unknown keys).
 printf '%s\n' '{"lang":"En","dark":true,"calm":false,"fill":"FutureFill","window":[1360,850],"press":1.7,"future":42}' > "$profile"
