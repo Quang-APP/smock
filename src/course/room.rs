@@ -19,9 +19,10 @@ struct Move { way: Vec<Vec2>, soft: bool, say: &'static str, begin: f32, hover: 
 struct Lie { at: Vec2, zoom: f32, turn: f32 }
 const FLAT: Lie = Lie { at: Vec2::ZERO, zoom: 1.0, turn: 0.0 };
 
+enum InkEdit { Added(usize), Erased(Vec<(usize,Stroke)>) }
 pub struct Run {
     pub id: usize, steps: Vec<Step>, pub step: usize, pub phase: Phase, pub page: Page, seed: u64, round: usize, rounds: usize,
-    pub strokes: Vec<Stroke>, owner: Vec<Option<usize>>, pub looks: Vec<Option<Look>>, pub verdict: Option<Verdict>, before: Option<f32>, redo: bool, extra: bool,
+    pub strokes: Vec<Stroke>, ink_edits:Vec<InkEdit>, owner: Vec<Option<usize>>, pub looks: Vec<Option<Look>>, pub verdict: Option<Verdict>, before: Option<f32>, redo: bool, extra: bool,
     moves: Vec<Move>, clock: f32, last: f64, playing: bool, slow: bool,
     guess: Option<usize>, tapped: usize,
     pub rect: Rect, lie: Lie, lie_to: Option<Lie>, hold: Hold, from: Pos2, now: Option<Stroke>, begun: f64, pub space: bool, pub shift: bool,
@@ -35,12 +36,13 @@ pub struct Run {
 }
 
 pub fn skill(kind: &str, w: &Bag) -> String { skill_of(kind, w) }
+pub fn practice_skills()->&'static Vec<(String,Vec<(usize,usize)>)>{static SKILLS:std::sync::OnceLock<Vec<(String,Vec<(usize,usize)>)>>=std::sync::OnceLock::new();SKILLS.get_or_init(||{let mut v:Vec<(String,Vec<(usize,usize)>)>=vec![];for (l,lesson) in plan().lessons.iter().enumerate(){for(j,step)in lesson.steps.iter().enumerate(){if let Step::Drill{kind,with,..}=step{let k=skill_of(kind,with);if let Some((_,a))=v.iter_mut().find(|(s,_)|*s==k){a.push((l,j));}else{v.push((k,vec![(l,j)]));}}}}v})}
 fn skill_of(kind: &str, w: &Bag) -> String { match kind { "choose" => format!("choose-{}", w.text("q", "warm")), "place" => format!("place-{}", w.text("shape", "front").split(',').next().unwrap()), "form" => format!("form-{}", w.text("shape", "box").split(',').next().unwrap()), "round" => if w.text("shape", "circle") == "circle" { "circle".into() } else { "oval".into() }, "loose" => "line".into(), k => k.into() } }
 /// A drill that trains a skill, for warming up and for coming back to it.
 pub fn drill_for(skill: &str) -> Option<Step> { plan().lessons.iter().flat_map(|l| &l.steps).filter(|s| matches!(s, Step::Drill { kind, with, .. } if skill_of(kind, with) == skill)).max_by_key(|s| if let Step::Drill { with, .. } = s { drills::help(with) as u32 * 2 + with.on("back") as u32 } else { 0 }).cloned() }
 pub fn name_of(skill: &str) -> &'static str {
-    match skill { "choose-clear" => say2("Shadows that speak", "Cái bóng biết nói"), "choose-stairs" => say2("Clean pixel lines", "Nét pixel sạch"), "choose-style" => say2("One style", "Cùng một phong cách"), "choose-net" => say2("The flat sheet of a model", "Tờ trải phẳng của model"), "wear" => say2("Edges that catch light", "Mép bắt sáng"), "seam" => say2("Patterns without seams", "Hoa văn không lộ mép"), "between" => say2("Drawings in between", "Hình ở giữa"), "across" => say2("From front to side", "Từ trước sang bên"), "heads" => say2("Heights of a body", "Các mốc trên cơ thể"), "action" => say2("The line through a pose", "Đường xuyên qua dáng"), "bones" => say2("A pose in a few lines", "Bắt dáng bằng vài nét"), "tilt" => say2("Shoulders and hips", "Vai và hông"), "plumb" => say2("Where the weight falls", "Sức nặng rơi vào đâu"), "choose-stands" => say2("Who stands firmly", "Ai đứng vững"), "features" => say2("Heights of a face", "Các mốc trên khuôn mặt"), "face" => say2("Feelings", "Cảm xúc"), "copy" => say2("Copying a drawing", "Chép một hình vẽ"), "shade" => say2("Light on forms", "Ánh sáng trên khối"), "match" | "scale" => say2("Seeing tones", "Nhìn độ sáng tối"), "mix" => say2("Mixing a colour", "Pha đúng màu"), "equal" => say2("Colour and lightness", "Màu và độ sáng"), "ramp" => say2("Steps of a colour", "Các bậc của một màu"), "lit" => say2("Things in coloured light", "Đồ vật dưới ánh sáng màu"), "hours" => say2("Colours of the hours", "Màu theo giờ trong ngày"), "choose-warm" => say2("Warm and cold", "Ấm và lạnh"), "choose-dark" => say2("Which colour is darker", "Màu nào tối hơn"), "choose-strong" => say2("Strong and quiet colours", "Màu rực và màu lặng"), "mood" => say2("Light, middle, dark in a scene", "Sáng, vừa, tối trong một cảnh"), "sun" => say2("Where the light comes from", "Ánh sáng tới từ đâu"), "spot" => say2("Highlights", "Đốm sáng"), "term" => say2("Where the shadow begins", "Bóng bắt đầu từ đâu"), "place-shadow" => say2("Cast shadows", "Bóng đổ"), "toward" => say2("Towards the vanishing point", "Kéo về điểm tụ"), "level" => say2("Finding the eye level", "Tìm tầm mắt"), "meet" => say2("Finding the vanishing point", "Tìm điểm tụ"), "wheel" => say2("Circles in space", "Hình tròn trong không gian"), "people" => say2("People at the right size", "Người đúng cỡ xa gần"),
-        "place-room" | "place-front" | "place-stand" => say2("Rooms and things in them", "Phòng và đồ trong phòng"), "place-corner" | "place-roof" | "place-wall" => say2("Houses over the corner", "Nhà và hộp nhìn từ góc"), "place-middle" | "place-posts" | "place-tiles" => say2("Even spacing into the distance", "Chia đều theo chiều sâu"), "place-street" => say2("A street", "Con phố"), "place-tower" => say2("Looking up and down", "Nhìn lên, nhìn xuống"),
+    match skill { "choose-clear" => say2("Shadows that speak", "Cái bóng biết nói"), "choose-stairs" => say2("Clean pixel lines", "Nét pixel sạch"), "choose-style" => say2("One style", "Cùng một phong cách"), "choose-net" => say2("The flat sheet of a model", "Tờ trải phẳng của model"), "wear" => say2("Edges that catch light", "Mép bắt sáng"), "seam" => say2("Patterns without seams", "Hoa văn không lộ mép"), "between" => say2("Drawings in between", "Hình ở giữa"), "across" => say2("From front to side", "Từ trước sang bên"), "heads" => say2("Heights of a body", "Các mốc trên cơ thể"), "action" => say2("The line through a pose", "Đường xuyên qua dáng"), "bones" => say2("A pose in a few lines", "Bắt dáng bằng vài nét"), "tilt" => say2("Shoulders and hips", "Vai và hông"), "plumb" => say2("Where the weight falls", "Sức nặng rơi vào đâu"), "choose-stands" => say2("Who stands firmly", "Ai đứng vững"), "features" => say2("Heights of a face", "Các mốc trên khuôn mặt"), "face" => say2("Feelings", "Cảm xúc"), "copy" => say2("Copying a drawing", "Chép một hình vẽ"), "shade" => say2("Light on forms", "Ánh sáng trên khối"), "match" => say2("Matching tones", "So khớp độ sáng tối"), "scale"=>say2("Value scale", "Thang sáng tối"), "mix" => say2("Mixing a colour", "Pha đúng màu"), "equal" => say2("Colour and lightness", "Màu và độ sáng"), "ramp" => say2("Steps of a colour", "Các bậc của một màu"), "lit" => say2("Things in coloured light", "Đồ vật dưới ánh sáng màu"), "hours" => say2("Colours of the hours", "Màu theo giờ trong ngày"), "choose-warm" => say2("Warm and cold", "Ấm và lạnh"), "choose-dark" => say2("Which colour is darker", "Màu nào tối hơn"), "choose-strong" => say2("Strong and quiet colours", "Màu rực và màu lặng"), "mood" => say2("Light, middle, dark in a scene", "Sáng, vừa, tối trong một cảnh"), "sun" => say2("Where the light comes from", "Ánh sáng tới từ đâu"), "spot" => say2("Highlights", "Đốm sáng"), "term" => say2("Where the shadow begins", "Bóng bắt đầu từ đâu"), "place-shadow" => say2("Cast shadows", "Bóng đổ"), "toward" => say2("Towards the vanishing point", "Kéo về điểm tụ"), "level" => say2("Finding the eye level", "Tìm tầm mắt"), "meet" => say2("Finding the vanishing point", "Tìm điểm tụ"), "wheel" => say2("Circles in space", "Hình tròn trong không gian"), "people" => say2("People at the right size", "Người đúng cỡ xa gần"),
+        "place-room"=>say2("Room interiors","Không gian nội thất"), "place-front"=>say2("Front perspective","Phối cảnh chính diện"), "place-stand"=>say2("Objects in space","Đồ vật trong không gian"), "place-corner"=>say2("Corners in perspective","Góc trong phối cảnh"), "place-roof"=>say2("Roofs in perspective","Mái nhà trong phối cảnh"), "place-wall"=>say2("Walls in perspective","Tường trong phối cảnh"), "place-middle"=>say2("Midpoints in perspective","Điểm giữa trong phối cảnh"), "place-posts"=>say2("Repeating posts","Cột lặp theo chiều sâu"), "place-tiles"=>say2("Repeating tiles","Ô lát theo chiều sâu"), "place-street" => say2("A street", "Con phố"), "place-tower" => say2("Looking up and down", "Nhìn lên, nhìn xuống"),
         "form-stairs" | "form-ramp" | "form-sofa" => say2("Stairs and cut forms", "Cầu thang và khối cắt"), "form-car" | "form-cart" => say2("Vehicles", "Xe cộ"), "tap" => say2("Hitting a point", "Chấm trúng điểm"), "trail" => say2("Following a path", "Đi theo đường"), "line" => say2("Straight lines", "Nét thẳng"), "hatch" => say2("Even hatching", "Nét song song"), "curve" => say2("Curves", "Nét cong"), "circle" => say2("Circles", "Hình tròn"), "oval" => say2("Ellipses", "Elip"), "weight" => say2("Light and heavy", "Nét đậm nhạt"), "angle" => say2("Seeing angles", "Nhìn góc"), "flat" => say2("Copying shapes", "Chép hình phẳng"), "close" => say2("Closed shapes", "Khép hình"), "belts" => say2("Lines around a form", "Đường vòng quanh khối"),
         s if s.contains("ball") || s.contains("slime") => say2("Balls", "Khối cầu"), s if s.contains("drum") || s.contains("coin") || s.contains("pipe") => say2("Cylinders", "Hình trụ"), s if s.contains("cone") || s.contains("bucket") || s.contains("cup") => say2("Cones and buckets", "Nón và khối vát"), s if s.contains("box") || s.contains("cube") || s.contains("long") || s.contains("tall") || s.contains("slab") => say2("Boxes", "Hình hộp"), _ => say2("Joined forms", "Khối ghép") }
 }
@@ -70,8 +72,9 @@ impl Run {
         let at = s.p.at.get(l.id).copied().filter(|a| *a > 0 && *a < l.steps.len()).map_or(0, |a| a + lead);
         let mut r = Self::blank(i, steps); r.went = lead; r.step = at; r.start(s); r
     }
+    pub fn practise_at(at:(usize,usize),s:&Store)->Option<Self>{let step=plan().lessons.get(at.0)?.steps.get(at.1)?.clone();let Step::Drill{kind,with,..}=&step else{return None};let key=skill_of(kind,with);let mut r=Self::blank(usize::MAX,vec![step]);r.practice=Some(key);r.start(s);Some(r)}
     pub fn practise(skill: &str, s: &Store) -> Option<Self> { let mut r = Self::blank(usize::MAX, vec![drill_for(skill)?]); r.practice = Some(skill.into()); r.start(s); Some(r) }
-    fn blank(id: usize, steps: Vec<Step>) -> Self { Self { id, steps, step: 0, phase: Phase::Draw, page: Page::default(), seed: std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(7, |d| d.as_nanos() as u64), round: 0, rounds: 1, strokes: vec![], owner: vec![], looks: vec![], verdict: None, before: None, redo: false, extra: false, moves: vec![], clock: 0.0, last: 0.0, playing: true, slow: false, guess: None, tapped: 0, rect: Rect::NOTHING, lie: FLAT, lie_to: None, hold: Hold::None, from: Pos2::ZERO, now: None, begun: 0.0, space: false, shift: false, passes: (0, None), rub: false, mirror: false, grid: true, did: vec![], turn: Vec2::ZERO, tex: None, drawn: None, over: None, went: 0, finished: false, since: 0.0, tick: 0.0, asked: vec![], reference: None, reference_tried: false, reference_visible: true, sat: 0.0, practice: None, light: Light::default(), easel: None, arts: vec![], lates: vec![], held: None, pointer: None, films: vec![], lines: None, cap: 330.0 } }
+    fn blank(id: usize, steps: Vec<Step>) -> Self { Self { id, steps, step: 0, phase: Phase::Draw, page: Page::default(), seed: std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(7, |d| d.as_nanos() as u64), round: 0, rounds: 1, strokes: vec![], ink_edits:vec![], owner: vec![], looks: vec![], verdict: None, before: None, redo: false, extra: false, moves: vec![], clock: 0.0, last: 0.0, playing: true, slow: false, guess: None, tapped: 0, rect: Rect::NOTHING, lie: FLAT, lie_to: None, hold: Hold::None, from: Pos2::ZERO, now: None, begun: 0.0, space: false, shift: false, passes: (0, None), rub: false, mirror: false, grid: true, did: vec![], turn: Vec2::ZERO, tex: None, drawn: None, over: None, went: 0, finished: false, since: 0.0, tick: 0.0, asked: vec![], reference: None, reference_tried: false, reference_visible: true, sat: 0.0, practice: None, light: Light::default(), easel: None, arts: vec![], lates: vec![], held: None, pointer: None, films: vec![], lines: None, cap: 330.0 } }
     pub fn seeded(mut self, seed: u64, s: &Store) -> Self { self.seed = seed; self.start(s); self }
     pub fn go(&mut self, step: usize, s: &Store) { self.step = step.min(self.steps.len() - 1); self.start(s); }
     pub fn count(&self) -> usize { self.steps.len() }
@@ -79,7 +82,7 @@ impl Run {
     /// Begins the step at hand.
     fn start(&mut self, s: &Store) {
         (self.round, self.verdict, self.before, self.redo, self.extra, self.clock, self.playing, self.turn, self.mirror, self.rub, self.grid) = (0, None, None, false, false, 0.0, true, Vec2::ZERO, false, false, true);
-        self.did.clear(); self.strokes.clear(); self.moves.clear(); self.asked.clear(); self.reference = None; self.reference_tried = false; self.reference_visible = true; self.since = 0.0;
+        self.did.clear(); self.strokes.clear(); self.ink_edits.clear(); self.moves.clear(); self.asked.clear(); self.reference = None; self.reference_tried = false; self.reference_visible = true; self.since = 0.0;
         if self.lie != FLAT { self.lie_to = Some(FLAT); }
         self.page = Page::default(); self.owner.clear(); self.looks.clear();
         match self.steps[self.step].clone() {
@@ -91,7 +94,7 @@ impl Run {
         let _ = s;
     }
     fn fresh(&mut self, kind: &str, w: &Bag) { self.seed = self.seed.wrapping_add(0x51_7c_c1); let mut r = Rng::new(self.seed); self.page = drills::page(kind, w, &mut r); self.easel_for(); self.clear(); self.phase = Phase::Draw; self.verdict = None; self.redo = false; self.drawn = None; }
-    fn clear(&mut self) { self.easel_clear(); self.strokes.clear(); self.owner = vec![None; self.page.aims.len()]; self.looks = vec![None; self.page.aims.len()]; self.guess = None; self.tapped = 0; self.passes = (0, None); }
+    fn clear(&mut self) { self.easel_clear(); self.strokes.clear(); self.ink_edits.clear(); self.owner = vec![None; self.page.aims.len()]; self.looks = vec![None; self.page.aims.len()]; self.guess = None; self.tapped = 0; self.passes = (0, None); }
     fn demo(&mut self, kind: &str, w: &Bag) {
         let mut m: Vec<(Vec<Vec2>, bool, &'static str)> = vec![];
         let over = drills::help(w) == 0;
@@ -139,7 +142,7 @@ impl Run {
         if self.phase == Phase::Guess { self.guess = self.strokes.iter().enumerate().map(|(i, s)| (i, nearest(&s.way(), q).0.distance(q))).filter(|d| d.1 < 60.0).min_by(|a, b| a.1.total_cmp(&b.1)).map(|d| d.0); return; }
         if self.phase != Phase::Draw { return; }
         self.begun = t; if self.easel_press(q, kind == 2 || self.rub, k, mouse) { return; }
-        if kind == 2 || self.rub { self.hold = Hold::Rub; self.rub_at(q); return; }
+        if kind == 2 || self.rub { self.hold=Hold::Rub; self.ink_edits.push(InkEdit::Erased(vec![])); self.rub_at(q);return; }
         self.hold = Hold::Ink; self.begun = t;
         self.now = Some(Stroke { dots: vec![Dot { p: q, k: if mouse { 0.5 } else { k }, t: 0.0 }], mouse, tries: self.passes.0, soft: false, wide, paint: None });
     }
@@ -156,15 +159,16 @@ impl Run {
     }
     pub fn release(&mut self, s: &Store) {
         let h = std::mem::replace(&mut self.hold, Hold::None);
+        if h==Hold::Rub {if matches!(self.ink_edits.last(),Some(InkEdit::Erased(v)) if v.is_empty()){self.ink_edits.pop();}return;}
         if h != Hold::Ink { return; }
         let Some(st) = self.now.take() else { return };
         self.passes = (0, None);
         self.easel_done(&st);
         // A slip of the pen that is no stroke.
         if st.paint.is_none() && st.long() < 6.0 && !matches!(self.page.aims.first(), Some(Aim::Tap(_) | Aim::Find(..) | Aim::Pick(..))) { return; }
-        let twin = (self.mirror && st.paint.is_none()).then(|| { let mut t = st.clone(); for d in &mut t.dots { d.p.x = PAGE.x - d.p.x; } t });
-        self.strokes.push(st);
-        if let Some(t) = twin { self.strokes.push(t); }
+        let twin = (self.mirror && st.paint.is_none() && matches!(self.is(),Step::Free{..})).then(|| { let mut t = st.clone(); for d in &mut t.dots { d.p.x = PAGE.x - d.p.x; } t });
+        let n=if twin.is_some(){2}else{1}; self.strokes.push(st);
+        if let Some(t) = twin { self.strokes.push(t); } self.ink_edits.push(InkEdit::Added(n));
         if self.judged() { self.place(s); }
     }
     /// Finds what the newest stroke was meant for.
@@ -180,7 +184,7 @@ impl Run {
         if self.owner.iter().all(|o| o.is_some()) { self.since = -1.0; }
     }
     fn band(&self, s: &Store) -> f32 { if let Step::Drill { kind, with, .. } = self.is() { s.band(&skill_of(kind, with)) * with.num("band", 1.0) } else { 1.0 } }
-    fn rub_at(&mut self, q: Vec2) { if !self.page.aims.is_empty() { return; } let r = 14.0 / self.lie.zoom; self.strokes.retain(|s| nearest(&s.way(), q).0.distance(q) > r); self.act(Act::Eraser); }
+    fn rub_at(&mut self,q:Vec2){if !self.page.aims.is_empty(){return;} let r=14.0/self.lie.zoom; if let Some(InkEdit::Erased(removed))=self.ink_edits.last_mut(){let mut i=0; while i<self.strokes.len(){if nearest(&self.strokes[i].way(),q).0.distance(q)<=r{removed.push((i,self.strokes.remove(i)));}else{i+=1;}}}self.act(Act::Eraser);}
     pub fn hover(&mut self, p: Pos2) {
         // Going back and forth above the page before the pen comes down.
         if self.phase != Phase::Draw { return; }
@@ -191,7 +195,7 @@ impl Run {
     fn act(&mut self, a: Act) { if !self.did.contains(&a) { self.did.push(a); } }
     pub fn key(&mut self, a: Act, s: &mut Store) {
         match a {
-            Act::Undo => { if self.phase == Phase::Draw && let Some(q) = self.strokes.pop() { self.easel_undo(&q); if self.mirror && q.paint.is_none() && matches!(self.is(), Step::Free { .. }) { self.strokes.pop(); } let n = self.strokes.len(); for (o, l) in self.owner.iter_mut().zip(&mut self.looks) { if *o == Some(n) { *o = None; *l = None; self.tapped = self.tapped.saturating_sub(1); } } } }
+            Act::Undo => { if self.phase==Phase::Draw {match self.ink_edits.pop(){Some(InkEdit::Erased(removed))=>{for (i,st) in removed.into_iter().rev(){self.strokes.insert(i.min(self.strokes.len()),st);}},edit=>{let count=match edit{Some(InkEdit::Added(n))=>n,_=>1};for _ in 0..count{if let Some(q)=self.strokes.pop(){self.easel_undo(&q);let n=self.strokes.len();for (o,l) in self.owner.iter_mut().zip(&mut self.looks){if *o==Some(n){*o=None;*l=None;self.tapped=self.tapped.saturating_sub(1);}}}}}}} }
             a if self.easel_key(a) => {}
             Act::Fit => self.lie_to = Some(FLAT),
             Act::Bigger => s.p.width = (s.p.width * 1.2).min(24.0), Act::Smaller => s.p.width = (s.p.width / 1.2).max(2.0),
@@ -664,3 +668,25 @@ mod tests { use super::*;
         }
     }
  #[test] fn trails_are_told_apart() { for seed in 0..60 { let mut r = Rng::new(seed); let Some(Step::Drill { kind, with, .. }) = drill_for("trail") else { panic!() }; let p = drills::page(kind, &with, &mut r); for (i, a) in p.aims.iter().enumerate() { let s = super::super::sim::SURE.draw(&a.points(), &mut r); let d: Vec<f32> = p.aims.iter().map(|b| b.far(&s)).collect(); let best = (0..d.len()).min_by(|x, y| d[*x].total_cmp(&d[*y])).unwrap(); assert!(best == i && d[i] < 1.0, "{seed} {i} {d:?} {:?}", look(a, &s, 1.5)); assert!(look(a, &s, 1.5).good(), "{seed} {i} {:?}", look(a, &s, 1.5)); } } } }
+
+#[cfg(test)]
+mod hardening_ink_tests {
+    use super::*;
+    #[test] fn mirror_history_uses_recorded_strokes_and_eraser_undo(){
+        let mut s=Store{p:Default::default(),dir:std::path::PathBuf::new(),quiet:true};
+        let i=plan().lessons.iter().position(|l|l.id=="tablet").unwrap();
+        let mut r=Run::lesson(i,&s);
+        let step=plan().lessons[i].steps.iter().position(|s|matches!(s,Step::Free{..})).unwrap();
+        let lead=r.count()-plan().lessons[i].steps.len();r.go(step+lead,&s);
+        r.rect=Rect::from_min_size(Pos2::ZERO,ev(PAGE.x,PAGE.y));
+        let stroke=|r:&mut Run,s:&Store,y:f32|{
+            let a=r.to(vec2(100.,y));let b=r.to(vec2(220.,y));r.press(a,0,0.5,true,1.,5.);r.moved(b,0.5,1.1);r.release(s);
+        };
+        stroke(&mut r,&s,100.);stroke(&mut r,&s,180.);assert_eq!(r.strokes.len(),2);
+        r.key(Act::Mirror,&mut s);r.key(Act::Undo,&mut s);assert_eq!(r.strokes.len(),1);
+        stroke(&mut r,&s,240.);assert_eq!(r.strokes.len(),3);
+        r.key(Act::Mirror,&mut s);r.key(Act::Undo,&mut s);assert_eq!(r.strokes.len(),1);
+        let p=r.to(vec2(150.,100.));r.press(p,2,0.5,true,2.,5.);r.release(&s);assert!(r.strokes.is_empty());
+        r.key(Act::Undo,&mut s);assert_eq!(r.strokes.len(),1);
+    }
+}

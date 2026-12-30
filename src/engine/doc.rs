@@ -134,6 +134,8 @@ pub struct Group { pub id: u32, pub name: String, pub visible: bool, pub opacity
 pub struct Selection { pub w: u32, pub h: u32, pub px: Vec<u8>, /// x0, y0, x1, y1 around all of it
     pub rect: [u32; 4] }
 impl Selection {
+    /// Preserve a deliberate all-zero selection; None means unrestricted editing.
+    pub fn explicit(w:u32,h:u32,px:Vec<u8>)->Self {if px.iter().all(|v|*v==0){Self{w,h,px,rect:[0;4]}}else{Self::new(w,h,px).expect("valid nonempty selection")}}
     /// `None` when nothing is picked.
     pub fn new(w: u32, h: u32, px: Vec<u8>) -> Option<Self> {
         let (mut x0, mut y0, mut x1, mut y1) = (w, h, 0, 0);
@@ -195,6 +197,7 @@ impl State {
     pub fn at(&self) -> Option<usize> { self.index(self.active) }
     pub fn layer(&self) -> Option<&Rc<Layer>> { self.at().map(|i| &self.layers[i]) }
     pub fn layer_mut(&mut self) -> Option<&mut Layer> { self.at().map(|i| Rc::make_mut(&mut self.layers[i])) }
+    pub fn active_visible(&self)->bool {self.layer().is_none_or(|l|l.visible && l.group.and_then(|id|self.group(id)).is_none_or(|g|g.visible))}
     pub fn edit(&mut self, id: u32) -> Option<&mut Layer> { self.index(id).map(|i| Rc::make_mut(&mut self.layers[i])) }
     pub fn new_id(&mut self) -> u32 { let n = self.next; self.next += 1; n }
     pub fn set_next(&mut self) { self.next = self.layers.iter().map(|l| l.id).chain(self.groups.iter().map(|g| g.id)).max().unwrap_or(0) + 1; }
@@ -418,5 +421,14 @@ impl State {
         }
         if moved { for l in self.layers.iter().chain(&o.layers) { if l.mask_of.is_some() || l.group.is_some() || (order_changed && l.adjustment().is_some()) { return None; } if self.index(l.id).map(|i| i as i64).unwrap_or(-1) != o.index(l.id).map(|i| i as i64).unwrap_or(-1) || l.clip { mark(l, &mut out); } } }
         Some(out)
+    }
+}
+
+#[cfg(test)]
+mod hardening_selection_tests {
+    use super::*;
+    #[test] fn explicit_empty_selection_is_not_unrestricted(){
+        let s=Selection::explicit(2,2,vec![0;4]);assert_eq!(s.rect,[0;4]);
+        assert_eq!(s.px,vec![0;4]);assert!(Selection::new(2,2,vec![0;4]).is_none());
     }
 }

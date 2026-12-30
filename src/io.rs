@@ -127,6 +127,62 @@ pub fn write(path: &Path, p: &Packed) -> Res<()> {
     go().map_err(|e| e.to_string())
 }
 
+/// Revision of an output on disk, used to detect changes from another writer.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FileStamp { len:u64, modified:std::time::SystemTime, created:Option<std::time::SystemTime>, #[cfg(unix)] inode:u64 }
+pub fn stamp(path:&Path)->std::io::Result<Option<FileStamp>> {
+    let m=match std::fs::metadata(path){Ok(m)=>m,Err(e) if e.kind()==std::io::ErrorKind::NotFound=>return Ok(None),Err(e)=>return Err(e)};
+    #[cfg(unix)] use std::os::unix::fs::MetadataExt;
+    Ok(Some(FileStamp{len:m.len(),modified:m.modified()?,created:m.created().ok(),#[cfg(unix)] inode:m.ino()}))
+}
+pub fn same_destination(a:&Path,b:&Path)->bool { a==b || a.canonicalize().ok().zip(b.canonicalize().ok()).is_some_and(|(a,b)|a==b) }
+fn lock_for(path:&Path)->std::io::Result<std::fs::File>{
+    use std::hash::{Hash,Hasher};
+    let parent=path.parent().filter(|p|!p.as_os_str().is_empty()).unwrap_or_else(||Path::new("."));
+    let located=parent.canonicalize()?.join(path.file_name().ok_or_else(||std::io::Error::new(std::io::ErrorKind::InvalidInput,"missing output name"))?); let resolved=path.canonicalize().unwrap_or(located);
+    let mut h=std::collections::hash_map::DefaultHasher::new(); #[cfg(windows)] resolved.to_string_lossy().to_lowercase().hash(&mut h); #[cfg(not(windows))] resolved.hash(&mut h);
+    // Stable per-user lock. Never unlink while another process might hold it.
+    let dir=crate::desk::data().join("write-locks");std::fs::create_dir_all(&dir)?;
+    let f=std::fs::OpenOptions::new().create(true).truncate(false).read(true).write(true).open(dir.join(format!("{:016x}.lock",h.finish())))?;
+    f.try_lock().map_err(|_|std::io::Error::new(std::io::ErrorKind::WouldBlock,"another Smock instance is writing this output"))?;
+    Ok(f)
+}
+fn atomic_checked(path:&Path, expected:Option<FileStamp>, write:impl FnOnce(&mut std::io::BufWriter<std::fs::File>)->std::io::Result<()>)->std::io::Result<FileStamp>{
+    if let Some(d)=path.parent().filter(|p|!p.as_os_str().is_empty()){std::fs::create_dir_all(d)?;}
+    let _lock=lock_for(path)?;
+    let conflict=||std::io::Error::new(std::io::ErrorKind::AlreadyExists,"the output changed on disk; choose another name or reopen the file");
+    if stamp(path)?!=expected{return Err(conflict());}
+    let (tmp,f)=loop{
+        let mut name=path.file_name().ok_or_else(||std::io::Error::new(std::io::ErrorKind::InvalidInput,"missing output name"))?.to_os_string();
+        name.push(format!(".{}.{}.part",std::process::id(),new_id()));
+        let tmp=path.with_file_name(name);
+        match std::fs::OpenOptions::new().write(true).create_new(true).open(&tmp){
+            Ok(f)=>break (tmp,f),Err(e) if e.kind()==std::io::ErrorKind::AlreadyExists=>continue,Err(e)=>return Err(e)
+        }
+    };
+    let result=(||{
+        let mut f=std::io::BufWriter::with_capacity(1<<20,f);
+        write(&mut f)?;f.flush()?;f.get_ref().sync_all()?;drop(f);
+        if stamp(path)?!=expected{return Err(conflict());}
+        std::fs::rename(&tmp,path)?;
+        stamp(path)?.ok_or_else(||std::io::Error::new(std::io::ErrorKind::NotFound,"output disappeared after saving"))
+    })();
+    if result.is_err(){let _=std::fs::remove_file(&tmp);}
+    result
+}
+pub fn atomic_output(path:&Path,write:impl FnOnce(&mut std::io::BufWriter<std::fs::File>)->std::io::Result<()>)->std::io::Result<()>{
+    atomic_output_expected(path,stamp(path)?,write)
+}
+pub fn atomic_output_expected(path:&Path,expected:Option<FileStamp>,write:impl FnOnce(&mut std::io::BufWriter<std::fs::File>)->std::io::Result<()>)->std::io::Result<()>{atomic_checked(path,expected,write).map(|_|())}
+/// Existing emergency-copy writer is intentionally unchanged.
+pub fn write_manual(path:&Path,p:&Packed,expected:Option<FileStamp>)->Res<FileStamp>{
+    atomic_checked(path,expected,|f|{
+        f.write_all(p.version)?;
+        f.write_all(&(p.json.len() as u64).to_le_bytes())?;f.write_all(&p.json)?;
+        for b in &p.blobs {f.write_all(b)?;} Ok(())
+    }).map_err(|e|e.to_string())
+}
+
 /// Reads a file. The second part is whatever the app stored beside the picture, the third the faint picture.
 pub fn read(path: &Path, pool: &Pool) -> Res<(State, serde_json::Value, Option<(String, Arc<[u8]>, Lay)>)> {
     let bad = || "the file is damaged".to_string();
@@ -218,6 +274,38 @@ pub fn png(w: u32, h: u32, px: &[u8], alpha: bool) -> Vec<u8> {
     if alpha { wr.write_image_data(px).unwrap(); } else { wr.write_image_data(&px.chunks_exact(4).flat_map(|p| [p[0], p[1], p[2]]).collect::<Vec<u8>>()).unwrap(); }
     drop(wr);
     out
+}
+
+/// An unscaled large document remains exportable. Refuse unsafe magnification
+/// before allocating any output buffer or starting a job.
+pub fn export_dimensions(w:u32,h:u32,k:u32)->Option<(u32,u32)>{
+    if !matches!(k,1|2|4|8|16) || w==0 || h==0 { return None; }
+    let (a,b)=(w.checked_mul(k)?,h.checked_mul(k)?);
+    let bytes=u64::from(a)*u64::from(b)*4;
+    (a<=32768 && b<=32768 && (k==1 || bytes<=512*1024*1024)).then_some((a,b))
+}
+/// Encode scaled output by rows rather than allocating an enlarged RGBA image.
+pub fn png_scaled(w:u32,h:u32,px:&[u8],alpha:bool,k:u32)->Res<Vec<u8>>{
+    let (sw,sh)=export_dimensions(w,h,k).ok_or_else(||"export scale is too large for memory".to_string())?;
+    if px.len()!=w as usize*h as usize*4 { return Err("invalid image size".into()); }
+    let mut out=vec![];
+    let mut e=png::Encoder::new(&mut out,sw,sh);
+    e.set_color(if alpha {png::ColorType::Rgba}else{png::ColorType::Rgb}); e.set_depth(png::BitDepth::Eight);
+    e.set_compression(png::Compression::Balanced);
+    let mut wr=e.write_header().map_err(|e|e.to_string())?;
+    {
+        let mut stream=wr.stream_writer().map_err(|e|e.to_string())?;
+        let n=if alpha {4}else{3};
+        let mut line=Vec::with_capacity(sw as usize*n);
+        for row in px.chunks_exact(w as usize*4) {
+            line.clear();
+            if k==1 && alpha { stream.write_all(row).map_err(|e|e.to_string())?; continue; }
+            for p in row.chunks_exact(4) {for _ in 0..k {line.extend_from_slice(&p[..n]);}}
+            for _ in 0..k {stream.write_all(&line).map_err(|e|e.to_string())?;}
+        }
+        stream.finish().map_err(|e|e.to_string())?;
+    }
+    drop(wr); Ok(out)
 }
 
 /// A PNG, JPEG, WebP or GIF (its first picture) as straight RGBA, upright.
@@ -361,5 +449,48 @@ mod tests {
         for k in 2..=8u32 { let (w, h, a) = upright(40, 20, px.clone(), k); let back = match k { 6 => 8, 8 => 6, k => k }; assert_eq!(upright(w, h, a, back), (40, 20, px.clone()), "{k}"); }
         let (w, h, c) = crop(40, 20, px, [0.25, 0.0, 0.75, 0.5]);
         assert_eq!((w, h, c[3], c[79]), (20, 10, 255, 0));
+    }
+}
+
+#[cfg(test)]
+mod hardening_tests {
+    use super::*;
+    fn temp()->std::path::PathBuf {std::env::temp_dir().join(format!("smock-io-test-{}-{}",std::process::id(),new_id()))}
+    #[test] fn independent_outputs_and_failed_write_preserve_destination() {
+        let dir=temp(); std::fs::create_dir_all(&dir).unwrap();
+        let a=dir.join("same.smock");let b=dir.join("same.png");
+        std::fs::write(&a,b"old doc").unwrap();
+        std::fs::write(&b,b"old png").unwrap();
+        let barrier=std::sync::Arc::new(std::sync::Barrier::new(2));
+        std::thread::scope(|s|{
+            let b1=barrier.clone();let a1=a.clone();
+            s.spawn(move||atomic_output(&a1,|f|{b1.wait();f.write_all(b"new doc")}).unwrap());
+            let b2=barrier.clone();let p=b.clone();
+            s.spawn(move||atomic_output(&p,|f|{b2.wait();f.write_all(b"new png")}).unwrap());
+        });
+        assert_eq!(std::fs::read(&a).unwrap(),b"new doc");
+        assert_eq!(std::fs::read(&b).unwrap(),b"new png");
+        let r=atomic_output(&a,|f|{f.write_all(b"partial")?;Err(std::io::Error::other("failure"))});
+        assert!(r.is_err());assert_eq!(std::fs::read(&a).unwrap(),b"new doc");
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(),2);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+    #[test] fn old_revision_and_same_destination_lock_prevent_overwrite(){
+        let dir=temp();std::fs::create_dir_all(&dir).unwrap();let p=dir.join("paint.smock");
+        std::fs::write(&p,b"1").unwrap();let stale=stamp(&p).unwrap();
+        atomic_output(&p,|f|f.write_all(b"newer")).unwrap();
+        assert!(atomic_checked(&p,stale,|f|f.write_all(b"stale")).is_err());
+        let lock=lock_for(&p).unwrap();
+        assert!(atomic_output(&p,|f|f.write_all(b"concurrent")).is_err());
+        drop(lock);assert_eq!(std::fs::read(&p).unwrap(),b"newer");
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+    #[test] fn scaled_png_exact_pixels_and_budget(){
+        assert!(export_dimensions(4096,4096,16).is_none());
+        assert_eq!(export_dimensions(256,512,4),Some((1024,2048)));
+        assert!(export_dimensions(u32::MAX,2,16).is_none());
+        let p=[255,0,0,128,0,255,0,255];
+        let enc=png_scaled(2,1,&p,true,2).unwrap();let (w,h,decoded)=picture(&enc,1024).unwrap();
+        assert_eq!((w,h),(4,2));assert_eq!(decoded,[p[..4].repeat(2),p[4..].repeat(2)].concat().repeat(2));
     }
 }

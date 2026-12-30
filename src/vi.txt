@@ -1,6 +1,24 @@
 A character from Blender
 Nhân vật từ Blender
 
+Save in progress
+Đang lưu
+
+Export in progress
+Đang xuất file
+
+Nothing is selected. Ctrl+D clears the selection
+Không có điểm ảnh nào được chọn. Ctrl+D để bỏ vùng chọn
+
+Export scale is too large for memory
+Kích thước xuất vượt quá giới hạn bộ nhớ
+
+Larger scales exceed the safe export size
+Tỷ lệ lớn hơn vượt quá kích thước xuất an toàn
+
+Merge requires visible normal layers without clipping, masks or materials
+Chỉ gộp lớp thường đang hiện, không có cắt lớp, mặt nạ hoặc vật liệu
+
 A model file
 File model
 

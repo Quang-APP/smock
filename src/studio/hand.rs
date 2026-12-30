@@ -177,7 +177,7 @@ impl Studio {
     fn begin_stroke(&mut self, at: Vec2, p: f32, t: f64, tool: Option<Tool>) {
         let model = self.over_space(at);
         if model && self.aim(at).is_none() { self.hand.drag = Drag::Orbit; return; }
-        if !self.engine.state.layer().is_some_and(|l| l.visible) && !self.engine.state.layers.is_empty() { self.say(tr("This layer is hidden. Show it or pick another one")); return; }
+        if !self.engine.state.active_visible() { self.say(tr("This layer is hidden. Show it or pick another one")); return; }
         if self.engine.state.layer().is_some_and(|l| l.adjustment().is_some()) { self.say(tr("Choose a paint layer, or edit the adjustment's mask.")); return; }
         self.settle_down();
         let back = tool.map(|n| std::mem::replace(&mut self.tool, n));

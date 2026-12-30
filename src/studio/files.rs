@@ -6,6 +6,9 @@ use std::path::Path;
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 pub struct Export { pub dir: PathBuf, pub name: String, pub color: bool, pub orm: bool, pub normal: bool, pub glow: bool, pub glb: bool, pub svg: bool, pub scale: u32 }
 
+/// Snapshot identity and revision, not the document that happens to be open when I/O finishes.
+pub struct SaveRevision { identity: u64, edits: u64, board: Option<String>, link: Option<String>, meta: serde_json::Value }
+
 #[derive(Serialize, Deserialize, Default)]
 #[serde(default)]
 struct Extra { name: String, crisp: bool, model: Option<PathBuf>, export: Option<Export>, cam: Option<([f32; 3], f32, f32, f32)>, #[serde(default)] link: Option<String>, #[serde(default)] board: Option<refs::Kept>, #[serde(default)] guide: scene::Guide }
@@ -51,7 +54,8 @@ impl Studio {
         self.settle_down();
         if let Some(d) = self.doc.take() { if let Some(r) = d.rescue { r.remove(); } }
         let rescue = Rescue::new(&name, path.as_deref());
-        self.doc = Some(Doc { name, path, saved: self.engine.edits, board: None, model: None, model_time: None, crisp, export: None, rescue, rescued: self.engine.edits, link: None });
+        let disk=path.as_ref().map(|p|(p.clone(),io::stamp(p).ok().flatten()));
+        self.doc = Some(Doc { identity: io::new_id(), disk, name, path, saved: self.engine.edits, board: None, model: None, model_time: None, crisp, export: None, rescue, rescued: self.engine.edits, link: None });
         (self.shape, self.frame, self.pattern, self.armed) = (None, None, None, None);
         self.hand = hand::Hand::default();
         self.owners = None;
@@ -141,10 +145,12 @@ impl Studio {
         let name = self.doc.as_ref().map_or(String::new(), |d| if want == Want::Addon { String::new() } else if want == Want::Folder { format!("{}.png", d.name) } else { format!("{}.{}", d.name, crate::brand::EXT) });
         let name = if want == Want::Addon { "smock_link.zip".to_string() } else { name };
         let ask = Ask { title: title.into(), save, kinds, name, dir: near };
+        let identity = self.doc.as_ref().map(|d| d.identity);
         let (tell, wake) = (self.tell.clone(), self.wake.clone());
-        std::thread::spawn(move || { let p = desk::choose(&ask); let _ = tell.send(News::Chosen(want, p, next)); wake(); });
+        std::thread::spawn(move || { let p = desk::choose(&ask); let _ = tell.send(News::Chosen(want, p, next, identity)); wake(); });
     }
-    pub(super) fn chosen(&mut self, want: Want, p: Option<PathBuf>, next: Option<Next>) {
+    pub(super) fn chosen(&mut self, want: Want, p: Option<PathBuf>, next: Option<Next>, identity: Option<u64>) {
+        if want == Want::Save && identity != self.doc.as_ref().map(|d| d.identity) { return; }
         let Some(p) = p else { return };
         match want {
             Want::Open => self.open(&p),
@@ -272,34 +278,45 @@ impl Studio {
 
     // ---- saving ----
 
-    pub fn save(&mut self, next: Option<Next>) { match self.doc.as_ref().map(|d| d.path.clone()) { None => {} Some(Some(p)) => self.write(p, next), Some(None) => self.choose(Want::Save, next) } }
+    pub fn save(&mut self, next: Option<Next>) { if self.saving { self.say(tr("Save in progress")); if let Some(n)=next { self.dialog=Some(Dialog::Unsaved(n)); } return; } match self.doc.as_ref().map(|d| d.path.clone()) { None => {} Some(Some(p)) => self.write(p, next), Some(None) => self.choose(Want::Save, next) } }
+    fn document_meta(&self)->serde_json::Value {
+        let d=self.doc.as_ref().unwrap(); let c=&self.cam;
+        let x=Extra{name:d.name.clone(),crisp:d.crisp,model:d.model.clone(),export:d.export.clone(),cam:self.has_model().then_some((c.target.into(),c.yaw,c.pitch,c.dist)),link:d.link.clone(),board:self.refs.keep(),guide:self.guide};
+        serde_json::to_value(x).unwrap()
+    }
     fn packed(&mut self) -> io::Packed {
-        self.engine.settle();
-        let d = self.doc.as_ref().unwrap();
-        let c = &self.cam;
-        let x = Extra { name: d.name.clone(), crisp: d.crisp, model: d.model.clone(), export: d.export.clone(), cam: self.has_model().then_some((c.target.into(), c.yaw, c.pitch, c.dist)), link: d.link.clone(), board: self.refs.keep(), guide: self.guide };
-        io::gather(&self.engine.state, &mut self.kept, serde_json::to_value(x).unwrap())
+        self.engine.settle(); let meta=self.document_meta();
+        io::gather(&self.engine.state, &mut self.kept, meta)
     }
     fn write(&mut self, p: PathBuf, next: Option<Next>) {
+        if self.saving { self.say(tr("Save in progress")); if let Some(n)=next { self.dialog=Some(Dialog::Unsaved(n)); } return; }
+        if self.doc.is_none() { return; }
         self.settle_down();
-        let data = self.packed();
-        let edits = self.engine.edits;
+        let d = self.doc.as_ref().unwrap();
+        let expected = match &d.disk {Some((old,stamp)) if io::same_destination(old,&p)=>stamp.clone(),_=>match io::stamp(&p){Ok(stamp)=>stamp,Err(e)=>{self.fail(format!("{}: {e}",tr("Could not save")));return;}}};
+        let data=self.packed();let d=self.doc.as_ref().unwrap();
+        let revision = SaveRevision { identity: d.identity, edits: self.engine.edits, board: self.refs.name(), link: d.link.clone(), meta:self.document_meta() };
         let thumb = self.thumbnail(320);
+        self.saving = true;
         let (tell, wake) = (self.tell.clone(), self.wake.clone());
         std::thread::spawn(move || {
-            let r = io::write(&p, &data);
-            if r.is_ok() && let Some((w, h, px)) = thumb { let f = thumb_file(&p); let _ = f.parent().map(std::fs::create_dir_all); let _ = std::fs::write(f, io::png(w, h, &px, true)); }
-            let _ = tell.send(News::Saved(r, p, edits, next));
+            let r = io::write_manual(&p, &data,expected);
+            if r.is_ok() && let Some((w, h, px)) = thumb { let f = thumb_file(&p); let _ = f.parent().map(std::fs::create_dir_all); let _=io::atomic_output(&f,|f|std::io::Write::write_all(f,&io::png(w,h,&px,true))); }
+            let _ = tell.send(News::Saved(r, p, revision, next));
             wake();
         });
     }
-    pub(super) fn saved(&mut self, r: Result<(), String>, p: PathBuf, edits: u64, next: Option<Next>) {
-        if let Err(e) = r { self.fail(format!("{}: {e}", tr("Could not save"))); return; }
+    pub(super) fn saved(&mut self, r: Result<io::FileStamp, String>, p: PathBuf, revision: SaveRevision, next: Option<Next>) {
+        self.saving = false;
+        let active = self.doc.as_ref().is_some_and(|d| d.identity == revision.identity);
+        let disk=match r {Ok(disk)=>disk,Err(e)=>{self.fail(format!("{}: {e}",tr("Could not save")));if active && let Some(n)=next {self.dialog=Some(Dialog::Unsaved(n));}return;}};
         let name = p.file_stem().map_or(String::new(), |n| n.to_string_lossy().into_owned());
-        let board = self.refs.name();
-        self.set.seen(&p, &name, self.doc.as_ref().and_then(|d| d.link.clone()));
-        if let Some(d) = &mut self.doc { d.name = name; d.path = Some(p); d.saved = edits; d.board = board; }
-        match next { Some(n) => self.follow(n), None => self.say(tr("Saved")) }
+        self.set.seen(&p, &name, revision.link);
+        if !active { return; }
+        let exact=self.engine.edits==revision.edits && self.refs.name()==revision.board && self.document_meta()==revision.meta && !self.engine.lifted();
+        let saved_revision=if !exact && self.engine.edits==revision.edits && self.refs.name()==revision.board {u64::MAX}else{revision.edits};
+        if let Some(d) = &mut self.doc { d.name = name; d.disk=Some((p.clone(),Some(disk))); d.path = Some(p); d.saved = saved_revision; d.board = revision.board; }
+        match next { Some(n) if exact=>self.follow(n),Some(n)=>self.dialog=Some(Dialog::Unsaved(n)),None=>self.say(tr("Saved")) }
     }
     /// A small picture for the list of recent files.
     fn thumbnail(&mut self, side: u32) -> Option<(u32, u32, Vec<u8>)> {
@@ -345,6 +362,9 @@ impl Studio {
     /// Once more what was exported last, without questions.
     pub fn export_again(&mut self) { match self.doc.as_ref().and_then(|d| d.export.clone()) { Some(e) => self.export(e), None => self.ask_export() } }
     pub fn export(&mut self, mut e: Export) {
+        if self.jobs.iter().any(|j| j.what == "Exporting") { self.say(tr("Export in progress")); return; }
+        let (w,h)=(self.engine.state.w,self.engine.state.h);
+        if io::export_dimensions(w,h,e.scale).is_none() { self.dialog=Some(Dialog::Export(e)); self.fail(tr("Export scale is too large for memory")); return; }
         self.settle_down();
         if e.svg && self.engine.state.has_visible_adjustments() {
             // Never silently export a visibly different editable SVG, even
@@ -355,6 +375,8 @@ impl Studio {
             return;
         }
         if e.glb { self.spare_model(&mut e); }
+        let base=e.dir.join(&e.name);let file=|end:&str|{let mut p=base.as_os_str().to_os_string();p.push(end);PathBuf::from(p)};
+        let mut expected=std::collections::HashMap::new();for (on,suffix) in [(e.color,".png"),(e.orm,"_orm.png"),(e.normal,"_normal.png"),(e.glow,"_glow.png"),(e.glb,".glb"),(e.svg,".svg")] {if on{let p=file(suffix);match io::stamp(&p){Ok(d)=>{expected.insert(p,d);},Err(err)=>{self.fail(format!("{}: {err}",tr("Could not export")));return;}}}}
         self.dialog = None;
         if let Some(d) = &mut self.doc { d.export = Some(e.clone()); }
         let (w, h) = (self.engine.state.w, self.engine.state.h);
@@ -365,16 +387,16 @@ impl Studio {
             let go = || -> Result<PathBuf, String> {
                 std::fs::create_dir_all(&e.dir).map_err(|e| e.to_string())?;
                 let base = e.dir.join(&e.name);
-                let file = |end: &str| PathBuf::from(format!("{}{end}", base.display()));
-                let put = |p: &Path, d: &[u8]| -> Result<(), String> { let t = p.with_extension("part"); std::fs::write(&t, d).and_then(|_| std::fs::rename(&t, p)).map_err(|e| e.to_string()) };
+                let file=|end:&str|{let mut p=base.as_os_str().to_os_string();p.push(end);PathBuf::from(p)};
+                let put=|p:&Path,d:&[u8]|->Result<(),String>{let expected=expected.get(p).ok_or_else(||"unexpected export destination".to_string())?.clone();io::atomic_output_expected(p,expected,|f|std::io::Write::write_all(f,d)).map_err(|e|e.to_string())};
                 let clear = maps.color.chunks_exact(4).any(|p| p[3] < 255);
-                let png = |px: &[u8], alpha: bool| { let (w, h, px) = io::enlarge(w, h, px, e.scale); io::png(w, h, &px, alpha) };
+                let png = |px: &[u8], alpha: bool| io::png_scaled(w,h,px,alpha,e.scale);
                 let mut first = None;
-                if e.color { let f = file(".png"); put(&f, &png(&maps.color, clear || mesh.is_none()))?; first = Some(f); }
+                if e.color { let f = file(".png"); put(&f, &png(&maps.color, clear || mesh.is_none())?)?; first = Some(f); }
                 p(0.3);
-                if e.orm && let Some(o) = &maps.orm { let f = file("_orm.png"); put(&f, &png(o, false))?; first.get_or_insert(f); }
-                if e.normal && let Some(o) = &maps.normal { let f = file("_normal.png"); put(&f, &png(o, false))?; first.get_or_insert(f); }
-                if e.glow && let Some(o) = &maps.glow { let f = file("_glow.png"); put(&f, &png(o, false))?; first.get_or_insert(f); }
+                if e.orm && let Some(o) = &maps.orm { let f = file("_orm.png"); put(&f, &png(o, false)?)?; first.get_or_insert(f); }
+                if e.normal && let Some(o) = &maps.normal { let f = file("_normal.png"); put(&f, &png(o, false)?)?; first.get_or_insert(f); }
+                if e.glow && let Some(o) = &maps.glow { let f = file("_glow.png"); put(&f, &png(o, false)?)?; first.get_or_insert(f); }
                 p(0.7);
                 if e.glb && let Some(m) = &mesh {
                     let one = |px: &[u8], a| io::png(w, h, px, a);
@@ -536,5 +558,24 @@ mod layer_svg_tests {
         e.state.group_mut(group).unwrap().visible=false;
         assert!(!svg_layers(&e).contains("shape &amp; more"));
         let _=State::new(1,1);
+    }
+}
+
+#[cfg(test)]
+mod revision_tests{
+    use super::*;
+    fn doc(id:u64)->Doc{Doc{identity:id,disk:None,name:"Current".into(),path:None,saved:0,board:None,model:None,model_time:None,crisp:false,export:None,rescue:None,rescued:0,link:None}}
+    #[test] fn stale_save_completion_cannot_redirect_document_or_close_new_edits(){
+        let gpu=match Gpu::new(Gpu::instance(Gpu::ways()[0]),None){Ok(g)=>g,Err(e) if std::env::var_os("SMOCK_REQUIRE_GPU_TESTS").is_none()=>{eprintln!("GPU unavailable: {e}");return},Err(e)=>panic!("GPU required: {e}")};
+        let mut st=Studio::new(gpu,wgpu::TextureFormat::Rgba8Unorm,Settings::default(),Arc::new(||{}));
+        st.doc=Some(doc(91));let path=std::env::temp_dir().join(format!("smock-save-revision-{}-{}.smock",std::process::id(),io::new_id()));
+        std::fs::write(&path,b"data").unwrap();let stamp=io::stamp(&path).unwrap().unwrap();
+        let revision=SaveRevision{identity:90,edits:0,board:None,link:None,meta:serde_json::Value::Null};
+        st.saved(Ok(stamp.clone()),path.clone(),revision,Some(Next::Quit));
+        assert_eq!(st.doc.as_ref().unwrap().name,"Current");assert!(st.doc.as_ref().unwrap().path.is_none());assert!(!st.quit);
+        st.doc=Some(doc(91));
+        let revision=SaveRevision{identity:91,edits:st.engine.edits,board:st.refs.name(),link:None,meta:st.document_meta()};
+        st.engine.edits+=1;st.saved(Ok(stamp),path.clone(),revision,Some(Next::Quit));
+        assert!(matches!(st.dialog,Some(Dialog::Unsaved(Next::Quit))));assert!(!st.quit);assert!(st.dirty());std::fs::remove_file(path).unwrap();
     }
 }

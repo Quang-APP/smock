@@ -444,7 +444,7 @@ fn layers(ui: &mut Ui, st: &mut Studio, shelf: &mut Shelf) {
     });
     if now.mask_of.is_some() {
         let mut o = now.opacity;
-        if slide(ui, &mut o, Slide { name: tr("Mask strength"), min: 0.0, max: 1.0, curve: false, show: &percent }, W).changed() { st.layer(now.id, "Mask strength", |l| l.opacity = o); }
+        let r=slide(ui, &mut o, Slide { name: tr("Mask strength"), min: 0.0, max: 1.0, curve: false, show: &percent }, W); if r.drag_started() || (r.changed() && !r.dragged()){st.again=None;} if r.changed(){st.layer(now.id,"Mask strength",|l|l.opacity=o);} if r.drag_stopped() || (r.changed() && !r.dragged()){st.again=None;}
     } else if now.adjustment().is_some() {
         let mut o=now.opacity;
         let r=slide(ui,&mut o,Slide{name:tr("Adjustment opacity"),min:0.0,max:1.0,curve:false,show:&percent},W);
@@ -462,7 +462,7 @@ fn layers(ui: &mut Ui, st: &mut Studio, shelf: &mut Shelf) {
         b.widget_info(|| egui::WidgetInfo::labeled(egui::Role::ComboBox, true, tr("Blend mode")));
         popup(&b, 180.0, |ui| for k in Blend::ALL { if item_on(ui, None, tr(blend_name(k)), "", k == now.blend).clicked() { st.again = None; st.layer(now.id, "Blend mode", |l| l.blend = k); st.again = None; ui.close(); } });
         let mut o = now.opacity;
-        if slide(ui, &mut o, Slide { name: tr("Opacity"), min: 0.0, max: 1.0, curve: false, show: &percent }, half).changed() { st.layer(now.id, "Opacity", |l| l.opacity = o); }
+        let r=slide(ui, &mut o, Slide { name: tr("Opacity"), min: 0.0, max: 1.0, curve: false, show: &percent }, half); if r.drag_started() || (r.changed() && !r.dragged()){st.again=None;} if r.changed(){st.layer(now.id,"Opacity",|l|l.opacity=o);} if r.drag_stopped() || (r.changed() && !r.dragged()){st.again=None;}
     }); }
     ui.add_space(2.0);
     // From the top down.
@@ -564,8 +564,8 @@ fn group_row(ui: &mut Ui, st: &mut Studio, id: u32, r: Rect) {
     popup(&menu, 236.0, |ui| {
         let mut opacity = g.opacity;
         let o = slide(ui, &mut opacity, Slide { name: tr("Group opacity"), min: 0.0, max: 1.0, curve: false, show: &percent }, 236.0);
-        if o.changed() { st.group_edit(id, "Group opacity", st.again == Some("Group opacity"), |g| g.opacity = opacity); st.again = Some("Group opacity"); }
-        if o.drag_stopped() { st.again = None; }
+        if o.drag_started() || (o.changed() && !o.dragged()){st.again=None;} if o.changed() { st.group_edit(id, "Group opacity", o.dragged() && st.again == Some("Group opacity"), |g| g.opacity = opacity); st.again = Some("Group opacity"); }
+        if o.drag_stopped() || (o.changed() && !o.dragged()) { st.again = None; }
         if item(ui, Some(PEN_), tr("Rename"), "").clicked() { ui.data_mut(|d| d.insert_temp(edit,g.name.clone())); ui.close(); }
         let first = st.engine.state.layers.first().is_some_and(|l| l.group == Some(id));
         let last = st.engine.state.layers.last().is_some_and(|l| l.group == Some(id));

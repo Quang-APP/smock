@@ -227,3 +227,17 @@ fn layer_repaint_benchmark() {
     let plain2=run(&mut e,&gpu,ids[23]);
     println!("2048x2048, 24 layers, one dirty 128x128 tile, resident GPU synchronized: plain p50/p95={plain:?} and {plain2:?} ms; group + mask {extended:?} and {repeat:?} ms");
 }
+
+#[test]
+fn studio_merge_preserves_alpha_and_hidden_fill_is_noop(){
+    let Some(gpu)=gpu() else{return};
+    let mut st=smock::studio::Studio::new(gpu,wgpu::TextureFormat::Rgba8Unorm,smock::studio::settings::Settings::default(),Arc::new(||{}));
+    let mut s=State::new(8,8);let lower=solid(&mut s,"lower",[0,0,255,255]);s.edit(lower).unwrap().opacity=0.5;
+    let upper=solid(&mut s,"upper",[255,0,0,255]);st.engine.load(s);
+    let before=st.engine.picture();assert!(st.can_merge(upper));st.merge(upper);let after=st.engine.picture();
+    near(pixel(&before,8,3,3),pixel(&after,8,3,3));assert_eq!(st.engine.state.layers.len(),1);
+    st.engine.undo();st.engine.state.edit(upper).unwrap().visible=false;st.engine.state.active=upper;
+    let old=st.engine.state.layer().unwrap().cels.clone();let edits=st.engine.edits;
+    st.engine.fill("Fill",&vec![255;64],&smock::engine::Ink{color:[0.,1.,0.],pattern:None},1.,false);
+    assert!(Rc::ptr_eq(&old,&st.engine.state.layer().unwrap().cels));assert_eq!(st.engine.edits,edits);
+}

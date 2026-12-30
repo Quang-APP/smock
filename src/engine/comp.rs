@@ -36,6 +36,7 @@ pub struct Comp {
     moves: u64,
     /// Counts up whenever the picture changes.
     pub version: u64,
+    full_mode: bool,
 }
 
 fn mips(w: u32, h: u32) -> u32 { 32 - w.max(h).leading_zeros() }
@@ -50,10 +51,10 @@ impl Comp {
             color: one(RGBA), mat, height: one(MASK),
             place: gpu.texture(1, 1, 1, 1, 1, wgpu::TextureFormat::Rg32Uint, U::TEXTURE_BINDING | U::COPY_DST),
             seams: gpu.texture(1, 1, 1, 1, 1, wgpu::TextureFormat::Rg8Sint, U::TEXTURE_BINDING | U::COPY_DST),
-            shown: None, codes: gpu.storage(&[[0u32; 2]]), sent: vec![], moves: 0, version: 0, gpu: gpu.clone(),
+            shown: None, codes: gpu.storage(&[[0u32; 2]]), sent: vec![], moves: 0, version: 0, full_mode:false, gpu: gpu.clone(),
         }
     }
-    pub fn full(&self) -> bool { self.mat.width() > 1 }
+    pub fn full(&self) -> bool { self.full_mode }
     pub fn forget(&mut self) { self.shown = None; }
 
     fn needs_full(s: &State) -> bool { s.mesh.is_some() || s.layers.iter().any(|l| l.mat.on) }
@@ -62,7 +63,7 @@ impl Comp {
     /// Puts the pixel places of the model on the card, if something needs them.
     pub fn ready_place(&mut self, s: &State, force: bool) {
         let Some(m) = &s.mesh else { return };
-        if (force || Self::needs_place(s)) && self.place.width() != s.w {
+        if (force || Self::needs_place(s)) && (self.place.width() != s.w || self.place.height()!=s.h) {
             let data = m.places(s.w, s.h);
             self.place = self.gpu.texture(s.w, s.h, 1, 1, 1, wgpu::TextureFormat::Rg32Uint, U::TEXTURE_BINDING | U::COPY_DST);
             self.gpu.write(&self.place, 0, 0, 0, s.w, s.h, bytemuck::cast_slice(&data));
@@ -72,7 +73,7 @@ impl Comp {
     /// Brings the finished picture up to date. Answers the tiles that were made again.
     pub fn update(&mut self, pipes: &Pipes, pool: &Pool, s: &State) -> Vec<bool> {
         let mesh_same = self.shown.as_ref().is_some_and(|o| match (&o.mesh, &s.mesh) { (Some(a), Some(b)) => Rc::ptr_eq(a, b) || Arc::ptr_eq(&a.uv, &b.uv) && Arc::ptr_eq(&a.pos, &b.pos), (None, None) => true, _ => false });
-        let had_place = self.place.width() > 1;
+        let had_place = self.place.width()==s.w && self.place.height()==s.h && (s.w>1 || s.h>1);
         if !mesh_same {
             let use_ = U::TEXTURE_BINDING | U::COPY_DST;
             self.place = self.gpu.texture(1, 1, 1, 1, 1, wgpu::TextureFormat::Rg32Uint, use_);
@@ -92,16 +93,17 @@ impl Comp {
                 self.gpu.write(&self.mat, 0, 0, 0, 1, 1, &[255, 166, 0, 0]);
                 self.height = self.gpu.texture(1, 1, 1, 1, 1, MASK, use_);
             }
+            self.full_mode=full;
             dirty = None;
         }
-        if s.mesh.is_some() && self.seams.width() != s.w {
+        if s.mesh.is_some() && (self.seams.width() != s.w || self.seams.height()!=s.h) {
             let data = s.mesh.as_ref().unwrap().seams(s.w, s.h);
             self.seams = self.gpu.texture(s.w, s.h, 1, 1, 1, wgpu::TextureFormat::Rg8Sint, U::TEXTURE_BINDING | U::COPY_DST);
             self.gpu.write(&self.seams, 0, 0, 0, s.w, s.h, bytemuck::cast_slice(&data));
             dirty = None;
         }
         self.ready_place(s, false);
-        if !had_place && self.place.width() > 1 { dirty = None; }
+        if !had_place && self.place.width()==s.w && self.place.height()==s.h && (s.w>1 || s.h>1) { dirty = None; }
         let mut dirty = dirty.unwrap_or_else(|| vec![true; s.count()]);
         for i in self.again.drain(..) { if let Some(d) = dirty.get_mut(i) { *d = true; } }
         if s.mesh.is_some() { self.spread(s, &mut dirty); }
@@ -167,7 +169,7 @@ impl Comp {
             self.sent[i] = Some(l.cels.clone());
         }
         self.moves = pool.moves.get();
-        let doc = DocU { size: [s.w as f32, s.h as f32], count: s.layers.len() as u32, cols: s.cols(), rows: s.rows(), wrap: s.mesh.is_some() as u32, seams: (s.mesh.is_some() && self.seams.width() == s.w) as u32, straight: straight as u32 };
+        let doc = DocU { size: [s.w as f32, s.h as f32], count: s.layers.len() as u32, cols: s.cols(), rows: s.rows(), wrap: s.mesh.is_some() as u32, seams: (s.mesh.is_some() && self.seams.width() == s.w && self.seams.height()==s.h) as u32, straight: straight as u32 };
         let at: Vec<[u32; 5]> = tiles.iter().enumerate().filter(|(_, d)| **d).map(|(i, _)| [0, i as u32 % s.cols(), i as u32 / s.cols(), 0, 0]).collect();
         if at.is_empty() { return; }
         extras |= adjustments;
@@ -240,10 +242,11 @@ impl Comp {
     }
 
     /// The finished picture as it goes into a file: straight colour.
-    pub fn export(&mut self, pipes: &Pipes, pool: &Pool, s: &State) -> Vec<u8> {
+    pub fn export(&mut self, pipes: &Pipes, pool: &Pool, s: &State) -> Vec<u8> {self.read_composite(pipes,pool,s,true)}
+    pub fn read_composite(&mut self,pipes:&Pipes,pool:&Pool,s:&State,straight:bool)->Vec<u8>{
         self.ready_place(s, false);
         let t = self.gpu.texture(s.w, s.h, 1, 1, 1, RGBA, U::RENDER_ATTACHMENT | U::COPY_SRC);
-        self.draw(pipes, pool, s, &vec![true; s.count()], &[(&view(&t), Some([0.0; 4]))], true);
+        self.draw(pipes, pool, s, &vec![true; s.count()], &[(&view(&t), Some([0.0; 4]))], straight);
         self.gpu.read(&t, 0, 0, 0, 0, s.w, s.h)
     }
 

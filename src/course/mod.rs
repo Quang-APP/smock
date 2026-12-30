@@ -31,14 +31,14 @@ pub enum Wish { Leave, /// Goes on in the painting side with these lines, and wi
     Paint(u32, u32, Vec<u8>, Option<Vec<u8>>), /// Saves a picture with these lines.
     Save(u32, u32, Vec<u8>) }
 pub struct Class { pub store: Store, pub run: Option<Run>, pub page: front::Page, pub track: plan::Track, pub wish: Option<Wish>, /// Where one can draw, in points.
-    pub paper: Option<Rect>, pub works: Option<Vec<store::Work>> }
+    pub paper: Option<Rect>, pub works: Option<store::Gallery>, pub gallery_task:Option<(u32,std::sync::mpsc::Receiver<store::Gallery>)>, pub gallery_at:u32 }
 
 /// Keys with a meaning in the course, the same ones as on the painting side.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Act { Undo, Pan, Turn, Zoom, Fit, Bigger, Smaller, Brush, Eraser, Mirror, Grid, Fill, Blend, Pick, Next, Back }
 
 impl Class {
-    pub fn open(dir: std::path::PathBuf) -> Self { Self { store: Store::open(dir), run: None, page: front::Page::Path, track: plan::Track::Fundamentals, wish: None, paper: None, works: None } }
+    pub fn open(dir: std::path::PathBuf) -> Self { Self { store: Store::open(dir), run: None, page: front::Page::Path, track: plan::Track::Fundamentals, wish: None, paper: None, works: None, gallery_task:None,gallery_at:u32::MAX } }
     pub fn over(&self, p: Pos2) -> bool { self.run.as_ref().is_some_and(|r| r.drawable()) && self.paper.is_some_and(|r| r.contains(p)) }
     /// A button or the pen went down. `kind` 0: draws, 1: moves the page, 2: rubs out.
     pub fn press(&mut self, p: Pos2, kind: u8, k: f32, mouse: bool, t: f64) { if let Some(r) = &mut self.run { r.press(p, kind, k, mouse, t, self.store.p.width); } }
@@ -52,7 +52,7 @@ impl Class {
         self.paper = None;
         if let Some(mut r) = self.run.take() {
             self.paper = r.show(ui, area, &mut self.store, &mut self.wish);
-            match r.over.take() { None => self.run = Some(r), Some(room::Over::Home) => { self.store.save(); self.works = None; } Some(room::Over::Lesson(i)) => { self.store.save(); self.run = Some(Run::lesson(i, &self.store)); } }
+            match r.over.take() { None => self.run = Some(r), Some(room::Over::Home) => { self.store.save(); } Some(room::Over::Lesson(i)) => { self.store.save(); self.run = Some(Run::lesson(i, &self.store)); } }
         } else { front::show(self, ui, area); }
     }
 }

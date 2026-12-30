@@ -18,6 +18,10 @@ pub struct Work { pub lesson: String, pub step: usize, pub kind: String, pub day
     #[serde(default)] pub small: Option<(u32, u32, Vec<u8>)> }
 
 pub struct Store { pub p: Progress, pub dir: PathBuf, pub quiet: bool }
+/// Bounded drawing payloads: first/latest study per drill, last three free drawings.
+/// The file history remains intact on disk; older records contribute only numeric statistics.
+pub struct GalleryGroup {pub kind:String,pub examples:Vec<Work>,pub misses:Vec<f32>,pub count:usize}
+pub struct Gallery {pub groups:Vec<GalleryGroup>,pub strokes:usize,pub unread:usize}
 pub fn today() -> u32 { let s = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs()); (s / 86400) as u32 }
 impl Store {
     pub fn open(dir: PathBuf) -> Self { let mut p: Progress = std::fs::read(dir.join("progress.json")).ok().and_then(|d| serde_json::from_slice(&d).ok()).unwrap_or_default(); p.version = 1; if p.width <= 0.0 { p.width = 5.0; } Self { p, dir, quiet: false } }
@@ -58,12 +62,19 @@ impl Store {
         self.p.works += 1;
         if self.quiet { return; }
         let f = self.dir.join("works").join(format!("{:05}.bin", self.p.works));
-        std::thread::spawn(move || { let _ = std::fs::create_dir_all(f.parent().unwrap()); let _ = std::fs::write(f, lz4_flex::compress_prepend_size(&serde_json::to_vec(&w).unwrap())); });
+        std::thread::spawn(move || { let _ = std::fs::create_dir_all(f.parent().unwrap()); let data=lz4_flex::compress_prepend_size(&serde_json::to_vec(&w).unwrap());let _=crate::io::atomic_output(&f,|out|std::io::Write::write_all(out,&data)); });
     }
-    pub fn works(&self) -> Vec<Work> {
-        let mut f: Vec<_> = std::fs::read_dir(self.dir.join("works")).into_iter().flatten().flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|e| e == "bin")).collect();
-        f.sort();
-        f.iter().filter_map(|f| serde_json::from_slice(&lz4_flex::decompress_size_prepended(&std::fs::read(f).ok()?).ok()?).ok()).collect()
+    pub fn gallery(dir:&std::path::Path,expected:u32)->Gallery {
+        // A just-completed drawing is written by a worker; allow it to publish before the index scan.
+        if expected>0 {let last=dir.join("works").join(format!("{expected:05}.bin"));for _ in 0..10 {if last.exists(){break;}std::thread::sleep(std::time::Duration::from_millis(50));}}
+        let mut paths:Vec<_>=std::fs::read_dir(dir.join("works")).into_iter().flatten().flatten().map(|e|e.path()).filter(|p|p.extension().is_some_and(|e|e=="bin")).collect();paths.sort();
+        let mut g=Gallery{groups:vec![],strokes:0,unread:(expected as usize).saturating_sub(paths.len())};
+        for p in paths {
+            let work=(||{let data=std::fs::read(p).ok()?;let n=u32::from_le_bytes(data.get(..4)?.try_into().ok()?) as usize;if n>64*1024*1024{return None;}let raw=lz4_flex::decompress_size_prepended(&data).ok()?;serde_json::from_slice::<Work>(&raw).ok()})();
+            let Some(work)=work else{g.unread+=1;continue};g.strokes+=work.strokes.len();
+            let k=work.kind.clone();let index=g.groups.iter().position(|v|v.kind==k).unwrap_or_else(||{g.groups.push(GalleryGroup{kind:k,examples:vec![],misses:vec![],count:0});g.groups.len()-1});let v=&mut g.groups[index];v.count+=1;
+            if v.kind=="free" {if v.examples.len()==3{v.examples.remove(0);}v.examples.push(work);}else{v.misses.push(work.miss);if v.misses.len()>200{v.misses.remove(1);}if v.examples.len()==2{v.examples.pop();}v.examples.push(work);}
+        }g
     }
 }
 #[cfg(test)]
@@ -82,4 +93,19 @@ mod tests {
         assert_eq!(s.p.done["tablet"],17);
     }
     #[test] fn comes_back_later_each_time() { let mut s = Store { p: Progress::default(), dir: PathBuf::new(), quiet: true }; let d = today(); s.note("line", 0.8, Level::Good); assert_eq!(s.p.skills["line"].due, d + 1); s.note("line", 0.8, Level::Good); assert_eq!(s.p.skills["line"].due, d + 1); s.p.skills.get_mut("line").unwrap().due = d; s.note("line", 0.7, Level::Good); assert_eq!(s.p.skills["line"].due, d + 3); s.note("line", 3.0, Level::Off); assert_eq!(s.due_skills().len(), 0); assert!(s.p.skills["line"].weak && s.p.skills["line"].due == d + 1); }
+}
+
+#[cfg(test)]
+mod gallery_tests {
+    use super::*;
+    #[test] fn bounded_history_preserves_files_and_statistics(){
+        let dir=std::env::temp_dir().join(format!("smock-gallery-{}-{}",std::process::id(),crate::io::new_id()));
+        std::fs::create_dir_all(dir.join("works")).unwrap();
+        for n in 1..=20 {
+            let w=Work{lesson:"tablet".into(),step:n,kind:if n<=10{"free".into()}else{"line".into()},day:1,miss:n as f32,strokes:vec![],small:None};
+            std::fs::write(dir.join("works").join(format!("{n:05}.bin")),lz4_flex::compress_prepend_size(&serde_json::to_vec(&w).unwrap())).unwrap();
+        }
+        let g=Store::gallery(&dir,20);assert_eq!(g.unread,0);assert_eq!(g.groups[0].examples.len(),3);assert_eq!(g.groups[0].examples[0].step,8);assert_eq!(g.groups[1].examples.len(),2);assert_eq!(g.groups[1].examples[0].step,11);assert_eq!(g.groups[1].examples[1].step,20);assert_eq!(g.groups[1].misses.len(),10);
+        assert_eq!(std::fs::read_dir(dir.join("works")).unwrap().count(),20);std::fs::remove_dir_all(dir).unwrap();
+    }
 }

@@ -167,7 +167,7 @@ fn export(ui: &mut Ui, st: &mut Studio, e: &mut Export, width: f32) -> Then {
             note(ui, tr("Turn off adjustment layers to export editable SVG, or export PNG."));
         } else { row(ui, &mut e.svg, tr("Vector shapes"), format!("{n}.svg"), tr("Shapes that stay sharp at any size")); }
     } else if s.has_visible_adjustments() { e.svg = false; }
-    if st.crisp() && !model { ui.add_space(2.0); let mut k = e.scale; if pick(ui, &mut k, &[(1, "1×"), (2, "2×"), (4, "4×"), (8, "8×"), (16, "16×")], width) { e.scale = k; } note(ui, &format!("{} × {} {}", s.w * e.scale, s.h * e.scale, tr("pixels"))); }
+    if st.crisp() && !model { ui.add_space(2.0); let mut k = e.scale; let scales=[(1,"1×"),(2,"2×"),(4,"4×"),(8,"8×"),(16,"16×")]; let options:Vec<_>=scales.into_iter().filter(|(k,_)|crate::io::export_dimensions(s.w,s.h,*k).is_some()).collect(); if crate::io::export_dimensions(s.w,s.h,k).is_none(){k=1;e.scale=1;} if pick(ui, &mut k, &options, width) { e.scale = k; } if let Some((w,h))=crate::io::export_dimensions(s.w,s.h,e.scale){note(ui,&format!("{w} × {h} {}",tr("pixels")));} if options.len()<scales.len(){note(ui,tr("Larger scales exceed the safe export size"));} } else { e.scale=1; }
     ui.add_space(4.0);
     let mut then = Keep;
     let (r, b) = ui.allocate_exact_size(vec2(width, 44.0), Sense::click());
@@ -180,9 +180,9 @@ fn export(ui: &mut Ui, st: &mut Studio, e: &mut Export, width: f32) -> Then {
     let short = if path.chars().count() > 46 { format!("…{}", path.chars().rev().take(45).collect::<Vec<_>>().into_iter().rev().collect::<String>()) } else { path };
     p.text(pos2(r.left() + 42.0, r.center().y + 8.0), Align2::LEFT_CENTER, short, font(12.5), t.text);
     b.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tr("Save as")));
+    let any = (e.color || e.orm || e.normal || e.glow || e.glb || e.svg) && crate::io::export_dimensions(s.w,s.h,e.scale).is_some();
     if b.clicked() { st.choose(Want::Folder, None); }
     note(ui, tr("Next time, press Ctrl+E to export the same way."));
-    let any = e.color || e.orm || e.normal || e.glow || e.glb || e.svg;
     let x = e.clone();
     match foot(ui, true, tr("Export"), any) { (true, _) => then = go(move |s| s.export(x)), (_, true) => then = Close, _ => {} }
     then

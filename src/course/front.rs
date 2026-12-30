@@ -24,7 +24,7 @@ pub fn show(c: &mut Class, ui: &mut Ui, area: Rect) {
             ui.horizontal_wrapped(|ui| {
                 if tool(ui, icons::LEFT, false, 32.0, say2("Back to painting\nEsc", "Về phần tô màu\nEsc")).clicked() { c.wish = Some(Wish::Leave); }
                 ui.label(egui::RichText::new(say2("Learn to draw", "Học vẽ")).font(bold(26.0)));
-                let tabs = |ui: &mut Ui, c: &mut Class| { let mut p = c.page; if pick(ui, &mut p, &[(Page::Path, say2("Lessons", "Bài học")), (Page::Practice, say2("Practice", "Luyện tập")), (Page::Past, say2("Progress", "Tiến bộ"))], w.min(300.0)) { c.page = p; c.works = None; } };
+                let tabs = |ui: &mut Ui, c: &mut Class| { let mut p = c.page; if pick(ui, &mut p, &[(Page::Path, say2("Lessons", "Bài học")), (Page::Practice, say2("Practice", "Luyện tập")), (Page::Past, say2("Progress", "Tiến bộ"))], w.min(300.0)) { c.page = p; } };
                 if w >= 620.0 { ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| tabs(ui,c)); }
                 else { tabs(ui,c); }
             });
@@ -126,36 +126,36 @@ fn path(c: &mut Class, ui: &mut Ui, w: f32) {
 fn practice(c: &mut Class, ui: &mut Ui, w: f32) {
     let t = theme();
     note(ui, say2("Every page is new. Stop whenever you like; a few minutes a day beat an hour a week.", "Trang nào cũng mới. Muốn dừng lúc nào thì dừng, mỗi ngày vài phút hơn mỗi tuần một tiếng."));
-    let mut all: Vec<String> = vec![];
-    for l in &plan().lessons { for s in &l.steps { if let super::plan::Step::Drill { kind, with, .. } = s { let k = room::skill(kind, with); if !all.iter().any(|a| room::name_of(a) == room::name_of(&k)) { all.push(k); } } } }
+    let all=room::practice_skills();
     let cols = (w / 250.0).floor().max(1.0); let cw = ((w - 12.0 * (cols - 1.0)) / cols - 0.5).floor();
     let due = c.store.due_skills();
-    ui.horizontal_wrapped(|ui| for s in all {
+    ui.horizontal_wrapped(|ui| for (s,variants) in all {
         let (r, resp) = ui.allocate_exact_size(ev(cw, 66.0), Sense::click()); let h = motion::ease(ui.ctx(), resp.id.with("h"), resp.hovered(), 0.16);
         ui.painter().rect_filled(r, 13.0, t.panel.lerp_to_gamma(t.raised, 0.8).lerp_to_gamma(t.hover, h));
-        ui.painter().text(pos2(r.left() + 16.0, r.top() + 23.0), Align2::LEFT_CENTER, room::name_of(&s), bold(14.0), t.text);
-        let k = c.store.p.skills.get(&s); let x = match k { None => say2("Not tried yet", "Chưa thử").to_string(), Some(k) if k.weak => say2("Needs some more", "Cần thêm chút nữa").into(), Some(_) if due.contains(&s) => say2("Time to repeat", "Tới lúc ôn lại").into(), Some(k) => format!("{} {}", say2("Drills passed:", "Bài tập đạt:"), k.good) };
+        let title=room::name_of(s); let paint=ui.painter().with_clip_rect(r.shrink2(ev(12.0,0.0))); paint.text(pos2(r.left()+16.0,r.top()+23.0),Align2::LEFT_CENTER,title,bold(14.0),t.text); if variants.len()>1{icons::DOWN.paint(ui.painter(),pos2(r.right()-15.0,r.top()+44.0),12.0,false,t.dim);}
+        let k = c.store.p.skills.get(s); let x = match k { None => say2("Not tried yet", "Chưa thử").to_string(), Some(k) if k.weak => say2("Needs some more", "Cần thêm chút nữa").into(), Some(_) if due.contains(s) => say2("Time to repeat", "Tới lúc ôn lại").into(), Some(k) => format!("{} {}", say2("Drills passed:", "Bài tập đạt:"), k.good) };
         ui.painter().text(pos2(r.left() + 16.0, r.top() + 44.0), Align2::LEFT_CENTER, x, font(12.0), t.dim);
-        resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, room::name_of(&s)));
-        if resp.clicked() && let Some(r) = Run::practise(&s, &c.store) { c.run = Some(r); }
+        resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, title));
+        if variants.len()==1 {if resp.clicked(){ c.run=Run::practise_at(variants[0],&c.store); }} else {popup(&resp,cw.min(330.0),|ui|{egui::ScrollArea::vertical().max_height(270.0).show(ui,|ui|for &(l,j) in variants {let lesson=&plan().lessons[l];let name=format!("{} · {} {}",lesson.name.s(),say2("Step","Bước"),j+1);let tip=match &lesson.steps[j]{super::plan::Step::Drill{text,..}=>text.s(),_=>""};if item(ui,None,&name,"").on_hover_text(tip).clicked(){c.run=Run::practise_at((l,j),&c.store);ui.close();}});});}
     });
 }
 
 fn past(c: &mut Class, ui: &mut Ui, w: f32) {
     let t = theme();
-    if c.works.is_none() { c.works = Some(c.store.works()); }
-    let works = c.works.as_ref().unwrap();
+    if let Some((at,rx))=&c.gallery_task {match rx.try_recv(){Ok(g)=>{c.works=Some(g);c.gallery_at=*at;c.gallery_task=None;},Err(std::sync::mpsc::TryRecvError::Disconnected)=>{c.gallery_task=None;},_=>{}}}
+    if c.gallery_at!=c.store.p.works && c.gallery_task.is_none(){let at=c.store.p.works;let dir=c.store.dir.clone();let ctx=ui.ctx().clone();let (tx,rx)=std::sync::mpsc::channel();c.gallery_task=Some((at,rx));std::thread::spawn(move||{let _=tx.send(store::Store::gallery(&dir,at));ctx.request_repaint();});}
+    let Some(works)=c.works.as_ref() else{note(ui,say2("Loading your practice history…","Đang đọc lịch sử luyện tập…"));return;};
     let days = c.store.p.days.len(); let min: f32 = c.store.p.days.values().sum();
-    ui.horizontal(|ui| for (n, x) in [(format!("{}", c.store.p.done.len()), say2("practiced", "bài đã luyện")), (format!("{days}"), say2("days", "ngày luyện")), (format!("{:.0}", min + 0.0), say2("minutes", "phút")), (format!("{}", works.iter().map(|w| w.strokes.len()).sum::<usize>()), say2("strokes", "nét đã vẽ"))] { let (r, _) = ui.allocate_exact_size(ev((w - 36.0) / 4.0, 76.0), Sense::hover()); ui.painter().rect_filled(r, 13.0, t.raised.gamma_multiply(0.7)); ui.painter().text(r.center() - ev(0.0, 10.0), Align2::CENTER_CENTER, n, bold(24.0), t.text); ui.painter().text(r.center() + ev(0.0, 18.0), Align2::CENTER_CENTER, x, font(12.0), t.dim); });
-    let mut kinds: Vec<&str> = vec![]; for w in works { if !kinds.contains(&w.kind.as_str()) { kinds.push(&w.kind); } }
-    if kinds.is_empty() { note(ui, say2("Your drawings are kept here, so that you can see how far you've come.", "Bài vẽ của bạn được giữ ở đây, để bạn thấy mình đã đi được bao xa.")); return; }
-    for k in kinds {
-        let v: Vec<&store::Work> = works.iter().filter(|w| w.kind == k).collect(); let (a, b) = (v[0], v[v.len() - 1]);
+    ui.horizontal(|ui| for (n, x) in [(format!("{}", c.store.p.done.len()), say2("practiced", "bài đã luyện")), (format!("{days}"), say2("days", "ngày luyện")), (format!("{:.0}", min + 0.0), say2("minutes", "phút")), (format!("{}", works.strokes), say2("strokes", "nét đã vẽ"))] { let (r, _) = ui.allocate_exact_size(ev((w - 36.0) / 4.0, 76.0), Sense::hover()); ui.painter().rect_filled(r, 13.0, t.raised.gamma_multiply(0.7)); ui.painter().text(r.center() - ev(0.0, 10.0), Align2::CENTER_CENTER, n, bold(24.0), t.text); ui.painter().text(r.center() + ev(0.0, 18.0), Align2::CENTER_CENTER, x, font(12.0), t.dim); });
+    if works.unread>0 {note(ui,say2("Some old drawings could not be read; originals are still on disk.","Một số bài vẽ cũ không đọc được; bản gốc vẫn được giữ."));}
+    if works.groups.is_empty() { note(ui, say2("Your drawings are kept here, so that you can see how far you've come.", "Bài vẽ của bạn được giữ ở đây, để bạn thấy mình đã đi được bao xa.")); return; }
+    for group in &works.groups {
+        let k=group.kind.as_str();let v=&group.examples; let (a,b)=(&v[0],&v[v.len()-1]);
         ui.add_space(8.0); ui.label(egui::RichText::new(if k == "free" { say2("Your own drawings", "Bài vẽ tự do") } else { room::name_of(k) }).font(bold(15.0)));
-        let show: Vec<(&store::Work, String)> = if k == "free" { v.iter().rev().take(3).map(|w| (*w, String::new())).collect() } else if v.len() > 1 { vec![(a, say2("the first time", "lần đầu").to_string()), (b, say2("the last time", "lần mới nhất").to_string())] } else { vec![(a, say2("the first time", "lần đầu").to_string())] };
+        let show: Vec<(&store::Work, String)> = if k == "free" { v.iter().rev().take(3).map(|w| (w, String::new())).collect() } else if v.len() > 1 { vec![(a, say2("the first time", "lần đầu").to_string()), (b, say2("the last time", "lần mới nhất").to_string())] } else { vec![(a, say2("the first time", "lần đầu").to_string())] };
         ui.horizontal(|ui| for (x, cap) in &show { let s = (w - 24.0) / 3.0; let (r, _) = ui.allocate_exact_size(ev(s, s * 0.667), Sense::hover()); if !ui.is_rect_visible(r) { continue; } ui.painter().rect_filled(r, 12.0, PAPER); let k = r.width() / 1200.0; let p = ui.painter().with_clip_rect(r); let to = |q: glam::Vec2| r.min + ev(q.x, q.y) * k; if let Some((w, h, px)) = &x.small { let id = egui::Id::unique(("small", x.day, x.step, x.lesson.as_str(), px.len(), px.iter().step_by(97).map(|v| *v as u64).sum::<u64>())); let t = ui.data_mut(|d| d.get_temp::<egui::TextureHandle>(id)).unwrap_or_else(|| { let t = ui.ctx().load_texture("small", egui::ColorImage::from_rgb([*w as usize, *h as usize], px), egui::TextureOptions::LINEAR); ui.data_mut(|d| d.insert_temp(id, t.clone())); t }); p.add(egui::epaint::RectShape::filled(r, 12.0, Color32::WHITE).with_texture(t.id(), Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)))); } for s in &x.strokes { stroke(&p, s, &to, k.max(0.27), INK); } p.text(r.left_bottom() + ev(12.0, -16.0), Align2::LEFT_CENTER, cap, font(12.0), Color32::from_gray(120)); });
         // The way from then to now: lower is better, so it is drawn upside down.
-        if k != "free" && v.len() > 2 { let (r, _) = ui.allocate_exact_size(ev(w, 46.0), Sense::hover()); let n = v.len(); let y = |m: f32| r.bottom() - 6.0 - (1.0 - (m / 3.0).min(1.0)) * 36.0; let q: Vec<glam::Vec2> = v.iter().enumerate().map(|(i, w)| glam::vec2(r.left() + 6.0 + (r.width() - 12.0) * i as f32 / (n - 1) as f32, y(w.miss))).collect(); let to = |p: glam::Vec2| pos2(p.x, p.y); line(ui.painter(), &q, &to, 2.0, t.dim, 1.0); let e = q[n - 1]; ui.painter().circle_filled(to(e), 4.0, t.text); }
+        if k != "free" && group.misses.len() > 2 { let (r, _) = ui.allocate_exact_size(ev(w, 46.0), Sense::hover()); let n = group.misses.len(); let y = |m: f32| r.bottom() - 6.0 - (1.0 - (m / 3.0).min(1.0)) * 36.0; let q: Vec<glam::Vec2> = group.misses.iter().enumerate().map(|(i, miss)| glam::vec2(r.left() + 6.0 + (r.width() - 12.0) * i as f32 / (n - 1) as f32, y(*miss))).collect(); let to = |p: glam::Vec2| pos2(p.x, p.y); line(ui.painter(), &q, &to, 2.0, t.dim, 1.0); let e = q[n - 1]; ui.painter().circle_filled(to(e), 4.0, t.text); }
     }
     let _ = geo::long(&[]);
 }

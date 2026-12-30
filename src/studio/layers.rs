@@ -85,25 +85,22 @@ impl Studio {
     }
     pub fn can_merge(&self, id: u32) -> bool {
         let s = &self.engine.state;
-        s.index(id).is_some_and(|i| i > 0 && { let (a, b) = (&s.layers[i], &s.layers[i - 1]); matches!(b.kind, Kind::Paint) && a.adjustment().is_none() && (!a.mat.on || a.mat == b.mat) && a.visible && b.visible && a.group.is_none() && b.group.is_none() && a.mask_of.is_none() && b.mask_of.is_none() && s.mask_for(a.id).is_none() && s.mask_for(b.id).is_none() })
+        s.index(id).is_some_and(|i| i > 0 && { let (a, b) = (&s.layers[i], &s.layers[i - 1]); matches!(b.kind, Kind::Paint) && a.adjustment().is_none() && !a.mat.on && !b.mat.on && a.blend==Blend::Normal && b.blend==Blend::Normal && !a.clip && !b.clip && a.visible && b.visible && a.group.is_none() && b.group.is_none() && a.mask_of.is_none() && b.mask_of.is_none() && s.mask_for(a.id).is_none() && s.mask_for(b.id).is_none() })
     }
     pub fn merge(&mut self, id: u32) {
         self.settle_down();
-        if !self.can_merge(id) { return; }
+        if !self.can_merge(id) { self.say(tr("Merge requires visible normal layers without clipping, masks or materials")); return; }
         let i = self.engine.state.index(id).unwrap();
         let mut two = self.engine.state.clone();
-        let mut below = (*two.layers[i - 1]).clone();
-        let (o, b) = (below.opacity, below.blend);
-        // How the lower one lies on the rest stays its own business.
-        (below.opacity, below.blend, below.clip) = (1.0, Blend::Normal, false);
-        two.layers = vec![Rc::new(below), two.layers[i].clone()];
+        // Source-over of normal unclipped layers is associative. Bake BOTH original
+        // opacities and reset the resulting layer to full opacity.
+        two.layers = vec![two.layers[i-1].clone(), two.layers[i].clone()];
         two.mesh = None;
         for l in &mut two.layers { Rc::make_mut(l).mat = Material::default(); }
         let px = self.engine.comp.export(&self.engine.pipes, &self.engine.pool, &two);
         self.engine.comp.forget();
         let cels = Rc::new(self.engine.cels_from(&px));
-        let _ = (o, b);
-        self.engine.change("Merge", |s| { s.layers.remove(i); let l = Rc::make_mut(&mut s.layers[i - 1]); l.cels = cels; s.active = l.id; });
+        self.engine.change("Merge", |s| { s.layers.remove(i); let l = Rc::make_mut(&mut s.layers[i - 1]); l.cels = cels; l.opacity=1.0; l.blend=Blend::Normal; s.active = l.id; });
     }
     /// Shapes or a sticker become ordinary paint.
     pub fn to_paint(&mut self, id: u32) {
@@ -352,9 +349,9 @@ impl Studio {
 
     // ---- picking a part ----
 
-    pub fn select(&mut self, sel: Option<Selection>) { self.settle_down(); if sel.is_none() && self.engine.state.sel.is_none() { return; } self.engine.change("Selection", |s| s.sel = sel.map(Rc::new)); }
+    pub fn select(&mut self, sel: Option<Selection>) { self.settle_down(); if sel.is_none() && self.engine.state.sel.is_none() { return; } let empty=sel.as_ref().is_some_and(|s|s.rect==[0;4]);self.engine.change("Selection", |s| s.sel = sel.map(Rc::new));if empty{self.say(tr("Nothing is selected. Ctrl+D clears the selection"));} }
     pub fn select_all(&mut self) { let (w, h) = (self.engine.state.w, self.engine.state.h); self.select(Selection::new(w, h, vec![255; (w * h) as usize])); }
-    pub fn select_not(&mut self) { let px = self.engine.picked().iter().map(|v| 255 - v).collect::<Vec<_>>(); let none = self.engine.state.sel.is_none(); let (w, h) = (self.engine.state.w, self.engine.state.h); self.select(if none { Selection::new(w, h, vec![255; px.len()]) } else { Selection::new(w, h, px) }); }
+    pub fn select_not(&mut self) { let none = self.engine.state.sel.is_none(); let (w, h) = (self.engine.state.w, self.engine.state.h); if none {self.select_all();return;} let px = self.engine.picked().iter().map(|v| 255 - v).collect::<Vec<_>>(); self.select(Some(Selection::explicit(w,h,px))); }
     pub fn delete_part(&mut self) {
         if self.tool == Tool::Guide { self.drop_block(); return; }
         if self.tracing { self.drop_trace(); return; }
@@ -374,6 +371,7 @@ impl Studio {
         let (w, h) = (self.engine.state.w as usize, self.engine.state.h as usize);
         let sel = self.engine.state.sel.clone();
         let [x0, y0, x1, y1] = sel.as_ref().map_or([0, 0, w as u32, h as u32], |s| s.rect).map(|v| v as usize);
+        if x1<=x0 || y1<=y0 {return None;}
         let mut out = Vec::with_capacity((x1 - x0) * (y1 - y0) * 4);
         for y in y0..y1 { for x in x0..x1 { let i = y * w + x; let a = px[i * 4 + 3] as u32 * sel.as_ref().map_or(255, |s| s.px[i] as u32) / 255; out.extend_from_slice(&[px[i * 4], px[i * 4 + 1], px[i * 4 + 2], a as u8]); } }
         let _ = h;

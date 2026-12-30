@@ -1,6 +1,8 @@
 //! Filling, picking out and picking up: everything that looks at pixels.
 use super::*;
 use glam::Vec3;
+/// A bounded shared readback for repeated wand/selection actions on unchanged pixels.
+pub(super) struct PlainCache {key:(u64,u64,u32),px:Arc<[u8]>}
 
 /// The pixels that hang together with one and look like it. 255 inside, less on the soft edge.
 /// `across`: pixels that touch on the model though they lie apart in the picture.
@@ -11,7 +13,7 @@ fn flood(px: &[u8], w: usize, h: usize, x: usize, y: usize, tol: f32, tiling: bo
     let far = |i: usize| -> i32 { let p = of(i); (0..4).map(|k| (p[k] - c[k]).abs()).max().unwrap() };
     let ok = |i: usize| far(i) <= limit && allowed.is_none_or(|a| a(i));
     let mut out = vec![0u8; w * h];
-    let mut todo = vec![(x, y)];
+    let mut todo = vec![(x, y)];let(mut min_x,mut min_y,mut max_x,mut max_y)=(w,h,0usize,0usize);
     // Row by row: fast on large even areas.
     loop {
         if todo.is_empty() {
@@ -22,22 +24,20 @@ fn flood(px: &[u8], w: usize, h: usize, x: usize, y: usize, tol: f32, tiling: bo
         let (mut a, mut b) = (x, x);
         while a > 0 && out[y * w + a - 1] == 0 && ok(y * w + a - 1) { a -= 1; }
         while b + 1 < w && out[y * w + b + 1] == 0 && ok(y * w + b + 1) { b += 1; }
-        out[y * w + a..=y * w + b].fill(255);
+        out[y * w + a..=y * w + b].fill(255);min_x=min_x.min(a);max_x=max_x.max(b+1);min_y=min_y.min(y);max_y=max_y.max(y+1);
         if tiling { if a == 0 { todo.push((w - 1, y)); } if b == w - 1 { todo.push((0, y)); } }
         for ny in [if y > 0 { Some(y - 1) } else if tiling { Some(h - 1) } else { None }, if y + 1 < h { Some(y + 1) } else if tiling { Some(0) } else { None }].into_iter().flatten() {
             let mut open = false;
             for i in a..=b { let k = ny * w + i; let good = out[k] == 0 && ok(k); if good && !open { todo.push((i, ny)); } open = good; }
         }
     }
-    if soft {
-        // Reach a little under the soft edge of a line, or a pale rim would stay.
-        let inside = out.clone();
-        for y in 0..h { for x in 0..w {
-            let i = y * w + x;
-            if inside[i] != 0 || allowed.is_some_and(|a| !a(i)) { continue; }
-            let near = (x > 0 && inside[i - 1] != 0) || (x + 1 < w && inside[i + 1] != 0) || (y > 0 && inside[i - w] != 0) || (y + 1 < h && inside[i + w] != 0);
-            if near { out[i] = 160; }
-        } }
+    if soft && max_x>min_x && max_y>min_y {
+        // A marked fringe is 160, not an interior 255, so it cannot spread.
+        // Scan only the occupied bounds plus one pixel; no full-size mask clone.
+        for y in min_y.saturating_sub(1)..(max_y+1).min(h) { for x in min_x.saturating_sub(1)..(max_x+1).min(w) {
+            let i=y*w+x;if out[i]!=0||allowed.is_some_and(|a|!a(i)){continue;}
+            let near=(x>0&&out[i-1]==255)||(x+1<w&&out[i+1]==255)||(y>0&&out[i-w]==255)||(y+1<h&&out[i+w]==255);if near{out[i]=160;}
+        }}
     }
     out
 }
@@ -63,15 +63,14 @@ impl Studio {
     fn seen(&mut self) -> Vec<u8> { self.engine.update(); let (w, h) = (self.engine.state.w, self.engine.state.h); self.gpu.read(&self.engine.comp.color, 0, 0, 0, 0, w, h) }
 
     /// The same without shade and light laid over it: a shaded crease is no border for a fill.
-    fn plain(&mut self) -> Vec<u8> {
+    fn plain(&mut self)->Arc<[u8]>{
         use crate::engine::doc::Blend;
-        let was = self.engine.state.clone();
-        if !was.layers.iter().any(|l| l.visible && l.blend != Blend::Normal && l.id != was.active) { return self.seen(); }
-        for l in &mut self.engine.state.layers { if l.blend != Blend::Normal && l.id != was.active { std::rc::Rc::make_mut(l).visible = false; } }
-        let px = self.seen();
-        self.engine.state = was;
-        self.engine.update();
-        px
+        self.engine.update();let key=(self.doc.as_ref().map_or(0,|d|d.identity),self.engine.comp.version,self.engine.state.active);
+        if let Some(c)=&self.plain_cache && c.key==key{return c.px.clone();}self.plain_cache=None;
+        let mut plain=self.engine.state.clone();
+        let filtered=plain.layers.iter().any(|l|l.visible && l.blend!=Blend::Normal && l.id!=plain.active);
+        let px:Arc<[u8]>=if !filtered{self.seen().into()}else{let active=plain.active;for l in &mut plain.layers {if l.blend!=Blend::Normal && l.id!=active{std::rc::Rc::make_mut(l).visible=false;}}self.engine.comp.read_composite(&self.engine.pipes,&self.engine.pool,&plain,false).into()};
+        if px.len()<=32*1024*1024{self.plain_cache=Some(PlainCache{key,px:px.clone()});}px
     }
 
     /// Triangles that belong with one: the flat face it is part of, or everything that hangs together.
@@ -116,6 +115,7 @@ impl Studio {
         }
     }
     pub fn fill_at(&mut self, at: Vec2, erase: bool) {
+        if !self.engine.state.active_visible(){self.say(tr("This layer is hidden. Show it or pick another one"));return;}
         if self.engine.state.layer().is_some_and(|l| l.adjustment().is_some()) { self.say(tr("Choose a paint layer, or edit the adjustment's mask.")); return; }
         let kind = if self.has_model() { self.set.fill } else if self.set.fill == FillKind::All { FillKind::All } else { FillKind::Area };
         let Some(m) = self.area(at, kind) else { return };
@@ -125,6 +125,7 @@ impl Studio {
     }
     /// Everything that is picked, or the whole layer, gets the colour.
     pub fn fill_picked(&mut self) {
+        if !self.engine.state.active_visible(){self.say(tr("This layer is hidden. Show it or pick another one"));return;}
         if self.engine.state.layer().is_some_and(|l| l.adjustment().is_some()) { self.say(tr("Choose a paint layer, or edit the adjustment's mask.")); return; }
         self.settle_down(); let m = self.engine.picked(); let ink = self.ink(); self.engine.fill("Fill", &m, &ink, 1.0, false); self.used(self.set.color); }
 
@@ -136,7 +137,7 @@ impl Studio {
             (How::Less, None) => new.iter().map(|b| 255 - b).collect(),
             (How::Less, Some(s)) => s.px.iter().zip(&new).map(|(a, b)| (*a).min(255 - b)).collect(),
         };
-        self.select(Selection::new(w, h, px));
+        self.select(if how==How::Less {Some(Selection::explicit(w,h,px))}else{Selection::new(w,h,px)});
     }
     pub fn wand(&mut self, at: Vec2, how: How) {
         let kind = if self.has_model() && self.over_space(at) && self.set.fill == FillKind::All { FillKind::Piece } else if self.has_model() { self.set.fill } else { FillKind::Area };

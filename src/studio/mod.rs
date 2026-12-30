@@ -39,6 +39,8 @@ impl Frame {
 
 /// The open picture's place in the world.
 pub struct Doc {
+    pub identity: u64,
+    pub disk: Option<(PathBuf, Option<crate::io::FileStamp>)>,
     pub name: String,
     pub path: Option<PathBuf>,
     /// `Engine::edits` when it was last saved.
@@ -81,10 +83,10 @@ pub enum Want { Open, Save, Folder, Picture, Sticker, Pattern, Model, Addon, Boa
 
 /// What threads send back.
 pub enum News {
-    Chosen(Want, Option<PathBuf>, Option<Next>),
+    Chosen(Want, Option<PathBuf>, Option<Next>, Option<u64>),
     Unwrapped(Mesh),
     Creases(Vec<f32>, u32, u32),
-    Saved(Result<(), String>, PathBuf, u64, Option<Next>),
+    Saved(Result<crate::io::FileStamp, String>, PathBuf, files::SaveRevision, Option<Next>),
     Exported(Result<PathBuf, String>),
     Rescued(u64),
     Link(crate::link::FromBlender),
@@ -133,6 +135,7 @@ pub struct Studio {
     pub toasts: Vec<Toast>,
     pub dialog: Option<Dialog>,
     pub jobs: Vec<Job>,
+    pub saving: bool,
     pub news: mpsc::Receiver<News>,
     pub tell: mpsc::Sender<News>,
     pub wake: Wake,
@@ -146,6 +149,7 @@ pub struct Studio {
     pub light: f32,
     pub wire: bool,
     owners: Option<(Arc<Vec<[Vec2; 3]>>, u32, u32, Arc<Vec<u32>>)>,
+    plain_cache:Option<paint::PlainCache>,
     pub again: Option<&'static str>,
     /// Layer pictures in the list are redrawn when these change.
     pub thumbs: std::collections::HashMap<u32, layers::Thumb>,
@@ -172,8 +176,8 @@ impl Studio {
         let mut s = Self {
             engine: Engine::new(gpu.clone(), 1, 1), view: View::new(&gpu, format), gpu, doc: None, tool: Tool::Brush, before_tool: None,
             sheet: Sheet::default(), cam: Camera::default(), sheet_to: None, cam_to: None, sheet_area: None, space_area: None, scale: 1.0, hand: hand::Hand::default(),
-            pattern: None, mask_gray: 0.0, spare: (false, None), frame: None, shape: None, nodes: false, node: None, armed: None, stickers: vec![], patterns: vec![], toasts: vec![], dialog: None, jobs: vec![], news, tell: tell.clone(), wake: wake.clone(),
-            kept: Default::default(), rescues: files::Rescue::left_over(), link: crate::link::Link::new(tell, wake), quit: false, class: None, zen: false, light: 0.0, wire: false, owners: None, again: None, thumbs: Default::default(), watch: Instant::now(), waiting: vec![], stir: false, refs: Default::default(), tracing: false, quick: None, guide: Default::default(), block: None, grown: None, gradient_draft: None, set,
+            pattern: None, mask_gray: 0.0, spare: (false, None), frame: None, shape: None, nodes: false, node: None, armed: None, stickers: vec![], patterns: vec![], toasts: vec![], dialog: None, jobs: vec![], saving: false, news, tell: tell.clone(), wake: wake.clone(),
+            kept: Default::default(), rescues: files::Rescue::left_over(), link: crate::link::Link::new(tell, wake), quit: false, class: None, zen: false, light: 0.0, wire: false, owners: None, plain_cache:None, again: None, thumbs: Default::default(), watch: Instant::now(), waiting: vec![], stir: false, refs: Default::default(), tracing: false, quick: None, guide: Default::default(), block: None, grown: None, gradient_draft: None, set,
         };
         s.load_library();
         s
@@ -213,7 +217,7 @@ impl Studio {
         if !self.engine.stroking() { for n in std::mem::take(&mut self.waiting) { self.heard(n); } }
         self.files_tick();
         self.link_tick();
-        if self.doc.is_none() { return None; }
+        if self.doc.is_none() { self.plain_cache=None; return None; }
         if self.link.waiting(&self.engine.comp.changed, self.engine.stroking()) { return Some(std::time::Duration::from_millis(12)); }
         let busy = self.engine.idle();
         Some(std::time::Duration::from_millis(if busy { 4 } else { 1000 }))
@@ -221,14 +225,14 @@ impl Studio {
     fn heard(&mut self, n: News) {
         if !matches!(n, News::Link(crate::link::FromBlender::Shown(_))) { self.stir = true; }
         match n {
-            News::Chosen(w, p, next) => self.chosen(w, p, next),
+            News::Chosen(w, p, next, identity) => self.chosen(w, p, next, identity),
             News::Unwrapped(m) => {
                 self.jobs.retain(|j| j.what != "Unwrapping");
                 // Only if it is still the model that was sent off.
                 if self.engine.state.mesh.as_ref().is_some_and(|o| Arc::ptr_eq(&o.tri, &m.tri)) { self.replace_mesh(m, "Unwrap UVs"); self.say(tr("New UV layout ready, paint kept")); }
             }
             News::Creases(v, w, h) => { self.jobs.retain(|j| j.what != "Shading creases"); self.add_creases(&v, w, h); }
-            News::Saved(r, p, edits, next) => self.saved(r, p, edits, next),
+            News::Saved(r, p, revision, next) => self.saved(r, p, revision, next),
             News::Exported(r) => { self.jobs.retain(|j| j.what != "Exporting"); match r { Ok(p) => { let name = p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default(); self.toast(format!("{} {name}", tr("Exported")), false, Some((tr("Show in folder"), Act::Reveal(p)))); } Err(e) => self.fail(format!("{}: {e}", tr("Could not export"))) } }
             News::Rescued(e) => if let Some(d) = &mut self.doc { d.rescued = e; },
             News::Link(m) => self.from_blender(m),

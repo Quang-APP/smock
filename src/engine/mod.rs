@@ -732,6 +732,7 @@ impl Engine {
     /// Fills through a mask of the picture's size (one byte per pixel).
     pub fn fill(&mut self, label: &'static str, mask: &[u8], ink: &Ink, opacity: f32, erase: bool) {
         self.finish();
+        if !self.state.active_visible() || mask.iter().all(|v|*v==0) || self.state.sel.as_ref().is_some_and(|s|s.rect==[0;4]) {return;}
         if self.state.layer().is_some_and(|l| l.adjustment().is_some()) { return; }
         let before = self.state.clone();
         self.paintable();
