@@ -17,10 +17,27 @@ pub fn tr(s: &'static str) -> &'static str {
     static MAP: OnceLock<HashMap<&'static str, &'static str>> = OnceLock::new();
     MAP.get_or_init(|| table().collect()).get(s).copied().unwrap_or(s)
 }
-/// Pairs from vi.txt: a line of English, a line of Vietnamese, an empty line. `\n` stands for a new line.
+/// A pair is one English line and one Vietnamese line, separated from the
+/// next pair by a blank line. str::lines handles both LF and CRLF without
+/// copying the whole table or leaving a carriage return in a translation.
+fn pairs(text: &str) -> impl Iterator<Item = (&str, &str)> {
+    let mut lines = text.lines().peekable();
+    std::iter::from_fn(move || loop {
+        let a = lines.by_ref().find(|line| !line.trim().is_empty())?;
+        let b = lines.next()?;
+        if b.trim().is_empty() { continue; }
+        // Ignore malformed blocks without shifting the following pairs.
+        if lines.peek().is_some_and(|line| !line.trim().is_empty()) {
+            while lines.peek().is_some_and(|line| !line.trim().is_empty()) { lines.next(); }
+            continue;
+        }
+        return Some((a, b));
+    })
+}
+/// Pairs from vi.txt. `\n` stands for a new line inside a label.
 pub fn table() -> impl Iterator<Item = (&'static str, &'static str)> {
     fn un(s: &'static str) -> &'static str { if s.contains("\\n") { Box::leak(s.replace("\\n", "\n").into_boxed_str()) } else { s } }
-    include_str!("vi.txt").split("\n\n").filter_map(|p| p.trim_matches('\n').split_once('\n')).map(|(a, b)| (un(a), un(b)))
+    pairs(include_str!("vi.txt")).map(|(a, b)| (un(a), un(b)))
 }
 /// For words that are not known when the app is built, such as parts of a longer text.
 pub fn find(s: &str) -> &str {
@@ -31,6 +48,21 @@ pub fn find(s: &str) -> &str {
 
 #[cfg(test)]
 mod test {
+    #[test]
+    fn translations_are_the_same_with_lf_and_crlf() {
+        let lf = include_str!("vi.txt").replace("\r\n", "\n");
+        let crlf = lf.replace('\n', "\r\n");
+        let a: Vec<_> = super::pairs(&lf).collect();
+        let b: Vec<_> = super::pairs(&crlf).collect();
+        assert_eq!(a, b);
+        assert!(a.len() > 550, "translation table unexpectedly truncated");
+        assert!(b.iter().all(|(key, value)| !key.contains('\r') && !value.contains('\r')));
+    }
+    #[test]
+    fn mixed_endings_and_malformed_blocks_do_not_shift_pairs() {
+        let text = "Open\r\nMở\r\n\r\nmissing translation\n\nextra\nlines\nignored\n\nLight\nSáng\r\n";
+        assert_eq!(super::pairs(text).collect::<Vec<_>>(), [("Open", "Mở"), ("Light", "Sáng")]);
+    }
     /// Every text the interface asks for by name has its Vietnamese.
     #[test]
     fn all_there() {
