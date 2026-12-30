@@ -86,7 +86,7 @@ fn brush(ui: &mut Ui, st: &mut Studio, shelf: &mut Shelf) {
         let (r, resp) = ui.allocate_exact_size(vec2(122.0, 32.0), Sense::click());
         let h = motion::ease(ui.ctx(), resp.id.with("h"), resp.hovered(), 0.12);
         ui.painter().rect_filled(r, 9.0, t.raised.lerp_to_gamma(t.hover, h));
-        let img = sample(ui.ctx(), shelf, st.set.kind, t.dark);
+        let img = sample(ui.ctx(), shelf, st, st.set.kind, t.dark);
         ui.painter().image(img.id(), Rect::from_min_size(r.min + vec2(4.0, 2.0), vec2(56.0, 28.0)), full_uv(), Color32::WHITE);
         ui.painter().text(pos2(r.left() + 64.0, r.center().y), Align2::LEFT_CENTER, tr(stock::BRUSHES[st.set.kind].name), bold(12.5), t.text);
         resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tr("Brushes")));
@@ -98,7 +98,7 @@ fn brush(ui: &mut Ui, st: &mut Studio, shelf: &mut Shelf) {
                 let h = motion::ease(ui.ctx(), b.id.with("h"), b.hovered(), 0.12);
                 ui.painter().rect_filled(r, 9.0, t.raised.lerp_to_gamma(t.hover, h));
                 ui.painter().rect_stroke(r, 9.0, Stroke::new(1.5 * k, t.on), egui::StrokeKind::Inside);
-                let img = sample(ui.ctx(), shelf, i, t.dark);
+                let img = sample(ui.ctx(), shelf, st, i, t.dark);
                 ui.painter().image(img.id(), Rect::from_min_size(r.min + vec2(18.0, 0.0), vec2(96.0, 38.0)), full_uv(), Color32::WHITE);
                 ui.painter().text(pos2(r.left() + 9.0, r.bottom() - 11.0), Align2::LEFT_CENTER, tr(stock::BRUSHES[i].name), font(11.5), t.text);
                 ui.painter().text(pos2(r.right() - 9.0, r.bottom() - 11.0), Align2::RIGHT_CENTER, i + 1, font(11.0), t.dim);
@@ -147,15 +147,14 @@ fn brush(ui: &mut Ui, st: &mut Studio, shelf: &mut Shelf) {
 fn full_uv() -> Rect { Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)) }
 
 /// A stroke of the brush, drawn once by the engine itself.
-fn sample(ctx: &egui::Context, shelf: &mut Shelf, i: usize, dark: bool) -> egui::TextureHandle {
-    shelf.get(ctx, (if dark { 1 } else { 2 }, i as u64), || (192, 76, crate::ui::options::stroke_picture(i, if dark { 236 } else { 30 })))
+fn sample(ctx: &egui::Context, shelf: &mut Shelf, st: &Studio, i: usize, dark: bool) -> egui::TextureHandle {
+    shelf.get(ctx, (if dark { 1 } else { 2 }, i as u64), || (192, 76, stroke_picture(st, i, if dark { 236 } else { 30 })))
 }
-thread_local!(static GPU: std::cell::RefCell<Option<(std::sync::Arc<crate::gpu::Gpu>, std::sync::Arc<crate::engine::pipes::Pipes>)>> = const { std::cell::RefCell::new(None) });
-pub fn use_gpu(st: &Studio) { GPU.set(Some((st.gpu.clone(), st.engine.pipes.clone()))); }
-pub fn stroke_picture(i: usize, grey: u8) -> Vec<u8> {
+// Borrow the live Studio rather than retaining a GPU in thread-local storage.
+// Windows can destroy TLS under the DLL loader lock, where DXGI object release is unsafe.
+fn stroke_picture(st: &Studio, i: usize, grey: u8) -> Vec<u8> {
     use crate::engine::{Engine, Ink, Mode, brush::Touch};
-    let Some((g, pipes)) = GPU.with_borrow(|g| g.clone()) else { return vec![0; 192 * 76 * 4] };
-    let mut e = Engine::with(g, pipes, 192, 76);
+    let mut e = Engine::with(st.gpu.clone(), st.engine.pipes.clone(), 192, 76);
     e.state.add("");
     let mut b = stock::BRUSHES[i].brush;
     b.size = match b.tip { Tip::Pixel => 7.0, Tip::Spray => 40.0, Tip::Round if b.hard < 0.1 => 38.0, Tip::Round if b.thin < 0.5 => 17.0, Tip::Flat => 22.0, _ => 24.0 };

@@ -22,12 +22,13 @@ pub fn run(open: Option<PathBuf>) -> Result<(), String> {
 struct Boot { app: Option<App>, open: Option<PathBuf>, start: Instant }
 
 struct App {
-    win: Arc<dyn Window>,
+    // Drop renderer and swapchain before the Studio's GPU, and the real
+    // window only after all GPU/window-owned resources.
+    paint: egui_wgpu::Renderer,
     surface: wgpu::Surface<'static>,
     conf: wgpu::SurfaceConfiguration,
     st: Studio,
     ctx: egui::Context,
-    paint: egui_wgpu::Renderer,
     jobs: Vec<egui::ClippedPrimitive>,
     screen: egui_wgpu::ScreenDescriptor,
     input: egui::RawInput,
@@ -57,6 +58,7 @@ struct App {
     pen_trace: bool,
     /// Where the hand dragged something to since the last picture. A mouse reports far more often than the screen can show.
     dragged: Option<(Vec2, f32, f64)>,
+    win: Arc<dyn Window>,
 }
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Btn { Mouse(u8), Pen(u8) }
@@ -175,7 +177,6 @@ impl App {
         let paint = egui_wgpu::Renderer::new(&gpu.device, format, egui_wgpu::RendererOptions { dithering: false, ..Default::default() });
         let proxy = el.create_proxy();
         let st = Studio::new(gpu, format, set.clone(), Arc::new(move || proxy.wake_up()));
-        ui::options::use_gpu(&st);
         // A newer app brings a newer button, and a newer Blender gets one too.
         if set.blender { std::thread::spawn(crate::link::add_button); }
         let look = (set.dark, set.calm);
@@ -235,6 +236,8 @@ impl App {
     fn leave(&mut self) {
         self.keep();
         self.st.home();
+        // Complete submitted GPU work before releasing the renderer/surface/device.
+        self.st.gpu.wait();
         if let Some(s) = &self.stats {
             let mid = |v: &[f32], q: f32| { let mut v = v.to_vec(); v.sort_by(f32::total_cmp); v.get(((v.len().max(1) - 1) as f32 * q) as usize).copied().unwrap_or(0.0) };
             let _ = std::fs::write(&s.file, format!("first picture {:.0} ms\nframes {}\ntouch to picture: middle {:.2} ms, 95% {:.2} ms, {} strokes' touches\nwork per frame while painting: middle {:.2} ms, 95% {:.2} ms\n", s.first.unwrap_or_default().as_secs_f32() * 1000.0, s.frames, mid(&s.delays, 0.5), mid(&s.delays, 0.95), s.delays.len(), mid(&s.work, 0.5), mid(&s.work, 0.95)) + &s.kinds.iter().map(|(k, v)| { let c = |i: usize| v.iter().map(|x| x[i]).collect::<Vec<_>>(); format!("{k:>11}: processor per frame {:.2} ms, 95% {:.2}; frame every {:.1} ms, 95% {:.1}; {} frames\n", mid(&c(0), 0.5), mid(&c(0), 0.95), mid(&c(1), 0.5), mid(&c(1), 0.95), v.len()) }).collect::<String>() + &s.slow.iter().map(|(w, ms)| format!("{w}: {ms:.0} ms at most\n")).collect::<String>());
