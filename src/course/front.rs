@@ -47,12 +47,12 @@ fn path(c: &mut Class, ui: &mut Ui, w: f32) {
     let ordinal = |i| track_indices.binary_search(&i).map_or(0, |j| j + 1);
     let practiced = p.lessons.iter().filter(|l| this_track(l) && done(c,l.id)).count();
     let intro = match c.track {
-        Track::Fundamentals => say2("Observation, form, perspective, values, color and figures. Alternate drills with real studies.", "Quan sát, hình khối, phối cảnh, sáng tối, màu và dáng người. Xen kẽ bài tập với nghiên cứu mẫu thật."),
-        Track::Tools => say2("Optional painting techniques. Learn them when your painting needs them.", "Kỹ thuật vẽ số tùy chọn. Học khi tranh của bạn cần."),
-        Track::Game => say2("Optional specialization for readable assets and a game-ready workflow.", "Nhánh tùy chọn về tài nguyên đồ họa dễ đọc và quy trình làm game."),
+        Track::Fundamentals => say2("From the first line to a figure in colour. Go through these in order.", "Từ nét đầu tiên tới nhân vật có màu. Học lần lượt từng bài."),
+        Track::Tools => say2("Three short lessons on layers, masks and gradients. Come here when you need them.", "Ba bài ngắn về lớp, mặt nạ và gradient. Cần tới thì ghé."),
+        Track::Game => say2("Characters, items, icons and movement for your own game.", "Nhân vật, đồ vật, icon và chuyển động cho game của bạn."),
     };
     note(ui,intro);
-    ui.label(egui::RichText::new(format!("{practiced} / {all} {}",say2("practiced","bài đã luyện"))).font(font(12.0)).color(t.dim));
+    ui.label(egui::RichText::new(format!("{practiced} / {all} {}",say2("lessons done","bài đã học"))).font(font(12.0)).color(t.dim));
     let next = p.lessons.iter().position(|l| this_track(l) && !done(c, l.id));
     let mut open = None;
     // What comes next, large.
@@ -114,12 +114,12 @@ fn path(c: &mut Class, ui: &mut Ui, w: f32) {
             let g = ui.painter().layout(l.name.s().into(), bold(13.0), t.text, (r.width() - 24.0).max(12.0)); ui.painter().with_clip_rect(r.shrink(6.0)).galley(pos2(r.left() + 13.0, r.bottom() - 50.0), g, t.text);
             resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, l.name.s()));
             let (revisit, missing) = c.store.review_summary(l.id);
-            let tip = if ok && revisit + missing > 0 { format!("{}\n{}", l.goal.s(), say2("Practiced; review again", "Đã luyện; cần tự kiểm lại")) } else { l.goal.s().to_owned() };
+            let tip = if ok && revisit + missing > 0 { format!("{}\n{}", l.goal.s(), say2("Done, with something to look at again", "Đã học, còn chỗ cần xem lại")) } else { l.goal.s().to_owned() };
             if resp.on_hover_text(tip).clicked() { open = Some(i); }
         });
     }
     ui.add_space(12.0);
-    note(ui, say2("Checks measure specific exercises, not artistic mastery. Use a reference, save your study, compare it, and try a different subject. Ask an artist for critique.", "Bài chấm đo kỹ năng cụ thể, không đo độ thành thạo nghệ thuật. Vẽ từ mẫu, lưu bài, so lại và thử chủ thể khác. Xin họa sĩ góp ý."));
+    note(ui, say2("The course can measure a line, an angle, a tone. It can't tell whether a drawing is beautiful. For that, show it to people.", "Khóa học đo được nét, góc và độ sáng tối. Nó không biết tranh có đẹp hay không. Muốn biết thì đưa cho người khác xem."));
     if let Some(i) = open { c.run = Some(Run::lesson(i, &c.store)); }
 }
 
@@ -146,7 +146,7 @@ fn past(c: &mut Class, ui: &mut Ui, w: f32) {
     if c.gallery_at!=c.store.p.works && c.gallery_task.is_none(){let at=c.store.p.works;let dir=c.store.dir.clone();let ctx=ui.ctx().clone();let (tx,rx)=std::sync::mpsc::channel();c.gallery_task=Some((at,rx));std::thread::spawn(move||{let _=tx.send(store::Store::gallery(&dir,at));ctx.request_repaint();});}
     let Some(works)=c.works.as_ref() else{note(ui,say2("Loading your practice history…","Đang đọc lịch sử luyện tập…"));return;};
     let days = c.store.p.days.len(); let min: f32 = c.store.p.days.values().sum();
-    ui.horizontal(|ui| for (n, x) in [(format!("{}", c.store.p.done.len()), say2("practiced", "bài đã luyện")), (format!("{days}"), say2("days", "ngày luyện")), (format!("{:.0}", min + 0.0), say2("minutes", "phút")), (format!("{}", works.strokes), say2("strokes", "nét đã vẽ"))] { let (r, _) = ui.allocate_exact_size(ev((w - 36.0) / 4.0, 76.0), Sense::hover()); ui.painter().rect_filled(r, 13.0, t.raised.gamma_multiply(0.7)); ui.painter().text(r.center() - ev(0.0, 10.0), Align2::CENTER_CENTER, n, bold(24.0), t.text); ui.painter().text(r.center() + ev(0.0, 18.0), Align2::CENTER_CENTER, x, font(12.0), t.dim); });
+    ui.horizontal(|ui| for (n, x) in [(format!("{}", c.store.p.done.len()), say2("lessons done", "bài đã học")), (format!("{days}"), say2("days", "ngày luyện")), (format!("{:.0}", min + 0.0), say2("minutes", "phút")), (format!("{}", works.strokes), say2("strokes", "nét đã vẽ"))] { let (r, _) = ui.allocate_exact_size(ev((w - 36.0) / 4.0, 76.0), Sense::hover()); ui.painter().rect_filled(r, 13.0, t.raised.gamma_multiply(0.7)); ui.painter().text(r.center() - ev(0.0, 10.0), Align2::CENTER_CENTER, n, bold(24.0), t.text); ui.painter().text(r.center() + ev(0.0, 18.0), Align2::CENTER_CENTER, x, font(12.0), t.dim); });
     if works.unread>0 {note(ui,say2("Some old drawings could not be read; originals are still on disk.","Một số bài vẽ cũ không đọc được; bản gốc vẫn được giữ."));}
     if works.groups.is_empty() { note(ui, say2("Your drawings are kept here, so that you can see how far you've come.", "Bài vẽ của bạn được giữ ở đây, để bạn thấy mình đã đi được bao xa.")); return; }
     for group in &works.groups {

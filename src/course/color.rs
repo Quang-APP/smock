@@ -162,8 +162,8 @@ pub fn draw(name: &str, b: &Bag, s: &mut Stage<'_>) -> Option<f32> {
         "dials" => {
             let (mut h, mut sa, mut v) = (0.04, 0.72, 0.86); let part = if t < 4. { h += wave(0.5, 4.) * 0.9; 0 } else if t < 7.6 { sa -= wave(4., 7.6) * 0.66; 1 } else { v -= wave(7.6, 11.2) * 0.62; 2 }; if s.turn != Vec2::ZERO { h += s.turn.x * 0.002; v = (v - s.turn.y * 0.003).clamp(0.1, 1.0); }
             wheel(s, vec2(330., 380.), 230., [h.rem_euclid(1.), sa, v], &[]); let c = hsv(h, sa, v); let vw = view(0.2, 0.3, vec2(860., 330.), 170.); let m = Model::one(Shape::Ball(1.0)); let l = around(-0.6, 0.7); let pal = ramp(c, 5); film(s, [680., 150., 360., 360.], &[h, sa, v], &m, &vw, &|q, _| q.map_or(NONE, |q| full(tint(&pal, depth_of(&m, q, l, 5), true))));
-            for (i, (x, u)) in [(say2("hue", "sắc màu"), h.rem_euclid(1.)), (say2("strength", "độ rực"), sa), (say2("HSV Value", "Value HSV"), v)].into_iter().enumerate() { let y = 560. + i as f32 * 44.; let on = i == part; s.text(vec2(730., y), x, 18., if on { INK } else { GREY }); s.seg(vec2(810., y), vec2(1050., y), 5., see(INK, 0.15)); s.seg(vec2(810., y), vec2(810. + 240. * u, y), 5., if on { BLUE } else { see(INK, 0.4) }); }
-            says(s, 755., [say2("Hue: where on the ring", "Sắc màu: nằm đâu trên vòng"), say2("Strength: from grey to full", "Độ rực: từ xám tới rực hết cỡ"), say2("HSV Value: not perceived lightness", "Value HSV: không đồng nghĩa độ sáng nhìn thấy")][part]); 11.4
+            for (i, (x, u)) in [(say2("hue", "sắc màu"), h.rem_euclid(1.)), (say2("strength", "độ rực"), sa), (say2("lightness", "độ sáng"), v)].into_iter().enumerate() { let y = 560. + i as f32 * 44.; let on = i == part; s.text(vec2(730., y), x, 18., if on { INK } else { GREY }); s.seg(vec2(810., y), vec2(1050., y), 5., see(INK, 0.15)); s.seg(vec2(810., y), vec2(810. + 240. * u, y), 5., if on { BLUE } else { see(INK, 0.4) }); }
+            says(s, 755., [say2("Hue: where on the ring", "Sắc màu: nằm đâu trên vòng"), say2("Strength: from grey to full", "Độ rực: từ xám tới rực hết cỡ"), say2("Lightness: from black upwards", "Độ sáng: từ đen đi lên")][part]); 11.4
         }
         "deceive" => {
             let (a, z) = ([214, 120, 52], [70, 132, 168]); let c = [168, 146, 120]; let g = go(t, 5.4, 6.8); patch(s, vec2(300., 330.), vec2(270., 250.), 0., a); patch(s, vec2(900., 330.), vec2(270., 250.), 0., z); for x in [300., 900.] { patch(s, vec2(x, 330.), vec2(75., 75.), 0., c); } if g > 0. { let w = 300. * g; patch(s, vec2(300. + w, 330.), vec2(w, 26.), 0., c); }
@@ -183,21 +183,21 @@ pub fn draw(name: &str, b: &Bag, s: &mut Stage<'_>) -> Option<f32> {
         "skylight" => {
             let v = view(0.4, 0.34, vec2(600., 370.), 170.); let m = Model::one(Shape::Ball(1.0)); let l = around(-0.8 + s.turn.x * 0.012, 0.75); let (a, z) = (go(t, 0.4, 1.4) * (1. - go(t, 3.2, 4.)) + go(t, 6.4, 7.4), go(t, 3.4, 4.4)); let sun_ = vec3(1.0, 0.82, 0.56) * a; let sky = vec3(0.24, 0.36, 0.62) * z; let al = lin([226, 222, 214]);
             film(s, [100., 0., 1000., 720.], &[a, z, l.x], &m, &v, &|q, p| if let Some(q) = q { lit(al, q, l, sun_, sky, true) } else if let Some(g) = ground(&v, p, -1.0) { let d = if shaded(&m, g, l) { 0. } else { l.y }; let c = full(out(lin([206, 196, 176]) * (sun_ * d + sky))); [c[0], c[1], c[2], rim(p, vec2(600., 440.), vec2(500., 330.))] } else { NONE });
-            if a > 0.5 { sun(s, &v, l, 330., 185.); } says(s, 755., if t < 3.2 { say2("Warm light only, with no simulated fill", "Chỉ nguồn ấm, chưa thêm sáng bù") } else if t < 6.4 { say2("Only the sky: weak, blue, from everywhere above", "Chỉ có bầu trời: yếu, xanh, từ khắp phía trên") } else { say2("This example: warm sun plus cool sky. Surroundings can change the shadow", "Mẫu này: nắng ấm, trời mát. Môi trường có thể đổi màu bóng") }); 10.
+            if a > 0.5 { sun(s, &v, l, 330., 185.); } says(s, 755., if t < 3.2 { say2("Only the sun: warm light, black shadow", "Chỉ có nắng: sáng ấm, bóng đen") } else if t < 6.4 { say2("Only the sky: weak, blue, from everywhere above", "Chỉ có bầu trời: yếu, xanh, từ khắp phía trên") } else { say2("Both together: warm light, blue shadow. That is a sunny day", "Cả hai: sáng ấm, bóng xanh. Đó là một ngày nắng") }); 10.
         }
         "lamps" => {
             let k = t / 2.8; let i = (k as usize).min(3); let u = go(k - i as f32, 0.6, 1.0); let list = [vec3(1., 1., 1.), vec3(1.0, 0.6, 0.24), vec3(0.32, 0.5, 1.0), vec3(1.0, 0.34, 0.4)]; let lamp = list[i].lerp(list[(i + 1).min(3)], u); let l = around(-0.5, 0.8);
             for (j, c) in [[236, 234, 228], [206, 66, 58], [92, 160, 72], [64, 104, 190]].into_iter().enumerate() { let x = 170. + j as f32 * 287.; let v = view(0.3, 0.3, vec2(x, 420.), 122.); let m = Model::one(Shape::Ball(1.0)); film(s, [x - 135., 285., 270., 270.], &[lamp.x, lamp.y, lamp.z, j as f32], &m, &v, &|q, _| q.map_or(NONE, |q| lit(lin(c), q, l, lamp * 1.05, lamp * 0.12, true))); patch(s, vec2(x, 610.), vec2(34., 22.), 6., c); }
             s.text(vec2(600., 660.), say2("their own colour in white light", "màu thật của chúng dưới ánh sáng trắng"), 16., see(INK, 0.7)); let c = ink(out(lamp)); s.dot(vec2(600., 130.), 34., c); for a in 0..10 { let d = Vec2::from_angle(a as f32 * TAU / 10.); s.line(&[vec2(600., 130.) + d * 46., vec2(600., 130.) + d * 64.], 5., c, 1.); }
-            says(s, 755., [say2("White light in this simplified scene", "Ánh sáng trắng trong cảnh đơn giản này"), say2("Orange light: white turns orange, blue turns nearly black", "Ánh sáng cam: trắng thành cam, xanh dương gần như đen"), say2("Blue light: red turns dark", "Ánh sáng xanh: đỏ thành tối"), say2("Surface reflectance and the light spectrum both matter", "Phản xạ bề mặt và phổ ánh sáng đều quan trọng")][if u > 0.5 { (i + 1).min(3) } else { i }]); 11.2
+            says(s, 755., [say2("White light: everything keeps its colour", "Ánh sáng trắng: vật nào giữ màu nấy"), say2("Orange light: white turns orange, blue turns nearly black", "Ánh sáng cam: trắng thành cam, xanh dương gần như đen"), say2("Blue light: red turns dark", "Ánh sáng xanh: đỏ thành tối"), say2("A thing can only throw back what the light brings", "Vật chỉ dội lại được thứ ánh sáng mang tới")][if u > 0.5 { (i + 1).min(3) } else { i }]); 11.2
         }
         "steps" | "ramps" => {
             let base = named(b.text("c", "leaf"));
             let l = around(-0.7 + s.turn.x * 0.012, 0.7);
             let contexts = [
-                (RampLight::Neutral,say2("Neutral", "Trung tính")),
-                (RampLight::WarmCool,say2("Warm light / cool fill", "Sáng ấm / bù mát")),
-                (RampLight::CoolWarm,say2("Cool light / warm bounce", "Sáng mát / dội ấm")),
+                (RampLight::Neutral,say2("Only white and black: a little dull", "Chỉ thêm trắng đen: hơi xỉn")),
+                (RampLight::WarmCool,say2("Warm light: up to yellow, down to blue", "Sáng ấm: lên vàng, xuống xanh")),
+                (RampLight::CoolWarm,say2("Cold light: up to blue, down to red", "Sáng lạnh: lên xanh, xuống đỏ")),
             ];
             for (i,(context,label)) in contexts.into_iter().enumerate() {
                 let g = go(t,i as f32*2.2,i as f32*2.2+0.7);
@@ -214,7 +214,7 @@ pub fn draw(name: &str, b: &Bag, s: &mut Stage<'_>) -> Option<f32> {
                 }
                 s.text(vec2(x,625.),label,17.0,see(INK,g));
             }
-            says(s,750.,say2("Three possible lighting palettes. Read the value order first.", "Ba bảng màu ánh sáng có thể dùng. Trước hết đọc thứ tự tông sáng tối.")); 8.0
+            says(s,750.,say2("The same colour three times. Which row looks alive?", "Cùng một màu, ba cách. Hàng nào nhìn có sức sống?")); 8.0
         }
         "few" => {
             let sets: [([Rgb; 5], &str, &str); 3] = [([[118, 206, 240], [232, 120, 200], [250, 214, 60], [70, 190, 90], [240, 70, 60]], "Five loud colours, and nobody listens", "Năm màu gào cùng lúc, không ai nghe ai"), ([[242, 222, 182], [222, 172, 124], [206, 98, 70], [48, 54, 86], [242, 222, 182]], "Three colours and their mixtures: calm and clear", "Ba màu và màu pha từ chúng: yên và rõ"), ([[222, 230, 214], [150, 184, 172], [84, 132, 126], [42, 50, 74], [232, 164, 84]], "Four: three quiet ones and one that shines", "Bốn màu: ba màu lặng và một màu bật lên")];
@@ -229,7 +229,7 @@ pub fn draw(name: &str, b: &Bag, s: &mut Stage<'_>) -> Option<f32> {
             says(s, 745., if t < 2. { say2("Quiet colours", "Màu lặng") } else if t < 5.6 { say2("One loud one: the eye is there at once", "Một màu rực: mắt tới đó ngay lập tức") } else { say2("All loud: where is it now?", "Tất cả đều rực: nó đâu rồi?") }); 9.
         }
         "fleshes" => {
-            let l = around(-0.7 + s.turn.x * 0.012, 0.7); for (i, (k, w)) in [("skin", say2("skin: possible warm transition", "da: có thể chuyển sắc ấm")), ("leaf", say2("leaf: warm transmitted light here", "lá: ánh sáng xuyên ấm trong mẫu này")), ("gold", say2("gold: reflected environment in this setup", "vàng: phản chiếu môi trường trong mẫu này"))].into_iter().enumerate() {
+            let l = around(-0.7 + s.turn.x * 0.012, 0.7); for (i, (k, w)) in [("skin", say2("skin: reddest at the edge of the shadow", "da: đỏ nhất ở mép bóng")), ("leaf", say2("leaf: glows where light comes through", "lá: ánh lên chỗ sáng xuyên qua")), ("gold", say2("gold: brown and pale yellow, no 'gold paint'", "vàng kim: nâu và vàng nhạt, không có 'màu vàng kim'"))].into_iter().enumerate() {
                 let g = go(t, i as f32 * 1.4, i as f32 * 1.4 + 0.8); if g <= 0. { continue; } let x = 210. + i as f32 * 390.; let v = view(0.3, 0.3, vec2(x, 330.), 150.); let m = Model::one(Shape::Ball(1.0)); let eye = v.cam.eye(); film(s, [x - 165., 165., 330., 330.], &[l.x, i as f32, g], &m, &v, &|q, _| q.map_or(NONE, |q| { let mut c = full(flesh(k, q, eye, l)); c[3] = g; c })); for (j, c) in w.split(": ").enumerate() { s.text(vec2(x, 540. + j as f32 * 34.), c, if j == 0 { 21. } else { 14.5 }, see(INK, g)); }
             } 7.
         }

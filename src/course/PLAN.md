@@ -21,6 +21,9 @@ Thực hành mẫu thật hoặc ảnh tham khảo, so sánh, ghi một điểm 
 - **Mỗi bài kết thúc bằng vẽ tự do,** không biến độ chính xác bài tập thành điểm mỹ thuật. Tự kiểm: đã kiểm / cần luyện lại; câu bỏ qua được lưu là chưa kiểm.
 - Khoảng cho phép rộng lúc đầu (1,5 lần) và hẹp dần khi đạt nhiều trang.
 
+## Giọng văn
+Người học là người mới. Mỗi câu một ý, có hình ảnh quen thuộc ("như cần gạt nước"), nói điều cần làm trước, lý do sau. Không rào đón, không dùng từ chuyên môn khi chưa chỉ cho xem. Chỗ nào quy tắc có ngoại lệ thì nói ngoại lệ bằng một câu ngắn. Câu tự hỏi trả lời được bằng "có" hoặc "chưa".
+
 ## Chặng 1 đến 5
 Mục tiêu, bài tập và lời dạy nằm trong `stage1.txt` tới `stage5.txt`. Cảnh phối cảnh trong `place.rs` được tính từ không gian thật (mét), rồi mới chiếu lên trang; nét chạy về điểm tụ phải lệch dưới khoảng 3° với nét dài, nới ra với nét ngắn, và nằm đúng chỗ. Mức đạt: ít nhất 6/10 nét đạt và 8/10 nét gần đạt; với hình khối thì không nét nào lệch quá 1,35 lần mức cho phép (góc khoảng 5°, chiều dài khoảng 17%). Không đạt hẳn thì app thêm một trang nữa, không bắt học lại.
 
