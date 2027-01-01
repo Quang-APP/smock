@@ -18,17 +18,17 @@ pub fn in_scroll_panel<R>(add: impl FnOnce() -> R) -> R {
 }
 
 
-/// A round-cornered square with a sign in it. White when chosen.
+/// A round-cornered square with a sign in it. Chosen, it lies on its own colour.
 pub fn tool(ui: &mut Ui, icon: Icon, on: bool, size: f32, tip: &str) -> Response {
     let (r, resp) = ui.allocate_exact_size(Vec2::splat(size), Sense::click());
     let t = theme();
     let h = ease(ui.ctx(), resp.id.with("h"), resp.hovered(), 0.12);
     let k = ease(ui.ctx(), resp.id.with("on"), on, 0.16);
     let enabled = ui.is_enabled();
-    let bg = mix(mix(t.panel.gamma_multiply(0.0), t.hover, h), t.on, k);
+    let bg = mix(mix(t.panel.gamma_multiply(0.0), t.hover, h), t.tile(icon.family()), k);
     let s = if resp.is_pointer_button_down_on() { 1.0 } else { 0.0 };
     ui.painter().rect_filled(r.shrink(s), size * 0.27, bg);
-    icon.live(ui.painter(), &resp, r.center(), size * 0.55, on, mix(if enabled { t.text } else { t.dim.gamma_multiply(0.5) }, t.on_text, k));
+    icon.live(ui.painter(), &resp, r.center(), size * 0.55, on, if enabled { t.text } else { t.dim.gamma_multiply(0.5) });
     named(resp, tip)
 }
 /// A small sign without a frame.
@@ -179,13 +179,13 @@ pub fn pick<T: PartialEq + Copy>(ui: &mut Ui, now: &mut T, all: &[(T, &str)], wi
     let at = all.iter().position(|a| a.0 == *now);
     if let Some(i) = at {
         let x = ui.ctx().animate_value_with_time(id.with("x"), i as f32, 0.13);
-        ui.painter().rect_filled(Rect::from_min_size(r.min + vec2(2.0 + x * w, 2.0), vec2(w, r.height() - 4.0)), 6.5, t.on);
+        ui.painter().rect_filled(Rect::from_min_size(r.min + vec2(2.0 + x * w, 2.0), vec2(w, r.height() - 4.0)), 6.5, t.chosen());
     }
     for (i, (v, name)) in all.iter().enumerate() {
         let c = Rect::from_min_size(r.min + vec2(2.0 + i as f32 * w, 0.0), vec2(w, r.height()));
         let resp = ui.interact(c, id.with(i), Sense::click());
         resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::RadioButton, true, Some(i) == at, *name));
-        let col = if Some(i) == at { t.on_text } else if resp.hovered() { t.text } else { t.dim };
+        let col = if Some(i) == at { t.text } else if resp.hovered() { t.text } else { t.dim };
         ui.painter().with_clip_rect(c).text(c.center(), Align2::CENTER_CENTER, name, if Some(i) == at { bold(12.0) } else { font(12.0) }, col);
         if resp.clicked() && *now != *v { *now = *v; hit = true; }
     }

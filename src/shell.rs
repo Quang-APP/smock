@@ -588,11 +588,13 @@ impl App {
                 ("z", true) | ("y", _) => s.redo(),
                 ("s", false) => s.save(None),
                 ("s", true) => s.choose(Want::Save, None),
+                ("p", _) => if !e.repeat { s.send_to_ply(); },
                 ("e", false) => s.export_again(),
                 ("e", true) => s.ask_export(),
                 ("a", _) => s.select_all(),
                 ("d", _) => s.select(None),
                 ("i", _) => s.select_not(),
+                ("j", true) => if !e.repeat { s.cut_selected(); },
                 ("j", _) => { let id = s.engine.state.active; s.copy_layer(id) }
                 ("g", false) => if !e.repeat { let id=s.engine.state.active; ui::side::group_layer(&self.ctx,s,id); },
                 ("m", true) => if !e.repeat { let id=s.engine.state.active; ui::side::mask_layer(&self.ctx,s,id); },
@@ -615,6 +617,8 @@ impl App {
             Key::Named(NamedKey::Escape) => {
                 if s.quick.is_some() { s.shut_quick(); return; }
                 if s.cancel() { self.painting = None; return; }
+                if s.cut_ask.take().is_some() || s.cutting.take().is_some() { return; }
+                if s.engine.peek.is_some() { s.look_behind(false); return; }
                 if s.tool == Tool::Guide && s.block.take().is_some() { return; }
                 if s.hand.curve.is_some() { s.hand.curve = None; } else if s.tracing { s.go(Tool::Brush); } else if s.engine.lifted() { s.undo(); } else if s.armed.take().is_some() {} else if s.shape.take().is_some() { s.nodes = false; } else if s.engine.state.sel.is_some() { s.select(None); } else if s.zen { s.zen = false; }
             }
@@ -623,7 +627,7 @@ impl App {
             Key::Named(NamedKey::Delete | NamedKey::Backspace) => s.delete_part(),
             Key::Named(n @ (NamedKey::ArrowLeft | NamedKey::ArrowRight | NamedKey::ArrowUp | NamedKey::ArrowDown)) => { let d = match n { NamedKey::ArrowLeft => vec2(-1.0, 0.0), NamedKey::ArrowRight => vec2(1.0, 0.0), NamedKey::ArrowUp => vec2(0.0, -1.0), _ => vec2(0.0, 1.0) } * if shift { 10.0 } else { 1.0 }; if let Some(mut f) = s.box_now() { f.c += d; s.place(f, e.repeat); } }
             Key::Character(c) => match c.to_lowercase().as_str() {
-                "b" => s.go(Tool::Brush), "e" => s.go(Tool::Eraser), "s" => s.go(Tool::Blend), "g" => s.go(Tool::Fill), "d" => s.gradient_tool(), "i" => s.go(Tool::Pick), "m" => s.go(Tool::Select), "v" => s.go(Tool::Move), "u" => s.go(Tool::Shape), "k" => s.go(Tool::Sticker), "p" => s.go(Tool::Guide),
+                "b" => s.go(Tool::Brush), "e" => s.go(Tool::Eraser), "s" => s.go(Tool::Blend), "g" => s.go(Tool::Fill), "d" => s.gradient_tool(), "i" => s.go(Tool::Pick), "m" => s.go(Tool::Select), "j" => s.go(Tool::Cut), "v" => s.go(Tool::Move), "u" => s.go(Tool::Shape), "k" => s.go(Tool::Sticker), "p" => s.go(Tool::Guide),
                 "c" => if !e.repeat { if s.quick.is_some() { s.shut_quick(); } else { s.quick = Some(ui::quick::Quick::new(self.at)); } },
                 "[" | "," => s.step_size(false), "]" | "." => s.step_size(true),
                 "f" => if !e.repeat { s.start_sizing() },

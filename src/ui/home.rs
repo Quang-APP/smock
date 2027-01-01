@@ -106,8 +106,8 @@ fn big(ui: &mut Ui, size: egui::Vec2, i: usize, icon: Icon, name: &str, what: &s
     let (r, h) = lift(ui, &resp, r, i);
     ui.painter().rect_filled(r, 16.0, t.panel.lerp_to_gamma(t.raised, 0.75).lerp_to_gamma(t.hover, h));
     let c = pos2(r.left() + 38.0, r.top() + 36.0);
-    ui.painter().rect_filled(Rect::from_center_size(c, vec2(44.0, 44.0)), 12.0, t.on);
-    icon.live(ui.painter(), &resp, c, 24.0, false, t.on_text);
+    ui.painter().rect_filled(Rect::from_center_size(c, vec2(44.0, 44.0)), 12.0, t.tile(icon.family()));
+    icon.live(ui.painter(), &resp, c, 26.0, false, t.text);
     ui.painter().text(pos2(r.left() + 18.0, r.bottom() - 36.0), Align2::LEFT_CENTER, name, bold(15.0), t.text);
     let g = ui.painter().layout(what.into(), font(12.0), t.dim, r.width() - 30.0);
     ui.painter().galley(pos2(r.left() + 18.0, r.bottom() - 25.0), g, t.dim);

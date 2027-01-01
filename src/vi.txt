@@ -1761,3 +1761,219 @@ Thêm hoặc sửa mặt nạ lớp
 
 Could not save preferences. Smock will retry.
 Không thể lưu tùy chọn. Smock sẽ thử lại.
+
+There is no paint inside the selection
+Trong vùng chọn không có nét vẽ nào
+
+Select something first
+Chọn một vùng trước đã
+
+There is no paint inside that line
+Trong đường vừa vẽ không có gì để cắt
+
+That is the whole layer. Go around only the part to cut off
+Đó là cả layer rồi. Chỉ vẽ quanh phần muốn cắt ra
+
+Original layers
+Các layer gốc
+
+Drawing
+Bản vẽ
+
+Joined into one layer. The originals are kept, hidden:
+Đã gộp thành một layer. Số layer gốc còn giữ, đang ẩn:
+
+This layer has no plain background to remove
+Layer này không có nền một màu để xóa
+
+L
+trái
+
+R
+phải
+
+Still sending. One moment
+Đang gửi, chờ một chút
+
+First choose where to keep this drawing
+Chọn chỗ lưu bản vẽ này trước đã
+
+There is nothing to send yet. Draw something first
+Chưa có gì để gửi. Vẽ trước đã nhé
+
+The background layer stays here. Ply gets the parts
+Layer nền ở lại đây. Ply chỉ nhận các bộ phận
+
+part sent to Ply
+bộ phận đã gửi sang Ply
+
+parts sent to Ply
+bộ phận đã gửi sang Ply
+
+Updated in Ply
+Đã cập nhật bên Ply
+
+Opening it
+Đang mở Ply
+
+Ply was not found here: open this folder in it
+Không thấy Ply trên máy: hãy mở thư mục này trong Ply
+
+Could not send it to Ply
+Không gửi được sang Ply
+
+Cut the drawing into parts first
+Cắt bản vẽ thành các bộ phận trước đã
+
+Draw a line all the way around a part, such as an arm
+Vẽ một đường vòng kín quanh một bộ phận, ví dụ cánh tay
+
+Next part: draw around it. Drag a dot to move a joint
+Bộ phận tiếp theo: vẽ vòng quanh nó. Kéo chấm tròn để dời khớp
+
+Find joints again
+Tìm lại các khớp
+
+For parts that were drawn on layers of their own
+Dùng khi bạn đã vẽ mỗi bộ phận trên một layer riêng
+
+Join layers to cut
+Gộp các layer để cắt
+
+Puts the whole drawing on one layer. The originals stay, hidden
+Gộp cả bản vẽ vào một layer. Các layer gốc vẫn còn, chỉ ẩn đi
+
+Remove background
+Xóa nền
+
+Takes away the plain color around the drawing
+Xóa màu nền trơn quanh bản vẽ
+
+Send to Ply
+Gửi sang Ply
+
+Send to Ply, to add bones and animate
+Gửi sang Ply để gắn xương và làm chuyển động
+
+What is this part?
+Đây là bộ phận nào?
+
+Behind
+Phía sau
+
+Hidden edge
+Phần khuất
+
+How far the drawing goes on underneath, so no gap opens when the part turns
+Hình được vẽ tiếp bên dưới bao xa, để khi xoay không bị hở
+
+This is drawn on
+Chỗ này được vẽ trên
+
+layers
+layer
+
+Cut them together as one picture? The originals are kept, hidden.
+Cắt chung như một hình? Các layer gốc vẫn còn, chỉ ẩn đi.
+
+Cut them together
+Cắt chung
+
+Only
+Chỉ layer
+
+The drawing has a background
+Bản vẽ có nền phía sau
+
+Parts need nothing around them. Take the plain color away first?
+Quanh các bộ phận cần trống. Xóa màu nền trước nhé?
+
+Remove it and cut
+Xóa nền rồi cắt
+
+Cut as it is
+Cứ để vậy mà cắt
+
+Cut to new layer
+Cắt ra layer mới
+
+Cut to new layer, in place
+Cắt ra layer mới, giữ nguyên chỗ
+
+Cut parts
+Cắt bộ phận
+
+Cut part
+Cắt bộ phận
+
+Move joint
+Dời khớp
+
+Find joints
+Tìm khớp
+
+Copy to new layer
+Chép ra layer mới
+
+Duplicate layer, or copy the selection to one
+Nhân đôi layer, hoặc chép vùng chọn ra layer
+
+Cut selection to new layer
+Cắt vùng chọn ra layer mới
+
+Sending to Ply
+Đang gửi sang Ply
+
+Head
+Đầu
+
+Hair
+Tóc
+
+Body
+Thân
+
+Upper arm
+Bắp tay
+
+Lower arm
+Cẳng tay
+
+Hand
+Bàn tay
+
+Upper leg
+Đùi
+
+Lower leg
+Cẳng chân
+
+Foot
+Bàn chân
+
+Ear
+Tai
+
+Tail
+Đuôi
+
+Cape
+Áo choàng
+
+Weapon
+Vũ khí
+
+See what is behind
+Xem phần phía sau
+
+Shows one layer alone, with the places that others hide
+Chỉ hiện một layer, và chỉ ra chỗ bị layer khác che
+
+The stripes were filled in for you. Press B and paint over them where it looks wrong
+Chỗ có sọc là phần được tô sẵn. Nhấn B rồi vẽ đè lên nếu chưa đẹp
+
+Nothing of it is hidden
+Không có chỗ nào bị che
+
+Show all
+Hiện tất cả

@@ -49,6 +49,8 @@ name() {
 save() {
     name
     git add -A || stop "git add không chạy được."
+    # File tải từ trình duyệt mất dấu "chạy được"; ghi lại để khớp với bản mới.
+    chmod +x up.sh 2>/dev/null; git update-index --chmod=+x up.sh 2>/dev/null
     git diff --cached --quiet || git commit -q -m "Sửa trên máy mình" || stop "git commit không chạy được."
 }
 
@@ -67,6 +69,8 @@ if [ -z "$again" ]; then
         done
     elif [ ! -f "$file" ]; then stop "không thấy file $file"; fi
     if [ -n "$file" ]; then
+        # Thư mục này có thể cũ hơn GitHub; lấy phần còn thiếu về trước, chưa gộp gì.
+        [ -n "$github" ] && git remote get-url origin >/dev/null 2>&1 && git fetch -q origin 2>/dev/null
         git bundle verify -q "$file" >/dev/null 2>&1 || stop "$file không dùng được cho thư mục này. Tải lại file, hoặc tải bản .zip đầy đủ."
         git fetch -q "$file" "+refs/heads/main:refs/smock/new" || stop "không đọc được file cập nhật."
         next=$(git show refs/smock/new:Cargo.toml | version)
@@ -106,8 +110,28 @@ push() {
     to=$(git remote get-url origin)
     git fetch -q origin 2>/dev/null
     if git rev-parse -q --verify "origin/$branch" >/dev/null && [ "$(git rev-parse HEAD)" = "$(git rev-parse "origin/$branch")" ]; then good "GitHub đã có đủ mọi thứ: $to"; exit 0; fi
+    if git rev-parse -q --verify "origin/$branch" >/dev/null && ! git merge-base --is-ancestor "origin/$branch" HEAD; then
+        ask "Trên GitHub có thay đổi mà thư mục này chưa có. Gộp về trước?" || { say "Chưa đẩy."; exit 0; }
+        if ! git merge --no-edit -q "origin/$branch" >/dev/null 2>&1; then
+            both=$(git diff --name-only --diff-filter=U | sed 's/^/  /'); git merge --abort 2>/dev/null
+            stop "thư mục này và GitHub cùng sửa những file này nên cần một người chọn:
+$both
+
+Chưa đẩy gì. Mở Claude Code trong thư mục này và nhờ gộp nhánh origin/$branch."
+        fi
+        good "Đã gộp thay đổi từ GitHub"
+    fi
     ask "Đẩy lên $to?" || { say "Chưa đẩy."; exit 0; }
-    git push -q -u origin "$branch" || stop "GitHub chưa nhận. Nếu repo có thay đổi mà máy này chưa có, chạy: git pull --no-rebase origin $branch rồi chạy lại."
+    if ! why=$(git push -q -u origin "$branch" 2>&1); then
+        case $why in
+            *workflow*scope*|*"without \`workflow\`"*)
+                say "Bản này có sửa file dựng tự động của GitHub, nên GitHub cần bạn đồng ý thêm một quyền. Lệnh sau sẽ mở trình duyệt."
+                gh auth refresh --hostname github.com --scopes workflow || stop "chưa thêm được quyền. Chạy lại lúc nào cũng được."
+                git push -q -u origin "$branch" || stop "GitHub vẫn chưa nhận. Đọc dòng lỗi ở trên.";;
+            *) printf '%s\n' "$why" >&2
+                stop "GitHub chưa nhận. Đọc dòng lỗi ở trên rồi chạy lại.";;
+        esac
+    fi
     good "Đã đẩy lên $to"
 }
 if git remote get-url origin >/dev/null 2>&1; then push; exit 0; fi

@@ -52,6 +52,8 @@ fn over(ui: &mut Ui, st: &mut Studio, area: Rect, k: f32) {
     if st.tool == Tool::Gradient { super::gradient::overlay(&sheet,st,k); }
     helpers(&sheet, st, &at, k, mouse);
     symmetry(&sheet, st, &at);
+    if st.engine.peek.is_some() { super::cut::behind(ui.ctx(), &sheet, st, &at, area); }
+    if st.tool == Tool::Cut { super::cut::overlay(&sheet, st, &at, mouse); }
     match &st.hand.drag {
         Drag::Rect(a, b, _) => line(&p, vec![at(*a), at(glam::vec2(b.x, a.y)), at(*b), at(glam::vec2(a.x, b.y))], true),
         Drag::Lasso(v, _) => line(&p, v.iter().map(|v| at(*v)).collect(), true),
@@ -234,7 +236,7 @@ pub fn cursor(st: &Studio) -> Option<winit::cursor::CursorIcon> {
         Drag::Pick => return Some(C::Crosshair),
         Drag::Gradient { .. } | Drag::Scene { .. } | Drag::Symmetry { .. } => return Some(C::Grabbing),
         Drag::Box { grip, .. } => return Some(grip_cursor(st, *grip)),
-        Drag::Sticker { .. } => return Some(C::Grabbing),
+        Drag::Sticker { .. } | Drag::Joint { .. } => return Some(C::Grabbing),
         _ => {}
     }
     if st.hand.space { return Some(C::Grab); }
@@ -248,6 +250,7 @@ pub fn cursor(st: &Studio) -> Option<winit::cursor::CursorIcon> {
         Tool::Pick => C::Crosshair,
         Tool::Guide => { use crate::studio::scene::Part as P; if space { C::Grab } else if st.signs().iter().any(|s| s.1.distance(at) < 18.0 * st.scale) { C::Pointer } else { match st.part_at(at) { Some(P::Point(_) | P::Body(_)) => C::Move, Some(P::Horizon) => C::NsResize, Some(P::Side(1, _)) => C::NsResize, Some(P::Side(..)) => C::EwResize, Some(P::Turn(_)) => C::Alias, None => C::Grab } } }
         Tool::Select => if off && st.set.sel == SelKind::Wand { C::Grab } else { C::Crosshair },
+        Tool::Cut => if space { C::Grab } else if st.joint_at(at).is_some() { C::Move } else { C::Crosshair },
         Tool::Shape if space => C::Grab,
         Tool::Shape if st.set.shape != ShapeKind::Edit => C::Crosshair,
         Tool::Sticker if st.armed.is_some() => if off { C::Grab } else { C::Copy },

@@ -1,11 +1,13 @@
 //! Everything that can be pressed.
 pub mod bar;
 pub mod canvas;
+pub mod cut;
 pub mod dialogs;
 pub mod gradient;
 pub mod home;
 pub mod icons;
 pub mod motion;
+pub mod sheets;
 pub mod options;
 pub mod quick;
 pub mod refs;
@@ -69,7 +71,7 @@ pub fn show(ui: &mut Ui, st: &mut Studio, win: &mut Win, shelf: &mut Shelf) {
         if k > 0.02 { options::rail(&ctx, st, area, k); options::show(&ctx, st, area, k, shelf); }
         if !show { zen_hint(&ctx, area); }
     }
-    if st.doc.is_some() { quick::show(&ctx, st, full); }
+    if st.doc.is_some() { quick::show(&ctx, st, full); cut::show(&ctx, st, full); }
     toasts(&ctx, st, full, k);
     dialogs::show(&ctx, st, win, full);
     if win.dropping { drop_here(&ctx, st, full); }
@@ -102,17 +104,17 @@ fn toasts(ctx: &egui::Context, st: &mut Studio, full: Rect, k: f32) {
         if a < 1.0 || o < 1.0 { ctx.request_repaint(); } else { ctx.request_repaint_after(std::time::Duration::from_secs_f32((long(b) - 0.25 - age).max(0.01))); }
         let r = egui::Area::new(Id::unique(("toast", i))).order(Order::Tooltip).pivot(Align2::CENTER_BOTTOM).fixed_pos(pos2(mid, y + 14.0 * (1.0 - a))).show(ctx, |ui| {
             ui.set_opacity(a * o);
-            egui::Frame::new().fill(t.on).corner_radius(18).inner_margin(egui::Margin { left: 14, right: if b.act.is_some() { 6 } else { 16 }, top: 0, bottom: 0 }).shadow(shadow()).show(ui, |ui| {
+            egui::Frame::new().fill(t.text).corner_radius(18).inner_margin(egui::Margin { left: 14, right: if b.act.is_some() { 6 } else { 16 }, top: 0, bottom: 0 }).shadow(shadow()).show(ui, |ui| {
                 ui.set_height(36.0);
                 ui.horizontal_centered(|ui| {
                     let (r, _) = ui.allocate_exact_size(vec2(16.0, 36.0), egui::Sense::hover());
-                    if b.bad { icons::WARNING } else { icons::CHECK }.paint(ui.painter(), r.center(), 15.0, true, t.on_text);
-                    ui.add(egui::Label::new(egui::RichText::new(&b.text).font(font(13.0)).color(t.on_text)).wrap_mode(egui::TextWrapMode::Extend));
+                    if b.bad { icons::WARNING } else { icons::CHECK }.paint(ui.painter(), r.center(), 15.0, true, t.panel);
+                    ui.add(egui::Label::new(egui::RichText::new(&b.text).font(font(13.0)).color(t.panel)).wrap_mode(egui::TextWrapMode::Extend));
                     if let Some((name, a)) = &b.act {
-                        let g = ui.painter().layout_no_wrap(tr(name).into(), bold(12.5), t.on_text);
+                        let g = ui.painter().layout_no_wrap(tr(name).into(), bold(12.5), t.panel);
                         let (r, resp) = ui.allocate_exact_size(vec2(g.size().x + 22.0, 26.0), egui::Sense::click());
-                        ui.painter().rect_filled(r, 13.0, t.on_text.gamma_multiply(if resp.hovered() { 0.2 } else { 0.1 }));
-                        ui.painter().galley(r.center() - g.size() * 0.5, g, t.on_text);
+                        ui.painter().rect_filled(r, 13.0, t.panel.gamma_multiply(if resp.hovered() { 0.2 } else { 0.1 }));
+                        ui.painter().galley(r.center() - g.size() * 0.5, g, t.panel);
                         if resp.clicked() { act = Some(a.clone()); }
                     }
                 });

@@ -29,6 +29,18 @@ Không cần xương thì bấm **Export** trong Smock, kéo file `…_painted.g
 
 Không dùng nút Blender cũng được: xuất .glb từ Blender, mở trong Smock. Khi bạn xuất đè lên file đó, Smock tự nhận hình mới và giữ nét vẽ.
 
+## Từ một bản vẽ tới nhân vật cử động trong Godot
+
+Vẽ nhân vật trên một layer cũng được, không cần tách sẵn.
+
+1. **Cắt.** Phím `J` hoặc nút cái kéo. Khoanh quanh một phần, ví dụ cánh tay. Khoanh hơi lệch không sao: app trả phần viền về đúng bên. Cắt từ xa vào gần (cẳng tay trước hay cánh tay trước đều được).
+2. **Đặt tên** ngay trên thẻ hiện ra: Head, Upper arm… và trái hay phải. Tay chân tự nằm sau thân, đầu khớp được vẽ tròn sẵn nên xoay không hở. Muốn phần đó nằm trước thì bấm **Front**.
+3. **Xem chỗ bị che.** Nút hai vòng tròn cho xem riêng từng layer, thấy chỗ nào cần tô thêm thì tô.
+4. **Khớp** là chấm xanh ngọc, kéo để dời. Vẽ sẵn mỗi phần một layer thì mở dấu `…`, chọn **Find joints again**.
+5. **Send to Ply.** Ply mở ra với đủ các phần, xương đã dựng theo khớp.
+6. Trong Ply bấm **Animate**, tạo hoạt ảnh rồi kéo tay chân. Xong bấm **Send to Godot**, chọn thư mục game.
+7. Muốn sửa hình thì cứ vẽ tiếp trong Smock rồi bấm **Send to Ply** lần nữa. Ply tự nhận hình mới, hoạt ảnh giữ nguyên.
+
 ## Học vẽ ngay trong Smock
 
 1. Ở trang đầu bấm **Learn to draw** (tiếng Việt: **Học vẽ**), rồi **Start**. Nên đi từ bài 1.
@@ -120,6 +132,7 @@ Chọn lại lớp điều chỉnh bất cứ lúc nào để chỉnh thông s�
 | `H` `X` | Đối xứng, đổi hai màu |
 | `C` hoặc chuột phải | Bảng màu ngay chỗ con trỏ |
 | `P` `R` | Phối cảnh, ảnh tham khảo |
+| `J` | Cắt thành từng phần |
 | `Tab` | Ẩn hết thanh công cụ |
 | `Ctrl+Z` | Hoàn tác |
 | `F1` | Xem đủ phím tắt |

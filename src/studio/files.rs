@@ -120,6 +120,7 @@ impl Studio {
             Next::New { w, h, crisp, tiling } => self.new_picture(w, h, crisp, tiling),
             Next::Pick(w) => self.choose(w, None),
             Next::Link => self.start_link(),
+            Next::Ply => self.send_to_ply(),
         }
     }
 
@@ -413,6 +414,8 @@ impl Studio {
     }
     /// All the pictures a game needs, as pixels.
     pub fn maps(&mut self, all: bool) -> Raw {
+        // What goes out is the whole picture, also while one layer is looked at alone.
+        self.engine.peek = None;
         let color = self.engine.picture();
         let (w, h) = (self.engine.state.w, self.engine.state.h);
         self.engine.update();

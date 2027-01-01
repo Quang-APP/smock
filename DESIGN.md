@@ -40,15 +40,37 @@ in `side.rs`. Use the shared theme colors rather than separately chosen grays.
 | Sidebar | 264 pt; 12 pt inset each side; 240 pt content; 6 pt between controls |
 | Control sizes | small icon 24 pt, main toolbar icon 32 pt, layer row 42 pt, rail tile 38 pt (compact to fit) |
 | Corners | 6–9 pt for swatches/controls; 12–14 pt for larger cards/panels; use existing helpers |
-| Icon | Existing monoline icon set; usually 16–21 pt within hit target. Match the semantic icon already used elsewhere |
+| Icon | Our own two-sheet icons (`tools/sheets.py`, shared with Ply); usually 16–21 pt within hit target. Match the semantic icon already used elsewhere |
 | Animation | Short 120–200 ms easing only when state changes; respect calm mode |
-| Accent | Existing neutral selected state and contrast; color only where meaningful to painting or status |
+| Accent | `theme().on`, amber, for the main action; what is chosen sits on a tile of its icon's colour (`theme().tile(family)`) |
 | Keycaps | 11–12 pt, rounded 6 pt, subtle outline; title left and actual keycap right, description below |
 
 Scale the interface for Large Controls and platform DPI, not the artwork.
 Maintain enough hit area at the declared minimum window size (820×560 physical
 logical units before Large Controls multiplier); shorten or wrap controls rather
 than let one region cover another.
+
+## Icons and color
+
+Canvas and panels stay neutral so that colors in the picture are judged without a
+tint. Color lives in the icons and in what is chosen, and always says what a thing
+is about. Front and back sheet in the dark theme; the light theme has deeper ones of
+its own in `Family::colours`, and a test keeps both readable on the panel and on a
+chosen tile.
+
+| About | Front / back |
+| --- | --- |
+| Painting tools, the main action | `#ffc64d` / `#d9772e` |
+| Cutting and removing | `#ff7f6a` / `#b5405f` |
+| Joints, moving, selecting a region | `#3ec9b0` / `#1c7f86` |
+| Shapes, stickers, symmetry, perspective | `#b79bff` / `#6a55cf` |
+| Layers and files | `#6db8ff` / `#3767c4` |
+| General | `#f5f1e8` / `#8f8a80` |
+
+An icon is two sheets of paper on one another: the front one bright, the one behind
+darker, a gap of the ground between them. Filled shapes, no thin outlines. Draw them
+in `tools/sheets.py` and run it; look at every icon at 20 px in both themes and chosen
+before keeping it. They move a little when touched, and not at all in calm mode.
 
 ## Properties and layers
 

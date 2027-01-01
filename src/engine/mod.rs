@@ -3,6 +3,7 @@ pub mod brush;
 pub mod comp;
 pub mod doc;
 pub mod gradient;
+pub mod parts;
 pub mod pipes;
 pub mod pool;
 
@@ -112,12 +113,15 @@ pub struct Engine {
     cold: Vec<TileRef>,
     /// Counts up with every lasting change; the app compares it to know what is saved.
     pub edits: u64,
+    /// Only this layer is shown, to see and mend what the others hide.
+    pub peek: Option<u32>,
     pub mirror: Mirror,
     lift: Option<Lift>,
 }
 
 /// A part of a layer that is being moved, turned or stretched.
-struct Lift { layer: u32, base: Rc<Vec<Cel>>, pic: wgpu::Texture, rect: [f32; 4], before: State, shown: Vec<bool> }
+struct Lift { layer: u32, base: Rc<Vec<Cel>>, pic: wgpu::Texture, rect: [f32; 4], before: State, shown: Vec<bool>, /// Where it lies now: middle, half its size, turn.
+    now: (Vec2, Vec2, f32) }
 
 pub const STEPS: usize = 300;
 
@@ -128,13 +132,14 @@ impl Engine {
         gpu.write(&blank, 0, 0, 0, 1, 1, &[255; 4]);
         Self {
             pool: Pool::new(&gpu), pipes, comp: Comp::new(&gpu), state: State::new(w, h),
-            undo: VecDeque::new(), redo: vec![], stroke: None, mask: None, sheet: None, score: None, sel_tex: None, blank, pics: HashMap::new(), cold: vec![], edits: 0, mirror: Mirror::default(), lift: None, gpu,
+            undo: VecDeque::new(), redo: vec![], stroke: None, mask: None, sheet: None, score: None, sel_tex: None, blank, pics: HashMap::new(), cold: vec![], edits: 0, peek: None, mirror: Mirror::default(), lift: None, gpu,
         }
     }
 
     /// Starts over with another picture.
     pub fn load(&mut self, state: State) {
         self.state = state;
+        self.peek = None;
         self.undo.clear(); self.redo.clear(); self.cold.clear();
         self.stroke = None; self.lift = None; self.mask = None; self.sel_tex = None; self.pics.clear();
         self.comp.forget();
@@ -226,7 +231,15 @@ impl Engine {
 
     // ---- pixels ----
 
-    pub fn update(&mut self) -> Vec<bool> { self.comp.update(&self.pipes, &self.pool, &self.state) }
+    pub fn update(&mut self) -> Vec<bool> {
+        let Some(id) = self.peek.filter(|id| self.state.index(*id).is_some()) else { return self.comp.update(&self.pipes, &self.pool, &self.state) };
+        // One layer alone, with what belongs to it. Only a way of looking: the picture itself stays whole.
+        let mut s = self.state.clone();
+        let i = s.index(id).unwrap();
+        let last = i + s.layers[i + 1..].iter().take_while(|l| l.clip || l.mask_of.is_some()).count();
+        for (k, l) in s.layers.iter_mut().enumerate() { let on = (i..=last).contains(&k) && (k == i || l.visible); if l.mask_of.is_none() && l.visible != on { Rc::make_mut(l).visible = on; } }
+        self.comp.update(&self.pipes, &self.pool, &s)
+    }
 
     fn sheet(&mut self) -> wgpu::Texture {
         let g = &self.gpu;
@@ -806,13 +819,13 @@ impl Engine {
         let rect = [x0 as f32, y0 as f32, x1 as f32, y1 as f32];
         let mut shown = vec![];
         self.state.tiles_in(rect, &mut shown);
-        self.lift = Some(Lift { layer: l.id, base, pic, rect, before, shown });
+        self.lift = Some(Lift { layer: l.id, base, pic, rect, before, shown, now: Default::default() });
         self.place_lift(Vec2::new((rect[0] + rect[2]) * 0.5, (rect[1] + rect[3]) * 0.5), Vec2::new(rect[2] - rect[0], rect[3] - rect[1]) * 0.5, 0.0, true);
         Some(rect)
     }
     pub fn lifted(&self) -> bool { self.lift.is_some() }
     /// Puts a pasted picture on a new layer and takes it up.
-    pub fn paste(&mut self, name: &str, w: u32, h: u32, px: &[u8]) -> [f32; 4] {
+    pub fn paste(&mut self, name: &str, w: u32, h: u32, px: &[u8], at: Option<[u32; 2]>) -> [f32; 4] {
         self.finish();
         let before = self.state.clone();
         self.state.sel = None;
@@ -823,11 +836,12 @@ impl Engine {
         let half = Vec2::new(w as f32, h as f32) * 0.5;
         // Larger than the picture: fit it in.
         let k = (c / half).min_element().min(1.0);
-        let corner = (c - half * k).round();
+        // What was copied here goes back to where it was.
+        let corner = match at { Some(a) if k == 1.0 => Vec2::new(a[0] as f32, a[1] as f32), _ => (c - half * k).round() };
         let rect = [corner.x, corner.y, corner.x + w as f32 * k, corner.y + h as f32 * k];
         let mut shown = vec![];
         self.state.tiles_in(rect, &mut shown);
-        self.lift = Some(Lift { layer: l.id, base: l.cels.clone(), pic, rect, before, shown });
+        self.lift = Some(Lift { layer: l.id, base: l.cels.clone(), pic, rect, before, shown, now: Default::default() });
         self.place_lift(corner + half * k, half * k, 0.0, k == 1.0);
         rect
     }
@@ -842,13 +856,20 @@ impl Engine {
         let mut cels = (*l.base).clone();
         self.stamp(&l.pic, inv, 1.0, crisp, lod, &tiles, &l.base, &mut cels);
         if let Some(y) = self.state.edit(l.layer) { y.cels = Rc::new(cels); }
-        self.lift = Some(Lift { shown: now, ..l });
+        self.lift = Some(Lift { shown: now, now: (c, half, angle), ..l });
     }
     /// Puts the part down where it is, or back where it was.
     pub fn drop_lift(&mut self, keep: bool) {
         let Some(l) = self.lift.take() else { return };
         if !keep { self.state = l.before; return; }
-        let _ = (&l.rect, &l.shown);
+        let _ = &l.shown;
+        // A whole part was moved: the joint it turns about goes along.
+        if l.before.sel.is_none() && let Some(j) = l.before.index(l.layer).and_then(|i| l.before.layers[i].joint) {
+            let (a, b) = (Vec2::new(l.rect[0], l.rect[1]), Vec2::new(l.rect[2], l.rect[3]));
+            let (c, half, angle) = l.now;
+            let q = (Vec2::from(j) - (a + b) * 0.5) / ((b - a) * 0.5) * half;
+            if let Some(y) = self.state.edit(l.layer) { y.joint = Some((c + Vec2::from_angle(angle).rotate(q)).into()); }
+        }
         self.state.sel = None;
         self.did("Move", l.before);
     }

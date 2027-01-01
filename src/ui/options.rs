@@ -3,7 +3,7 @@ use super::{icons::*, theme::*, widgets::*, *};
 use crate::{engine::{Pattern, brush::{Brush, Tip}, doc::Place}, stock, studio::{FillKind, SelKind, ShapeKind, Studio, Tool, Want, layers::tr_name}, vector::Geo};
 use egui::{Color32, Sense, Stroke};
 
-pub const TOOLS: [(Tool, Icon, &str, &str); 11] = [(Tool::Brush, BRUSH, "Brush", "B"), (Tool::Eraser, ERASER, "Eraser", "E"), (Tool::Blend, BLEND, "Smudge", "S"), (Tool::Fill, BUCKET, "Fill", "G"), (Tool::Gradient, GRADIENT, "Gradient", "D"), (Tool::Pick, PICK, "Pick color", "I"), (Tool::Select, SELECT, "Select", "M"), (Tool::Move, MOVE, "Move", "V"), (Tool::Shape, SHAPES, "Shapes", "U"), (Tool::Sticker, STICKER, "Stickers", "K"), (Tool::Guide, PERSPECTIVE, "Perspective", "P")];
+pub const TOOLS: [(Tool, Icon, &str, &str); 12] = [(Tool::Brush, BRUSH, "Brush", "B"), (Tool::Eraser, ERASER, "Eraser", "E"), (Tool::Blend, BLEND, "Smudge", "S"), (Tool::Fill, BUCKET, "Fill", "G"), (Tool::Gradient, GRADIENT, "Gradient", "D"), (Tool::Pick, PICK, "Pick color", "I"), (Tool::Select, SELECT, "Select", "M"), (Tool::Cut, SCISSORS, "Cut parts", "J"), (Tool::Move, MOVE, "Move", "V"), (Tool::Shape, SHAPES, "Shapes", "U"), (Tool::Sticker, STICKER, "Stickers", "K"), (Tool::Guide, PERSPECTIVE, "Perspective", "P")];
 
 pub fn rail(ctx: &egui::Context, st: &mut Studio, area: Rect, k: f32) {
     let t = theme();
@@ -21,20 +21,19 @@ pub fn rail(ctx: &egui::Context, st: &mut Studio, area: Rect, k: f32) {
         card().inner_margin(5).show(ui, |ui| {
             ui.spacing_mut().item_spacing.y = 2.0;
             ui.set_width(tile);
-            // The white tile slides from the old tool to the new one.
+            // The tile slides from the old tool to the new one and takes its colour on the way.
             let top = ui.cursor().top();
-            let gap = |i: usize| [5usize, 8].iter().filter(|g| i >= **g).count() as f32 * 9.0;
+            let gap = |i: usize| [5usize, 9].iter().filter(|g| i >= **g).count() as f32 * 9.0;
             let i = TOOLS.iter().position(|x| x.0 == st.tool).unwrap_or(0);
             let y = ctx.animate_value_with_time(Id::unique("rail-y"), top + i as f32 * (tile+2.0) + gap(i), if motion::calm() { 0.0 } else { 0.14 });
-            ui.painter().rect_filled(Rect::from_min_size(pos2(ui.cursor().left(), y), vec2(tile, tile)), 10.0, t.on);
+            ui.painter().rect_filled(Rect::from_min_size(pos2(ui.cursor().left(), y), vec2(tile, tile)), 10.0, t.tile(TOOLS[i].1.family()));
             for (i, (tool_, icon, name, key)) in TOOLS.into_iter().enumerate() {
-                if i == 5 || i == 8 { let (r, _) = ui.allocate_exact_size(vec2(tile, 7.0), Sense::hover()); ui.painter().hline(r.shrink2(vec2(9.0, 0.0)).x_range(), r.center().y, Stroke::new(1.0, t.line)); }
+                if i == 5 || i == 9 { let (r, _) = ui.allocate_exact_size(vec2(tile, 7.0), Sense::hover()); ui.painter().hline(r.shrink2(vec2(9.0, 0.0)).x_range(), r.center().y, Stroke::new(1.0, t.line)); }
                 let (r, resp) = ui.allocate_exact_size(vec2(tile, tile), Sense::click());
                 let on = st.tool == tool_;
-                let c = motion::ease(ctx, resp.id.with("on"), on, 0.14);
                 let h = motion::ease(ctx, resp.id.with("h"), resp.hovered() && !on, 0.12);
                 ui.painter().rect_filled(r, 10.0, t.hover.gamma_multiply(h));
-                icon.live(ui.painter(), &resp, r.center(), (tile*0.55).clamp(16.0,21.0), false, t.text.lerp_to_gamma(t.on_text, c));
+                icon.live(ui.painter(), &resp, r.center(), (tile*0.55).clamp(16.0,21.0), false, t.text);
                 if shortcut(resp,tr(name),key).clicked() { if tool_ == Tool::Gradient { st.gradient_tool(); } else { st.go(tool_); } }
             }
         });
@@ -42,7 +41,7 @@ pub fn rail(ctx: &egui::Context, st: &mut Studio, area: Rect, k: f32) {
 }
 
 /// Which options there are, so the bar can change its content softly.
-fn key(st: &Studio) -> (Tool, u8) { (st.tool, match st.tool { Tool::Sticker | Tool::Move => st.box_now().is_some() as u8 | (st.sticker_now().is_some() as u8) << 1 | (st.engine.lifted() as u8) << 2 | (st.tracing as u8) << 3, Tool::Guide => st.block.is_some() as u8, Tool::Shape => (st.set.shape == ShapeKind::Edit) as u8 | (st.shape_now().is_some() as u8) << 1, _ => 0 }) }
+fn key(st: &Studio) -> (Tool, u8) { (st.tool, match st.tool { Tool::Sticker | Tool::Move => st.box_now().is_some() as u8 | (st.sticker_now().is_some() as u8) << 1 | (st.engine.lifted() as u8) << 2 | (st.tracing as u8) << 3, Tool::Guide => st.block.is_some() as u8, Tool::Cut => st.parts() as u8, Tool::Shape => (st.set.shape == ShapeKind::Edit) as u8 | (st.shape_now().is_some() as u8) << 1, _ => 0 }) }
 
 pub fn show(ctx: &egui::Context, st: &mut Studio, area: Rect, k: f32, shelf: &mut Shelf) {
     let id = Id::unique("options");
@@ -66,6 +65,7 @@ pub fn show(ctx: &egui::Context, st: &mut Studio, area: Rect, k: f32, shelf: &mu
                     Tool::Gradient => super::gradient::options(ui,st),
                     Tool::Pick => { ui.add_space(6.0); note(ui, tr("Click to pick a color. While painting, just hold Alt")); ui.add_space(6.0); }
                     Tool::Select => select(ui, st),
+                    Tool::Cut => super::cut::options(ui, st),
                     Tool::Move if st.tracing => tracing(ui, st),
                     Tool::Move => moving(ui, st),
                     Tool::Guide => perspective(ui, st),
@@ -296,13 +296,13 @@ fn select(ui: &mut Ui, st: &mut Studio) {
     let on = st.engine.state.sel.is_some();
     ui.add_enabled_ui(on, |ui| {
         ui.spacing_mut().item_spacing.x = 5.0;
+        if shortcut(button(ui, Some(SCISSORS), tr("Cut to new layer"), false), tr("Cut to new layer, in place"), "Ctrl+Shift+J").clicked() { st.cut_selected(); }
         if button(ui, Some(BUCKET), tr("Fill"), false).clicked() { st.fill_picked(); }
         if tool(ui, TRASH, false, 32.0, &format!("{}\nDel", tr("Clear selection contents"))).clicked() { st.delete_part(); }
-        if tool(ui, CONTRAST_, false, 32.0, &format!("{}\nCtrl+I", tr("Invert selection"))).clicked() { st.select_not(); }
+        if tool(ui, INVERT, false, 32.0, &format!("{}\nCtrl+I", tr("Invert selection"))).clicked() { st.select_not(); }
         if tool(ui, X, false, 32.0, &format!("{}\nCtrl+D", tr("Deselect"))).clicked() { st.select(None); }
     });
 }
-const CONTRAST_: Icon = CREASES;
 
 fn moving(ui: &mut Ui, st: &mut Studio) {
     if st.box_now().is_none() && st.sticker_now().is_none() { ui.add_space(6.0); note(ui, tr("Click something on this layer to move it")); ui.add_space(6.0); return; }

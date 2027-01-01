@@ -112,10 +112,14 @@ pub struct Layer {
     pub group: Option<u32>,
     /// This paint row is a mask for another layer, not visible paint itself.
     pub mask_of: Option<u32>,
+    /// For a part of a figure that will move: the point it turns about, in pixels of the picture.
+    pub joint: Option<[f32; 2]>,
+    /// The part it hangs on.
+    pub parent: Option<u32>,
 }
 impl Layer {
     pub fn new(id: u32, name: impl Into<String>, count: usize) -> Self {
-        Self { id, name: name.into(), visible: true, opacity: 1.0, blend: Blend::Normal, clip: false, lock: false, kind: Kind::Paint, mat: Material::default(), cels: Rc::new(vec![Cel::Empty; count]), group: None, mask_of: None }
+        Self { id, name: name.into(), visible: true, opacity: 1.0, blend: Blend::Normal, clip: false, lock: false, kind: Kind::Paint, mat: Material::default(), cels: Rc::new(vec![Cel::Empty; count]), group: None, mask_of: None, joint: None, parent: None }
     }
     pub fn is_blank(&self) -> bool { self.cels.iter().all(Cel::is_empty) }
     pub fn adjustment(&self) -> Option<Adjustment> { if let Kind::Adjustment(a) = self.kind { Some(a) } else { None } }
@@ -205,6 +209,16 @@ impl State {
     pub fn group_mut(&mut self, id: u32) -> Option<&mut Group> { let i = self.groups.binary_search_by_key(&id, |g|g.id).ok()?; Some(&mut Rc::make_mut(&mut self.groups)[i]) }
     pub fn owner(&self, id: u32) -> Option<u32> { self.index(id).map(|i| self.layers[i].mask_of.unwrap_or(id)) }
     pub fn mask_for(&self, owner: u32) -> Option<u32> { self.layers.iter().find(|l| l.mask_of == Some(owner)).map(|l| l.id) }
+    /// The part a layer hangs on, if that still makes sense: it exists, and nothing hangs on itself.
+    pub fn parent(&self, id: u32) -> Option<u32> {
+        let of = |id: u32| self.index(id).and_then(|i| self.layers[i].parent).filter(|p| *p != id && self.index(*p).is_some());
+        let first = of(id)?;
+        let mut up = Some(first);
+        for _ in 0..self.layers.len() { match up { Some(u) if u == id => return None, Some(u) => up = of(u), None => break } }
+        Some(first)
+    }
+    /// Is this layer part of a figure already: does it hang on something, or something on it?
+    pub fn is_part(&self, id: u32) -> bool { self.index(id).is_some_and(|i| self.layers[i].joint.is_some() || self.layers[i].parent.is_some()) || self.layers.iter().any(|l| l.parent == Some(id)) }
     pub fn paint_count(&self) -> usize { self.layers.iter().filter(|l| l.mask_of.is_none()).count() }
     /// Editable SVG cannot reproduce accumulated raster color operations.
     /// Ignore disabled, transparent or neutral adjustments.
@@ -262,7 +276,10 @@ impl State {
             let r = self.pair(id).unwrap();
             if self.paint_count() <= 1 { return; }
             let was = self.layers[r.clone()].iter().any(|l| l.id == self.active);
+            // What hung on it now hangs on what it hung on itself.
+            let up = self.layers[r.start].parent;
             self.layers.drain(r);
+            for l in &mut self.layers { if l.parent == Some(id) { Rc::make_mut(l).parent = up; } }
             if was { self.active = self.layers[..i].iter().rev().chain(self.layers[i..].iter()).find(|l| l.mask_of.is_none()).map_or(0, |l| l.id); }
         }
         self.prune_groups();

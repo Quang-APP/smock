@@ -1,10 +1,12 @@
 //! What the app does, without its window: the open picture, the tools and everything the buttons call.
 pub mod class;
+pub mod cut;
 pub mod files;
 pub mod gradient;
 pub mod hand;
 pub mod layers;
 pub mod paint;
+pub mod ply;
 pub mod refs;
 pub mod scene;
 pub mod settings;
@@ -17,7 +19,7 @@ use settings::Settings;
 use std::{path::PathBuf, rc::Rc, sync::{Arc, mpsc}, time::{Instant, SystemTime}};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
-pub enum Tool { Brush, Eraser, Blend, Fill, Gradient, Pick, Select, Move, Shape, Sticker, Guide }
+pub enum Tool { Brush, Eraser, Blend, Fill, Gradient, Pick, Select, Cut, Move, Shape, Sticker, Guide }
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
 pub enum FillKind { Area, Face, Piece, All }
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
@@ -76,7 +78,7 @@ pub enum Dialog {
     Unsaved(Next),
 }
 #[derive(Clone, PartialEq)]
-pub enum Next { Quit, Home, Open(PathBuf), New { w: u32, h: u32, crisp: bool, tiling: bool }, Pick(Want), Link }
+pub enum Next { Quit, Home, Open(PathBuf), New { w: u32, h: u32, crisp: bool, tiling: bool }, Pick(Want), Link, Ply }
 /// What a file is chosen for.
 #[derive(Clone, PartialEq, Debug)]
 pub enum Want { Open, Save, Folder, Picture, Sticker, Pattern, Model, Addon, Board }
@@ -93,6 +95,7 @@ pub enum News {
     /// A picture of the board, as large as it was asked for.
     Ref(PathBuf, u32, Result<(u32, u32, Vec<u8>), String>),
     Trace(Result<Box<refs::NewTrace>, String>),
+    Sent(Result<ply::Sent, String>),
 }
 pub struct Job { pub what: &'static str, pub done: Arc<std::sync::atomic::AtomicU32> }
 
@@ -167,6 +170,15 @@ pub struct Studio {
     pub block: Option<u32>,
     pub grown: Option<(u32, Instant)>,
     pub gradient_draft: Option<gradient::Draft>,
+    /// The part just cut off, and what has to be known before one can be.
+    pub cutting: Option<cut::Cutting>,
+    pub cut_ask: Option<cut::Ask>,
+    /// How many were cut since the app was opened: the first one gets a word of explanation.
+    pub cut_count: u32,
+    /// Which part of the layer looked at alone is hidden by others: as a small picture, and for which state.
+    pub hidden: Option<(egui::TextureHandle, u32, u64, usize)>,
+    /// The picture copied last and where it came from, so that it goes back to that place.
+    pub copied: Option<(u64, [u32; 2])>,
 }
 
 impl Studio {
@@ -177,7 +189,7 @@ impl Studio {
             engine: Engine::new(gpu.clone(), 1, 1), view: View::new(&gpu, format), gpu, doc: None, tool: Tool::Brush, before_tool: None,
             sheet: Sheet::default(), cam: Camera::default(), sheet_to: None, cam_to: None, sheet_area: None, space_area: None, scale: 1.0, hand: hand::Hand::default(),
             pattern: None, mask_gray: 0.0, spare: (false, None), frame: None, shape: None, nodes: false, node: None, armed: None, stickers: vec![], patterns: vec![], toasts: vec![], dialog: None, jobs: vec![], saving: false, news, tell: tell.clone(), wake: wake.clone(),
-            kept: Default::default(), rescues: files::Rescue::left_over(), link: crate::link::Link::new(tell, wake), quit: false, class: None, zen: false, light: 0.0, wire: false, owners: None, plain_cache:None, again: None, thumbs: Default::default(), watch: Instant::now(), waiting: vec![], stir: false, refs: Default::default(), tracing: false, quick: None, guide: Default::default(), block: None, grown: None, gradient_draft: None, set,
+            kept: Default::default(), rescues: files::Rescue::left_over(), link: crate::link::Link::new(tell, wake), quit: false, class: None, zen: false, light: 0.0, wire: false, owners: None, plain_cache:None, again: None, thumbs: Default::default(), watch: Instant::now(), waiting: vec![], stir: false, refs: Default::default(), tracing: false, quick: None, guide: Default::default(), block: None, grown: None, gradient_draft: None, cutting: None, cut_ask: None, cut_count: 0, hidden: None, copied: None, set,
         };
         s.load_library();
         s
@@ -238,6 +250,7 @@ impl Studio {
             News::Link(m) => self.from_blender(m),
             News::Ref(f, side, r) => self.ref_came(f, side, r),
             News::Trace(r) => self.trace_came(r),
+            News::Sent(r) => { self.jobs.retain(|j| j.what != "Sending to Ply"); self.sent(r); }
         }
     }
     pub fn act(&mut self, a: Act) { match a { Act::Reveal(p) => crate::desk::reveal(&p), Act::Unwrap => self.unwrap(), Act::Undo => self.undo() } }
@@ -255,6 +268,7 @@ impl Studio {
         if t == Tool::Guide { self.guide.show = true; self.begin_scene(); }
         self.swap_pattern();
         self.nodes = false;
+        if t != Tool::Cut { self.cutting = None; }
         if t != Tool::Shape { self.shape = None; }
         if t != Tool::Sticker { self.armed = None; }
         if t == Tool::Move { self.take_up(); }
@@ -262,6 +276,7 @@ impl Studio {
     fn swap_pattern(&mut self) { let f = self.tool == Tool::Fill; if f != self.spare.0 { self.spare.0 = f; std::mem::swap(&mut self.pattern, &mut self.spare.1); } }
     /// Puts down what is being moved, ends a curve under way.
     pub fn settle_down(&mut self) {
+        self.cut_ask = None;
         self.cancel_gradient();
         self.end_curve();
         if self.engine.lifted() { self.engine.drop_lift(true); }

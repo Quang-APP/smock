@@ -30,6 +30,8 @@ pub enum Drag {
     Scene { part: super::scene::Part, from: Rc<super::scene::Scene>, at: Vec2, again: bool },
     Rect(Vec2, Vec2, How),
     Lasso(Vec<Vec2>, How),
+    /// The joint of a part, with the scissors.
+    Joint { id: u32, off: Vec2, again: bool },
     Box { grip: Grip, from: Frame, at: Vec2, again: bool },
     New { at: Vec2, to: Vec2 },
     Free(Vec<Vec2>),
@@ -69,7 +71,7 @@ impl Hand {
     pub fn doing(&self) -> &'static str {
         match self.drag {
             Drag::Gradient { .. } => "gradient", Drag::None => "", Drag::Stroke { .. } => "stroke", Drag::Pan => "pan", Drag::Turn => "turn", Drag::Orbit | Drag::Shift | Drag::Zoom => "model view", Drag::Size { .. } | Drag::Pick | Drag::Ask(_) | Drag::Handle => "other", Drag::Scene { .. } => "solid", Drag::Symmetry { .. } => "symmetry",
-            Drag::Rect(..) | Drag::Lasso(..) => "select", Drag::Box { .. } => "box", Drag::New { .. } | Drag::Free(_) => "new shape", Drag::Node { .. } => "point", Drag::Sticker { .. } | Drag::StickerSize { .. } | Drag::StickerNew { .. } => "sticker",
+            Drag::Rect(..) | Drag::Lasso(..) => "select", Drag::Box { .. } => "box", Drag::New { .. } | Drag::Free(_) => "new shape", Drag::Node { .. } | Drag::Joint { .. } => "point", Drag::Sticker { .. } | Drag::StickerSize { .. } | Drag::StickerNew { .. } => "sticker",
         }
     }
     /// Whether only the newest place of the pointer matters, so that one step a frame is enough.
@@ -146,7 +148,7 @@ impl Studio {
             return;
         }
         let rubber = b == Button::Rubber || matches!(b, Button::Side(0)) && self.set.pen == PenButton::Erase;
-        if !rubber && (matches!(b, Button::Right | Button::Side(_)) || (m.alt && !matches!(self.tool, Tool::Select | Tool::Move | Tool::Shape)) || self.tool == Tool::Pick) {
+        if !rubber && (matches!(b, Button::Right | Button::Side(_)) || (m.alt && !matches!(self.tool, Tool::Select | Tool::Move | Tool::Shape | Tool::Cut)) || self.tool == Tool::Pick) {
             if matches!(b, Button::Right) && self.hand.curve.is_some() { self.end_curve(); return; }
             if matches!(b, Button::Right | Button::Side(1..)) || matches!(b, Button::Side(0)) && self.set.pen == PenButton::Colors { self.hand.drag = Drag::Ask(at); return; }
             self.hand.drag = Drag::Pick;
@@ -170,6 +172,7 @@ impl Studio {
                 let how = if m.shift { How::Add } else if m.alt { How::Less } else { How::New };
                 match self.set.sel { SelKind::Wand => if space && self.aim(at).is_none() { if how == How::New { self.select(None); } self.hand.drag = Drag::Orbit; } else { self.wand(at, how); }, SelKind::Rect => self.hand.drag = Drag::Rect(at, at, how), SelKind::Lasso => self.hand.drag = Drag::Lasso(vec![at], how) }
             }
+            Tool::Cut => if space { self.hand.drag = Drag::Orbit } else { self.press_cut(at) },
             Tool::Move | Tool::Sticker => self.press_box(at, space),
             Tool::Shape => if space { self.hand.drag = Drag::Orbit; if self.set.shape != ShapeKind::Edit { self.say(tr("Draw shapes on the flat texture. You can turn them into stickers")); } } else { self.press_shape(at) },
         }
@@ -381,6 +384,7 @@ impl Studio {
             Drag::Pick => self.pick(at),
             Drag::Rect(_, b, _) => *b = at,
             Drag::Lasso(v, _) => if v.last().is_none_or(|l| l.distance(at) > 1.5) { v.push(at); },
+            Drag::Joint { id, off, again } => { let to = (self.to_sheet(at) + *off).clamp(Vec2::ZERO, self.size()); self.move_joint(*id, to, *again); *again = true; }
             Drag::Box { grip, from, at: start, again } => { let to = self.to_sheet(at); let f = self.stretched(*grip, *from, *start, to); if Some(f) != self.box_now() { self.place(f, *again); *again = true; } }
             Drag::New { to, .. } => { let p = self.to_sheet(at); *to = if self.crisp() { p.round() } else { p }; }
             Drag::Free(v) => { let p = self.to_sheet(at); v.push(p); }
@@ -444,6 +448,7 @@ impl Studio {
                 if let Some(t) = tool { self.tool = t; }
             }
             Drag::Rect(a, b, how) => if a.distance(b) < 3.0 * self.scale { if how == How::New { self.select(None); } } else { let v = [a, vec2(b.x, a.y), b, vec2(a.x, b.y)]; self.around(&v, how); },
+            Drag::Lasso(v, _) if self.tool == Tool::Cut => { let wide = v.iter().map(|p| p.distance(v[0])).fold(0.0, f32::max); if v.len() < 4 || wide < 7.0 * self.scale { self.cutting = None; self.click_cut(at); } else { self.cut_around(&v); } }
             Drag::Lasso(v, how) => if v.len() < 4 { if how == How::New { self.select(None); } } else { self.around(&v, how); },
             Drag::New { at, to } => if at.distance(to) * self.sheet.zoom > 3.0 * self.scale { let s = self.pulled(at, to); self.add_shape(s); self.used(self.set.color); } else { let p = at; let slack = 6.0 * self.scale / self.sheet.zoom; self.shape = self.shapes_now().and_then(|v| v.iter().rposition(|s| s.hit(p, slack))); },
             Drag::Free(v) => if v.len() > 2 {

@@ -130,6 +130,7 @@ fn menu(ui: &mut Ui, st: &mut Studio, win: &mut Win) {
             rule(ui);
             if go(ui, EXPORT, "Export…", "Ctrl+Shift+E") { st.ask_export(); }
             if st.doc.as_ref().is_some_and(|d| d.export.is_some()) && go(ui, SYNC, "Export again", "Ctrl+E") { st.export_again(); }
+            if go(ui, FIGURE, "Send to Ply", "Ctrl+P") { st.send_to_ply(); }
             if go(ui, LEFT, "Home", "") { st.next(crate::studio::Next::Home); }
         }
         rule(ui);

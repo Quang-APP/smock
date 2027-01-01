@@ -31,8 +31,22 @@ impl Studio {
         self.settle_down(); self.shape = None; self.engine.change("Delete layer", |s| s.remove(id));
     }
     pub fn copy_layer(&mut self, id: u32) {
+        if self.engine.state.sel.is_some() && id == self.engine.state.active && self.copy_selected() { return; }
         if self.engine.state.index(id).is_none_or(|i| self.engine.state.layers[i].mask_of.is_some()) { return; }
         self.settle_down(); self.engine.change("Duplicate layer", |s| s.duplicate(id, tr("copy")));
+    }
+    /// What is selected, on a layer of its own right above, in the same place.
+    fn copy_selected(&mut self) -> bool {
+        let Some(l) = self.engine.state.layer().cloned() else { return false };
+        let Some(sel) = self.engine.state.sel.clone() else { return false };
+        if l.adjustment().is_some() || l.mask_of.is_some() { return false; }
+        self.settle_down();
+        let mut px = self.engine.layer_pixels(&l);
+        for (p, m) in px.chunks_exact_mut(4).zip(&sel.px) { p[3] = (p[3] as u32 * *m as u32 / 255) as u8; if p[3] == 0 { p.fill(0); } }
+        if px.chunks_exact(4).all(|p| p[3] == 0) { self.say(tr("There is no paint inside the selection")); return true; }
+        let cels = Rc::new(self.engine.cels_from(&px));
+        self.engine.change("Copy to new layer", |s| { let n = format!("{} {}", l.name, tr("copy")); let x = s.add(n); (x.cels, x.opacity, x.blend, x.mat) = (cels, l.opacity, l.blend, l.mat); s.sel = None; });
+        true
     }
     pub fn pick_layer(&mut self, id: u32) {
         if self.tracing { self.go(Tool::Brush); }
@@ -145,6 +159,7 @@ impl Studio {
         for i in 0..next.layers.len() {
             let l = self.engine.state.layers[i].clone();
             let n = Rc::make_mut(&mut next.layers[i]);
+            n.joint = n.joint.map(|j| (if scale { Vec2::from(j) * k } else { Vec2::from(j) + off }).into());
             let paint = matches!(l.kind, Kind::Paint);
             n.cels = Rc::new(vec![Cel::Empty; next_count(w, h)]);
             match &mut n.kind {
@@ -317,7 +332,8 @@ impl Studio {
     }
     pub fn paste(&mut self, name: &str, w: u32, h: u32, px: &[u8]) {
         self.settle_down();
-        let r = self.engine.paste(name, w, h, px);
+        let back = self.copied.filter(|c| c.0 == print(w, h, px)).map(|c| c.1);
+        let r = self.engine.paste(name, w, h, px, back);
         self.frame = Some(Frame::round(r));
         self.tool = Tool::Move;
         if self.pane() == Pane::Model { self.set.pane = Pane::Both; }
@@ -375,9 +391,13 @@ impl Studio {
         let mut out = Vec::with_capacity((x1 - x0) * (y1 - y0) * 4);
         for y in y0..y1 { for x in x0..x1 { let i = y * w + x; let a = px[i * 4 + 3] as u32 * sel.as_ref().map_or(255, |s| s.px[i] as u32) / 255; out.extend_from_slice(&[px[i * 4], px[i * 4 + 1], px[i * 4 + 2], a as u8]); } }
         let _ = h;
+        self.copied = Some((print((x1 - x0) as u32, (y1 - y0) as u32, &out), [x0 as u32, y0 as u32]));
         Some(((x1 - x0) as u32, (y1 - y0) as u32, out))
     }
 }
+
+/// Tells one picture from another.
+fn print(w: u32, h: u32, px: &[u8]) -> u64 { use std::hash::{DefaultHasher, Hash, Hasher}; let mut s = DefaultHasher::new(); (w, h).hash(&mut s); for p in px.chunks_exact(4) { if p[3] > 0 { p.hash(&mut s); } } s.finish() }
 
 /// Built-in stickers have names we know in both languages.
 pub fn tr_name(n: &str) -> String { stock::STICKERS.iter().chain(&stock::PATTERNS).find(|s| **s == n).map_or(n.to_string(), |s| tr(s).to_string()) }

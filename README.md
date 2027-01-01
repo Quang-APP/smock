@@ -8,6 +8,7 @@ A lightweight native painting app for illustration, pixel art, and game textures
 
 - Pressure-sensitive brushes, pixel art, and editable vector shapes.
 - Layer groups, masks, gradients, symmetry, and color adjustments.
+- Cut a drawn character into parts with joints and send it to [Ply](https://github.com/Quang-APP/Ply) to animate for Godot.
 - Live Blender connection and paired model and UV painting.
 - 137 built-in drawing lessons.
 

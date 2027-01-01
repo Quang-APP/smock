@@ -1,6 +1,7 @@
-//! Colours and type. The app itself stays grey, so that nothing on the screen competes with the
-//! colours being mixed: what is chosen is paper white, not tinted.
+//! Colours and type. The ground stays grey, so that nothing competes with the colours being mixed. Colour is kept
+//! for the icons, for what is chosen and for the one button that matters, and always means the same: see sheets.rs.
 use egui::{Color32, FontFamily, FontId, epaint::Shadow};
+use super::sheets::Family;
 use std::cell::Cell;
 
 #[derive(Clone, Copy)]
@@ -20,11 +21,17 @@ pub struct Theme {
     pub dark: bool,
 }
 const fn g(v: u8) -> Color32 { Color32::from_gray(v) }
-pub const DARK: Theme = Theme { table: g(48), panel: g(30), raised: g(44), hover: g(58), line: g(56), text: g(236), dim: g(158), on: Color32::from_rgb(243, 240, 233), on_text: g(24), good: Color32::from_rgb(126, 201, 140), bad: Color32::from_rgb(236, 128, 110), shade: 110, dark: true };
-pub const LIGHT: Theme = Theme { table: g(186), panel: g(246), raised: g(232), hover: g(219), line: g(214), text: g(28), dim: g(102), on: g(34), on_text: g(250), good: Color32::from_rgb(42, 130, 66), bad: Color32::from_rgb(190, 56, 36), shade: 46, dark: false };
+pub const DARK: Theme = Theme { table: g(48), panel: g(30), raised: g(44), hover: g(58), line: g(56), text: g(236), dim: g(158), on: Family::Time.front(true), on_text: g(24), good: Color32::from_rgb(126, 201, 140), bad: Color32::from_rgb(236, 128, 110), shade: 110, dark: true };
+pub const LIGHT: Theme = Theme { table: g(186), panel: g(246), raised: g(232), hover: g(219), line: g(214), text: g(28), dim: g(102), on: Family::Time.front(false), on_text: g(250), good: Color32::from_rgb(42, 130, 66), bad: Color32::from_rgb(190, 56, 36), shade: 46, dark: false };
 
 thread_local!(static NOW: Cell<Theme> = const { Cell::new(DARK) });
 pub fn theme() -> Theme { NOW.get() }
+impl Theme {
+    /// The ground under something chosen, in the colour of what it is about.
+    pub fn tile(&self, f: Family) -> Color32 { f.tile(self.panel, self.dark) }
+    /// The same for a plain choice in this app's own colour.
+    pub fn chosen(&self) -> Color32 { self.raised.lerp_to_gamma(self.on, if self.dark { 0.3 } else { 0.22 }) }
+}
 
 pub const BOLD: &str = "bold";
 pub fn font(size: f32) -> FontId { FontId::new(size, FontFamily::Proportional) }

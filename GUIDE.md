@@ -13,6 +13,7 @@ A light, native drawing and painting app for illustration, pixel art, and game t
 - **Draw and paint:** pressure-sensitive brushes, sharp pixel art, seamless patterns, and editable vector shapes.
 - **Refine non-destructively:** layer groups, masks, color adjustments, editable gradient drafts, movable symmetry guides, and a resizable Properties and Layers sidebar.
 - **Paint game assets:** work on a low-poly model and its UV texture side by side, import GLB files, and connect to Blender while you paint.
+- **Cut a character into parts:** draw a line around an arm or a head with the scissors (`J`). Each part gets a name, a joint and a round hidden end, and **Send to Ply** hands the figure over to [Ply](https://github.com/Quang-APP/Ply) with its skeleton. Send again after changes; the animation stays.
 - **Learn as you go:** 137 drawing lessons, from line control to form, light and shadow, color, perspective, and game art.
 
 ### Paint on models and textures together

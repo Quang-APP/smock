@@ -76,8 +76,8 @@ fn sizes(ui: &mut Ui, now: Option<u32>, all: &[u32], w: f32) -> Option<u32> {
             let (r, b) = ui.allocate_exact_size(vec2(one, 32.0), Sense::click());
             let k = motion::ease(ui.ctx(), b.id.with("on"), now == Some(*s), 0.14);
             let h = motion::ease(ui.ctx(), b.id.with("h"), b.hovered(), 0.12);
-            ui.painter().rect_filled(r, 9.0, t.raised.lerp_to_gamma(t.hover, h).lerp_to_gamma(t.on, k));
-            ui.painter().text(r.center(), Align2::CENTER_CENTER, s, bold(13.0), t.text.lerp_to_gamma(t.on_text, k));
+            ui.painter().rect_filled(r, 9.0, t.raised.lerp_to_gamma(t.hover, h).lerp_to_gamma(t.chosen(), k));
+            ui.painter().text(r.center(), Align2::CENTER_CENTER, s, bold(13.0), t.text);
             b.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, s.to_string()));
             if b.clicked() { hit = Some(*s); }
         }
@@ -235,10 +235,10 @@ fn keys(ui: &mut Ui, width: f32, course: bool) {
     let t=theme();
     head(ui,tr("Keyboard shortcuts"));
     let studio:[(&str,&[(&str,&str)]);4]=[
-        ("Tools",&[("B","Brush"),("E","Eraser"),("S","Smudge"),("G","Fill"),("D","Gradient"),("I","Pick color"),("M","Select"),("V","Move"),("U","Shapes"),("K","Stickers"),("P","Perspective"),("1–8","Brushes")]),
+        ("Tools",&[("B","Brush"),("E","Eraser"),("S","Smudge"),("G","Fill"),("D","Gradient"),("I","Pick color"),("M","Select"),("J","Cut parts"),("V","Move"),("U","Shapes"),("K","Stickers"),("P","Perspective"),("1–8","Brushes")]),
         ("Painting",&[("[ ] / , .","Brush size"),("F","Drag to resize the brush"),("Alt","Pick a color while painting"),("Shift","Straight line from the last stroke"),("C","Colors at the pointer"),("X","Swap colors"),("H","Toggle left/right symmetry"),("Ctrl+Z","Undo"),("Ctrl+Shift+Z / Ctrl+Y","Redo"),("Enter","Finish curve, apply move or gradient"),("Esc","Cancel current action")]),
         ("View",&[("Space","Pan the texture, orbit the model"),("Middle mouse","Same, with a mouse"),("Scroll / + −","Zoom"),("Shift+Space","Rotate view / shift model"),("Ctrl+Space","Drag to zoom"),("0 / Home / Num 0 / Num .","Fit to view"),("Numpad 1 3 7","Front, right, top"),("L","Switch lighting"),("W","Show edges"),("R","Reference pictures"),("Tab","Hide the interface"),("F11","Full screen"),("F1","Keyboard shortcuts")]),
-        ("File and selection",&[("Ctrl+N","New…"),("Ctrl+O","Open…"),("Ctrl+S","Save"),("Ctrl+Shift+S","Save as…"),("Ctrl+E","Export again"),("Ctrl+Shift+E","Export…"),("Ctrl+,","Settings"),("Ctrl+Q / Ctrl+W","Close Smock"),("Ctrl+C / Ctrl+V","Copy and paste"),("Ctrl+X","Cut"),("Ctrl+A","Select all"),("Ctrl+D","Deselect"),("Ctrl+I","Invert selection"),("Del / Backspace","Delete selected content"),("Ctrl+Shift+N","New layer"),("Ctrl+G","New layer group"),("Ctrl+Shift+M","Add or edit layer mask"),("Ctrl+J","Duplicate layer"),("Ctrl+M","Merge down"),("Arrow keys","Move selection"),("Shift+Arrow keys","Move selection farther")]),
+        ("File and selection",&[("Ctrl+N","New…"),("Ctrl+O","Open…"),("Ctrl+S","Save"),("Ctrl+Shift+S","Save as…"),("Ctrl+E","Export again"),("Ctrl+Shift+E","Export…"),("Ctrl+P","Send to Ply"),("Ctrl+,","Settings"),("Ctrl+Q / Ctrl+W","Close Smock"),("Ctrl+C / Ctrl+V","Copy and paste"),("Ctrl+X","Cut"),("Ctrl+A","Select all"),("Ctrl+D","Deselect"),("Ctrl+I","Invert selection"),("Del / Backspace","Delete selected content"),("Ctrl+Shift+N","New layer"),("Ctrl+G","New layer group"),("Ctrl+Shift+M","Add or edit layer mask"),("Ctrl+J","Duplicate layer, or copy the selection to one"),("Ctrl+Shift+J","Cut selection to new layer"),("Ctrl+M","Merge down"),("Arrow keys","Move selection"),("Shift+Arrow keys","Move selection farther")]),
     ];
     let lessons:[(&str,&[(&str,&str)]);4]=[
         ("Tools",&[("B","Brush"),("E","Eraser"),("S","Smudge"),("G","Fill"),("I","Pick color")]),

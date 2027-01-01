@@ -396,10 +396,8 @@ fn mask_button(ui: &mut Ui, label: &str) -> egui::Response {
     let t=theme();
     let hover=motion::ease(ui.ctx(),resp.id.with("h"),resp.hovered() && ui.is_enabled(),0.12);
     ui.painter().rect_filled(r,7.0,t.hover.gamma_multiply(hover));
-    let c=if ui.is_enabled(){ t.dim.lerp_to_gamma(t.text,hover) }else{t.dim.gamma_multiply(0.45)};
-    let box_=Rect::from_center_size(r.center(),vec2(15.0,12.0));
-    ui.painter().rect_stroke(box_,2.0,Stroke::new(1.4,c),StrokeKind::Inside);
-    ui.painter().circle_stroke(box_.center(),3.4,Stroke::new(1.3,c));
+    let c=if ui.is_enabled(){ t.text }else{t.dim.gamma_multiply(0.45)};
+    MASK.live(ui.painter(),&resp,r.center(),16.0,false,c);
     shortcut_hint(resp,label,"Ctrl+Shift+M",tr("Black hides, white reveals. Gray partially reveals. Erase to reveal."))
 }
 fn open_group_of(ctx:&egui::Context,st:&Studio,id:u32) {
