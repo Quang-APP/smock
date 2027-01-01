@@ -54,6 +54,7 @@ impl Studio {
     fn cut_mask(&mut self, mask: Rc<Vec<u8>>, at: Vec2, free: bool) {
         self.settle_down();
         (self.cutting, self.cut_ask) = (None, None);
+        if !free && self.barred(self.engine.state.active) { return; }
         let Some(layer) = (if free { self.cut_layer(&mask) } else { Some(self.engine.state.active) }).and_then(|id| self.cut_base(id)) else { self.say(tr("There is no paint inside that line")); return };
         let edits = self.engine.edits;
         if free && !self.engine.state.layers.iter().any(|l| self.engine.state.is_part(l.id)) {
@@ -72,6 +73,7 @@ impl Studio {
         }
     }
     fn cut_now(&mut self, layer: u32, mask: Rc<Vec<u8>>, at: Vec2) {
+        if self.barred(layer) { return; }
         let l = self.engine.state.layers[self.engine.state.index(layer).unwrap()].clone();
         if matches!(l.kind, Kind::Paint) && parts::paper(&self.engine.layer_pixels(&l), self.engine.state.w as usize, self.engine.state.h as usize).is_some() {
             self.cut_ask = Some(Ask { what: Doubt::Paper, mask, layer, at, born: Instant::now(), edits: self.engine.edits });
@@ -138,7 +140,7 @@ impl Studio {
     fn cut_layer(&self, mask: &[u8]) -> Option<u32> {
         let s = &self.engine.state;
         let mut votes: HashMap<u32, usize> = HashMap::new();
-        let all: Vec<(u32, Vec<u8>)> = s.layers.iter().rev().filter(|l| seen(s, l) && l.adjustment().is_none() && !l.clip).map(|l| (l.id, self.engine.layer_pixels(l))).collect();
+        let all: Vec<(u32, Vec<u8>)> = s.layers.iter().rev().filter(|l| seen(s, l) && l.adjustment().is_none() && !l.clip && !l.hold).map(|l| (l.id, self.engine.layer_pixels(l))).collect();
         for (i, m) in mask.iter().enumerate() { if *m > 127 && let Some((id, _)) = all.iter().find(|(_, p)| p[i * 4 + 3] > 127) { *votes.entry(*id).or_default() += 1; } }
         // Nothing solid: thin lines or a light wash will do as well.
         if votes.is_empty() { for (i, m) in mask.iter().enumerate() { if *m > 127 && let Some((id, _)) = all.iter().find(|(_, p)| p[i * 4 + 3] > 8) { *votes.entry(*id).or_default() += 1; } } }

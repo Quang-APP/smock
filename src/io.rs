@@ -17,7 +17,7 @@ type Res<T> = Result<T, String>;
 struct Doc { w: u32, h: u32, tiling: bool, active: u32, layers: Vec<LayerD>, #[serde(default)] groups: Vec<Group>, #[serde(default)] pictures: Vec<PicD>, #[serde(default)] mesh: Option<MeshD>, #[serde(default)] trace: Option<TraceD>, #[serde(default)] scene: Option<crate::studio::scene::Scene>, blobs: Vec<u32>, #[serde(default)] extra: serde_json::Value }
 #[derive(Serialize, Deserialize)]
 struct LayerD { id: u32, name: String, visible: bool, opacity: f32, blend: Blend, clip: bool, lock: bool, mat: Material, kind: KindD, /// Tile number, then a blob, or a colour.
-    cels: Vec<(u32, CelD)>, #[serde(default)] group: Option<u32>, #[serde(default)] mask_of: Option<u32>, #[serde(default, skip_serializing_if = "Option::is_none")] joint: Option<[f32; 2]>, #[serde(default, skip_serializing_if = "Option::is_none")] parent: Option<u32> }
+    cels: Vec<(u32, CelD)>, #[serde(default)] group: Option<u32>, #[serde(default)] mask_of: Option<u32>, #[serde(default, skip_serializing_if = "Option::is_none")] joint: Option<[f32; 2]>, #[serde(default, skip_serializing_if = "Option::is_none")] parent: Option<u32>, #[serde(default, skip_serializing_if = "std::ops::Not::not")] hold: bool }
 #[derive(Serialize, Deserialize, Clone, Copy)]
 enum CelD { #[serde(rename = "b")] Blob(u32), #[serde(rename = "c")] Color(u32) }
 #[derive(Serialize, Deserialize)]
@@ -81,7 +81,7 @@ pub fn gather(s: &State, kept: &mut Kept, extra: serde_json::Value) -> Packed {
         let cels = if matches!(l.kind, Kind::Paint) {
             l.cels.iter().enumerate().filter_map(|(i, c)| match c { Cel::Empty => None, Cel::Solid(v) => Some((i as u32, CelD::Color(u32::from_le_bytes(*v)))), Cel::Full(t) => t.packed().map(|b| (i as u32, CelD::Blob(sink.put(b)))) }).collect()
         } else { vec![] };
-        LayerD { id: l.id, name: l.name.clone(), visible: l.visible, opacity: l.opacity, blend: l.blend, clip: l.clip, lock: l.lock, mat: l.mat, kind, cels, group: l.group, mask_of: l.mask_of, joint: l.joint, parent: l.parent }
+        LayerD { id: l.id, name: l.name.clone(), visible: l.visible, opacity: l.opacity, blend: l.blend, clip: l.clip, lock: l.lock, mat: l.mat, kind, cels, group: l.group, mask_of: l.mask_of, joint: l.joint, parent: l.parent, hold: l.hold }
     }).collect();
     let mesh = s.mesh.as_ref().map(|m| {
         let blob = sink.put(kept.get((Arc::as_ptr(&m.uv) as usize, 0), m.uv.clone(), || {
@@ -223,7 +223,7 @@ pub fn read(path: &Path, pool: &Pool) -> Res<(State, serde_json::Value, Option<(
             };
         }
         let kind = match l.kind { KindD::Paint => Kind::Paint, KindD::Adjustment(a) => Kind::Adjustment(a), KindD::Vector(v) => Kind::Vector(Rc::new(v)), KindD::Sticker { picture, place, mirror, crisp } => Kind::Sticker(Rc::new(Sticker { picture: pics.get(picture).ok_or_else(bad)?.clone(), place, mirror, crisp })) };
-        s.layers.push(Rc::new(Layer { id: l.id, name: l.name, visible: l.visible, opacity: l.opacity, blend: l.blend, clip: l.clip, lock: l.lock, kind, mat: l.mat, cels: Rc::new(cels), group: l.group, mask_of: l.mask_of, joint: l.joint.filter(|j| j.iter().all(|v| v.is_finite())), parent: l.parent }));
+        s.layers.push(Rc::new(Layer { id: l.id, name: l.name, visible: l.visible, opacity: l.opacity, blend: l.blend, clip: l.clip, lock: l.lock, hold: l.hold, kind, mat: l.mat, cels: Rc::new(cels), group: l.group, mask_of: l.mask_of, joint: l.joint.filter(|j| j.iter().all(|v| v.is_finite())), parent: l.parent }));
     }
     if !s.valid_structure() { return Err(bad()); }
     s.set_next();

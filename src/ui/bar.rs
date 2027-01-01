@@ -31,6 +31,7 @@ pub fn show(ui: &mut Ui, st: &mut Studio, win: &mut Win) {
         let tip = |a: &str, k: &str, l: Option<&'static str>| l.map_or_else(||format!("{a}\n{k}"), |l| format!("{a}: {}\n{k}", tr(l)));
         if left.add_enabled_ui(u.is_some() || st.engine.lifted(), |ui| tool(ui, UNDO, false, 32.0, &tip(tr("Undo"), "Ctrl+Z", u))).inner.clicked() { st.undo(); }
         if left.add_enabled_ui(re.is_some(), |ui| tool(ui, REDO, false, 32.0, &tip(tr("Redo"), "Ctrl+Shift+Z / Ctrl+Y", re))).inner.clicked() { st.redo(); }
+        if shortcut_hint(tool(&mut left, FLIP_VIEW, st.sheet.flip, 32.0, ""), tr("Mirror the view"), "N", tr("Only how you see it, to spot mistakes. The picture itself stays the same")).clicked() { st.flip_view(); }
     }
     let used = left.min_rect().right();
 

@@ -61,7 +61,7 @@ impl Studio {
         (self.shape, self.frame, self.pattern, self.armed) = (None, None, None, None);
         self.hand = hand::Hand::default();
         self.owners = None;
-        self.thumbs.clear();
+        self.thumbs.clear(); self.with = Default::default(); self.sheet.flip = false;
         self.dialog = None;
         (self.tracing, self.quick, self.block, self.guide) = (false, None, None, Default::default());
         // A picture that comes while the course is open, from Blender for example, puts the course away.
@@ -107,7 +107,7 @@ impl Studio {
         self.drop_board();
         self.engine.load(State::new(1, 1));
         self.view.no_model();
-        self.thumbs.clear();
+        self.thumbs.clear(); self.with = Default::default(); self.sheet.flip = false;
         self.rescues = Rescue::left_over();
     }
 

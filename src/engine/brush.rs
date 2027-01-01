@@ -4,7 +4,37 @@ use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
 #[repr(u32)]
-pub enum Tip { Round = 0, Pixel = 1, Chalk = 2, Bristle = 3, Flat = 4, Spray = 5 }
+pub enum Tip {
+    Round = 0, Pixel = 1, Chalk = 2, Bristle = 3, Flat = 4, Spray = 5, Pencil = 6, Dry = 7,
+    // The mask of these says how deep a pixel lies inside the stroke; the look is made from it in commit.wgsl.
+    Water = 8, Neon = 9, Bolt = 10, Edge = 11,
+    // Marks that are little pictures, drawn in stamps.wgsl.
+    Hair = 12, Fur = 13, Hatch = 14, Grass = 15, Leaf = 16, Vine = 17, Pine = 18, Flower = 19, Cloud = 20, Rock = 21, Pebble = 22,
+    Smoke = 23, Flame = 24, Spark = 25, Bubble = 26, Splat = 27, Dot = 28, Stitch = 29, Rope = 30, Chain = 31, Sponge = 32,
+}
+
+/// Which way a mark looks.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Way { /// Along the stroke.
+    Along, /// As it grows, whatever way the hand goes.
+    Up, /// Any way round.
+    Any }
+
+impl Tip {
+    /// Marks that lie on top of one another, each with its own tone.
+    pub fn stamped(self) -> bool { self as u32 >= Tip::Hair as u32 }
+    /// How the stroke's mask becomes paint: as it is, with tones, or one of the looks made from its depth.
+    pub fn look(self) -> u32 { match self { Tip::Water => 2, Tip::Neon | Tip::Bolt => 3, Tip::Edge => 4, t if t.stamped() => 1, _ => 0 } }
+    pub fn way(self) -> Way {
+        match self {
+            Tip::Grass | Tip::Cloud | Tip::Flame | Tip::Rock | Tip::Pebble | Tip::Bubble | Tip::Smoke | Tip::Spark | Tip::Flower | Tip::Hatch => Way::Up,
+            Tip::Leaf | Tip::Splat | Tip::Sponge => Way::Any,
+            _ => Way::Along,
+        }
+    }
+    /// A mark may be mirrored at random, so that no two look the same.
+    pub fn flips(self) -> bool { self.stamped() && !matches!(self, Tip::Hair | Tip::Stitch | Tip::Rope | Tip::Chain | Tip::Dot | Tip::Vine | Tip::Hatch) }
+}
 
 #[derive(Clone, Copy, PartialEq, Debug, Serialize, Deserialize)]
 pub struct Brush {
@@ -26,10 +56,18 @@ pub struct Brush {
     pub grain: f32,
     /// How much the line is steadied, 0 to 1.
     pub steady: f32,
+    /// How far marks stray from the line, as a part of the width.
+    #[serde(default)] pub stray: f32,
+    /// How much smaller some marks are than others.
+    #[serde(default)] pub uneven: f32,
+    /// How far marks turn at random; 1 = any way round.
+    #[serde(default)] pub twist: f32,
+    /// How much lighter and darker marks are than the colour.
+    #[serde(default)] pub vary: f32,
 }
 
 impl Brush {
-    pub const fn new(tip: Tip, size: f32) -> Self { Self { tip, size, opacity: 1.0, flow: 1.0, hard: 0.95, spacing: 0.06, thin: 1.0, faint: 1.0, build: false, grain: 0.0, steady: 0.35 } }
+    pub const fn new(tip: Tip, size: f32) -> Self { Self { tip, size, opacity: 1.0, flow: 1.0, hard: 0.95, spacing: 0.06, thin: 1.0, faint: 1.0, build: false, grain: 0.0, steady: 0.35, stray: 0.0, uneven: 0.0, twist: 0.0, vary: 0.0 } }
     pub fn radius(&self, pressure: f32) -> f32 {
         if self.tip == Tip::Pixel {
             let d = (self.size * (self.thin + (1.0 - self.thin) * pressure)).round().max(1.0);

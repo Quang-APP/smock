@@ -165,7 +165,7 @@ impl Studio {
             _ if rubber => self.begin_stroke(at, p, t, Some(Tool::Eraser)),
             Tool::Brush | Tool::Eraser | Tool::Blend => self.begin_stroke(at, p, t, None),
             Tool::Pick => {}
-            Tool::Gradient => self.gradient_press(at),
+            Tool::Gradient => if !self.barred_paint() { self.gradient_press(at) },
             Tool::Guide => if space { self.hand.drag = Drag::Orbit } else { self.press_scene(at) },
             Tool::Fill => if space && self.aim(at).is_none() { self.hand.drag = Drag::Orbit } else { self.settle_down(); self.fill_at(at, m.ctrl) },
             Tool::Select => {
@@ -182,6 +182,7 @@ impl Studio {
         if model && self.aim(at).is_none() { self.hand.drag = Drag::Orbit; return; }
         if !self.engine.state.active_visible() { self.say(tr("This layer is hidden. Show it or pick another one")); return; }
         if self.engine.state.layer().is_some_and(|l| l.adjustment().is_some()) { self.say(tr("Choose a paint layer, or edit the adjustment's mask.")); return; }
+        if self.barred_paint() { return; }
         self.settle_down();
         let back = tool.map(|n| std::mem::replace(&mut self.tool, n));
         let b = *self.brush();
@@ -226,7 +227,7 @@ impl Studio {
             return;
         }
         if self.tool == Tool::Move && self.box_now().is_none() {
-            if let Some(v) = self.shapes_now() { let (p, s) = (self.to_sheet(at), 6.0 * self.scale / self.sheet.zoom); self.shape = v.iter().rposition(|x| x.hit(p, s)); } else { self.take_up(); }
+            if !self.several() && let Some(v) = self.shapes_now() { let (p, s) = (self.to_sheet(at), 6.0 * self.scale / self.sheet.zoom); self.shape = v.iter().rposition(|x| x.hit(p, s)); } else { self.take_up(); }
         }
         let Some(f) = self.box_now() else { if self.tracing { self.go(Tool::Brush); } return };
         if let Some(g) = self.grip(&f, at) { self.hand.drag = Drag::Box { grip: g, from: f, at: self.to_sheet(at), again: false }; }
@@ -241,7 +242,7 @@ impl Studio {
         if x < 0 || y < 0 || x >= self.engine.state.w as i32 || y >= self.engine.state.h as i32 { return; }
         let t = crate::engine::pool::TILE as i32;
         let i = (y / t) as usize * self.engine.state.cols() as usize + (x / t) as usize;
-        let hit = self.engine.state.layers.iter().rev().filter(|l| l.visible && matches!(l.kind, Kind::Sticker(_))).find(|l| !l.cels[i].is_empty() && self.engine.pool.pixels(&l.cels[i])[((y % t * t + x % t) * 4 + 3) as usize] > 20).map(|l| l.id);
+        let hit = self.engine.state.layers.iter().rev().filter(|l| l.visible && !l.hold && matches!(l.kind, Kind::Sticker(_))).find(|l| !l.cels[i].is_empty() && self.engine.pool.pixels(&l.cels[i])[((y % t * t + x % t) * 4 + 3) as usize] > 20).map(|l| l.id);
         if let Some(id) = hit { self.engine.state.active = id; }
     }
     /// The four corners of a sticker on the model, on the screen.
@@ -301,7 +302,7 @@ impl Studio {
                 // The one on top, in this layer or in another one with shapes.
                 let hit = |l: &Layer| if let Kind::Vector(v) = &l.kind && l.visible { v.iter().rposition(|s| s.hit(p, slack)) } else { None };
                 let here = self.engine.state.layer().and_then(|l| hit(l));
-                let found = here.map(|i| (self.engine.state.active, i)).or_else(|| self.engine.state.layers.iter().rev().find_map(|l| Some((l.id, hit(l)?))));
+                let found = here.map(|i| (self.engine.state.active, i)).or_else(|| self.engine.state.layers.iter().rev().filter(|l| !l.hold).find_map(|l| Some((l.id, hit(l)?))));
                 let was = self.shape;
                 match found { Some((id, i)) => { self.engine.state.active = id; self.shape = Some(i); if was != self.shape { self.nodes = false; } if let Some(s) = self.shape_now() && let Some(c) = s.fill.or(s.line) { self.set.color = c; } } None => { self.shape = None; self.nodes = false; } }
                 if double && self.shape.is_some() { self.edit_points(!self.nodes); return; }
@@ -436,12 +437,12 @@ impl Studio {
     pub fn release(&mut self, at: Vec2) {
         self.hand.quiet_since = Instant::now();
         if let Some(c) = &mut self.class { c.release(); return; }
+        // What came in since the last frame belongs to the stroke as well: a quick tap may be nothing else.
+        if matches!(self.hand.drag, Drag::Stroke { .. }) { self.rail_end(); self.flush(); }
         match std::mem::take(&mut self.hand.drag) {
             Drag::Gradient { start, offset } => self.gradient_released(start,offset,at),
             Drag::Ask(at) => self.quick = Some(crate::ui::quick::Quick::new(at)),
             Drag::Stroke { model, tool, .. } => {
-                self.rail_end();
-                self.flush();
                 let end = if model { at } else { self.to_sheet(at) };
                 if model { let (mesh, cam, area) = (self.engine.state.mesh.clone().unwrap(), self.cam, self.space_area.unwrap_or_default()); self.engine.stroke_model_end(cam.looking(), &|p| aim(&mesh, &cam, area, p)); } else { self.engine.stroke_end(); }
                 self.hand.end = Some((model, end, self.cam));

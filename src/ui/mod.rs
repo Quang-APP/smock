@@ -1,5 +1,6 @@
 //! Everything that can be pressed.
 pub mod bar;
+pub mod brushes;
 pub mod canvas;
 pub mod cut;
 pub mod dialogs;

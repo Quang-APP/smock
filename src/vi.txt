@@ -1989,3 +1989,288 @@ Tắt
 
 Show the older ones too
 Xem cả các bản cũ hơn
+
+Basics
+Cơ bản
+
+Characters
+Nhân vật
+
+Nature
+Cảnh vật
+
+Effects
+Hiệu ứng
+
+Trims and textures
+Viền và chất liệu
+
+Used last
+Vừa dùng
+
+Pencil
+Bút chì
+
+Dry ink
+Mực khô
+
+Watercolor
+Màu nước
+
+Hatching
+Gạch bóng
+
+Grass
+Cỏ
+
+Leaves
+Lá cây
+
+Vine
+Dây leo
+
+Pine
+Lá thông
+
+Flowers
+Hoa
+
+Clouds
+Mây
+
+Rocks
+Đá
+
+Pebbles
+Sỏi
+
+Smoke
+Khói
+
+Flames
+Lửa
+
+Sparkles
+Lấp lánh
+
+Neon
+Đèn neon
+
+Lightning
+Tia sét
+
+Bubbles
+Bong bóng
+
+Splatter
+Văng màu
+
+Outlined
+Có viền sẵn
+
+Dotted line
+Chấm tròn
+
+Stitches
+Đường may
+
+Rope
+Dây thừng
+
+Chain
+Dây xích
+
+Sponge
+Mút xốp
+
+Clean outlines that swell with pressure
+Đi nét viền sạch, nhấn mạnh thì nét đậm
+
+Even lines and flat areas of color
+Nét đều tay, tô mảng màu phẳng
+
+Shadows, blush and soft light
+Bóng đổ, má hồng, ánh sáng dịu
+
+Painting backgrounds with visible strokes
+Vẽ cảnh nền, còn thấy vệt cọ
+
+Rough ground, dust and sketches
+Mặt đất nhám, bụi, phác nhanh
+
+Lettering and strokes with sharp sides
+Viết chữ, nét có cạnh sắc
+
+Grain, sand and worn edges
+Hạt, cát, mép cũ sờn
+
+Pixel art, one square at a time
+Vẽ pixel art, từng ô một
+
+Sketching a character before the clean lines
+Phác nhân vật trước khi đi nét
+
+Outlines with a rough, hand-inked edge
+Nét viền xước, trông như vẽ tay
+
+Soft washes for clothes, skin and skies
+Tô loang nhẹ cho áo, da, bầu trời
+
+Locks of hair, manes and tails in one stroke
+Lọn tóc, bờm, đuôi chỉ bằng một nét
+
+Animals, collars and fluffy hoods
+Thú, cổ áo lông, mũ bông
+
+Comic shading and scratches
+Đánh bóng kiểu truyện tranh, vết xước
+
+Meadows and tufts along the ground
+Bãi cỏ, bụi cỏ dọc mặt đất
+
+Treetops, bushes and fallen leaves
+Tán cây, bụi rậm, lá rụng
+
+Climbing plants on walls and frames
+Dây leo trên tường, quanh khung
+
+Fir branches and ferns
+Cành thông, dương xỉ
+
+Flowers in the grass and garlands
+Hoa trên cỏ, vòng hoa
+
+Clouds, foam and dust behind a runner
+Mây, bọt nước, bụi sau chân khi chạy
+
+Cliffs, rubble and crystals
+Vách đá, đá vụn, pha lê
+
+Paths, river beds and cave floors
+Lối đi, lòng suối, nền hang
+
+Smoke, mist and steam
+Khói, sương mù, hơi nước
+
+Torches, campfires and burning swords
+Đuốc, lửa trại, kiếm cháy
+
+Magic, treasure and shiny pickups
+Phép thuật, kho báu, vật phẩm phát sáng
+
+Lasers, magic circles and glowing signs
+Tia laser, vòng phép, bảng hiệu sáng
+
+Lightning and electric attacks
+Sét, đòn đánh điện
+
+Water, potions and soap
+Dưới nước, lọ thuốc, xà phòng
+
+Paint, mud and slime hits
+Vết sơn, bùn, chất nhờn khi trúng đòn
+
+Tails, tentacles and buttons, filled and outlined at once
+Đuôi, xúc tu, nút bấm, tô và viền cùng lúc
+
+Routes on a map and aiming lines
+Đường đi trên bản đồ, đường ngắm
+
+Seams on clothes, bags and patches
+Đường chỉ trên áo, túi, miếng vá
+
+Ropes, bridges and frames
+Dây thừng, cầu treo, khung
+
+Chains, necklaces and hanging signs
+Xích, vòng cổ, biển treo
+
+Moss, rust and worn walls
+Rêu, gỉ sét, tường cũ
+
+Density
+Dày thưa
+
+How many marks there are along the line
+Số dấu cọ nằm dọc theo nét
+
+Spread
+Tản ra
+
+How far marks stray from the line
+Dấu cọ văng xa nét tới đâu
+
+Uneven sizes
+To nhỏ lẫn lộn
+
+Turn at random
+Xoay ngẫu nhiên
+
+Light and dark
+Đậm nhạt
+
+How much the marks differ from your color
+Dấu cọ sáng hay tối hơn màu bạn chọn bao nhiêu
+
+This layer is locked. Click its lock to unlock it
+Lớp này đang khoá. Bấm vào ổ khoá của nó để mở
+
+Locked layers stay where they are
+Lớp đang khoá thì đứng yên
+
+These layers are locked
+Các lớp này đang khoá
+
+There is nothing on these layers to move
+Các lớp này chưa có gì để dời
+
+Mirror the view
+Lật gương khung nhìn
+
+Only how you see it, to spot mistakes. The picture itself stays the same
+Chỉ lật cách nhìn để dễ thấy chỗ vẽ lệch. Hình vẽ vẫn giữ nguyên
+
+Open or close the group
+Mở hoặc gập nhóm
+
+Click to choose the whole group. Then V moves, resizes and turns it as one
+Bấm để chọn cả nhóm. Rồi bấm V để dời, phóng và xoay cùng lúc
+
+Move the whole group
+Dời cả nhóm
+
+Unlock all layers
+Mở khoá mọi lớp
+
+Lock all layers
+Khoá mọi lớp
+
+Unlock layer
+Mở khoá lớp
+
+Lock layer
+Khoá lớp
+
+A locked layer cannot be painted on, moved or deleted
+Lớp đang khoá thì không vẽ, dời hay xoá được
+
+layers together
+lớp cùng lúc
+
+Choose several layers
+Chọn nhiều lớp
+
+Ctrl+click / Shift+click
+Ctrl+bấm / Shift+bấm
+
+Lock or unlock layer
+Khoá hoặc mở khoá lớp
+
+Mirrored view
+Đang soi gương
+
+Click or press N to see the picture the right way round again
+Bấm vào đây hoặc bấm N để nhìn lại đúng chiều
+
+Take the brush with this color
+Lấy cọ này kèm luôn màu này

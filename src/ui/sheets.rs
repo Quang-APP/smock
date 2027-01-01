@@ -90,7 +90,7 @@ fn steps(i: Icon) -> &'static [Step] {
         EVENT => s![FRONT, Beat(0.84, 1., 6.6, 9.), 0., 0.5],
         SWAY => s![FRONT, Swing(9., 7., 3.), 0., 0.9; BACK, Swing(9., 15., 3.), 0.09, 0.9],
         ONION => s![FRONT, Go(-1., 0.), 0., 0.5; 1, Go(1., 0.), 0., 0.5],
-        FLIP | MIRROR_V => s![FRONT, Beat(0.2, 1., 12., 12.), 0., 0.5; BACK, Beat(0.2, 1., 12., 12.), 0.06, 0.5],
+        FLIP | MIRROR_V | FLIP_VIEW => s![FRONT, Beat(0.2, 1., 12., 12.), 0., 0.5; BACK, Beat(0.2, 1., 12., 12.), 0.06, 0.5],
         LAYERS => s![FRONT, Go(0., -1.2), 0., 0.5; BACK, Go(0., 0.9), 0., 0.5],
         LAYER_PLUS => s![0b1111 & !0b0011, Spin(90., 18.6, 5.6), 0., 0.5; 2, Go(0., -0.8), 0., 0.5],
         FOLDER => s![FRONT, Beat(1., 0.86, 12., 20.), 0., 0.5],

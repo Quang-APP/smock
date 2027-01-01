@@ -178,6 +178,7 @@ impl Studio {
     pub fn fill_at(&mut self, at: Vec2, erase: bool) {
         if !self.engine.state.active_visible(){self.say(tr("This layer is hidden. Show it or pick another one"));return;}
         if self.engine.state.layer().is_some_and(|l| l.adjustment().is_some()) { self.say(tr("Choose a paint layer, or edit the adjustment's mask.")); return; }
+        if self.barred_paint() { return; }
         let kind = if self.has_model() { self.set.fill } else if self.set.fill == FillKind::All { FillKind::All } else { FillKind::Area };
         let Some(m) = self.area(at, kind) else { return };
         let ink = self.ink();
@@ -188,6 +189,7 @@ impl Studio {
     pub fn fill_picked(&mut self) {
         if !self.engine.state.active_visible(){self.say(tr("This layer is hidden. Show it or pick another one"));return;}
         if self.engine.state.layer().is_some_and(|l| l.adjustment().is_some()) { self.say(tr("Choose a paint layer, or edit the adjustment's mask.")); return; }
+        if self.barred_paint() { return; }
         self.settle_down(); let m = self.engine.picked(); let ink = self.ink(); self.engine.fill("Fill", &m, &ink, 1.0, false); self.used(self.set.color); }
 
     fn join(&mut self, new: Vec<u8>, how: How) {

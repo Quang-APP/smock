@@ -16,6 +16,8 @@ pub struct Gpu {
 
 pub const RGBA: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
 pub const MASK: wgpu::TextureFormat = wgpu::TextureFormat::R16Float;
+/// A stroke's mask for brushes whose marks are lighter and darker than one another.
+pub const TONED: wgpu::TextureFormat = wgpu::TextureFormat::Rg16Float;
 
 // Only the Windows CI software-rendering gate opts into an external, newer
 // Microsoft WARP runtime. The packaged desktop app uses its normal system

@@ -20,6 +20,8 @@ pub struct Settings {
     pub calm: bool,
     pub brushes: Vec<Brush>,
     pub kind: usize,
+    /// The brushes used last, the newest first.
+    pub brush_last: Vec<usize>,
     pub eraser: Brush,
     pub smear: Brush,
     pub smear_by: f32,
@@ -69,7 +71,7 @@ impl Default for Settings {
     fn default() -> Self {
         let f = |c: [u8; 3]| c.map(|v| v as f32 / 255.0);
         Self {
-            lang: Lang::En, dark: true, calm: false, brushes: stock::BRUSHES.iter().map(|b| b.brush).collect(), kind: 0,
+            lang: Lang::En, dark: true, calm: false, brushes: stock::BRUSHES.iter().map(|b| b.brush).collect(), kind: 0, brush_last: vec![],
             eraser: Brush { size: 40.0, thin: 0.3, hard: 0.9, ..Brush::new(Tip::Round, 40.0) }, smear: Brush { hard: 0.4, thin: 0.6, faint: 0.3, steady: 0.2, ..Brush::new(Tip::Round, 60.0) }, smear_by: 0.7,
             color: f([232, 78, 62]), other: f([40, 38, 46]), last: vec![], palette: stock::PALETTE.map(f).to_vec(), recent: vec![],
             fill: FillKind::Area, tolerance: 0.12, gap: 12.0, gradient_kind: GradientKind::Linear, gradient_fade:false, gradient_start_alpha:1.0, gradient_end_alpha:1.0, gradient_mask_end:1.0, sel: SelKind::Rect, shape: ShapeKind::Rect, shape_fill: true, shape_line: false, shape_width: 8.0, material_new: true, shape_round: 0.0, shape_sides: 5,
@@ -94,14 +96,18 @@ impl Settings {
         macro_rules! read { ($($f:ident),* $(,)?) => { $(if let Some(value) = fields.get(stringify!($f)) {
             if let Ok(value) = serde_json::from_value(value.clone()) { s.$f = value; }
         })* }; }
-        read!(lang, dark, calm, brushes, kind, eraser, smear, smear_by, color, other, last, palette,
+        read!(lang, dark, calm, brushes, kind, brush_last, eraser, smear, smear_by, color, other, last, palette,
             blender, recent, fill, tolerance, gap, gradient_kind, gradient_fade, gradient_start_alpha,
             gradient_end_alpha, gradient_mask_end, sel, shape, shape_fill, shape_line, shape_width,
             material_new, shape_round, shape_sides, pane, split, side_split, look, press, pen,
             material_open, window, large, refs_width, boards, refs_hint);
         // A file from an older or newer version may know another number of brushes.
         let d = Self::default();
-        if s.brushes.len() != d.brushes.len() || s.brushes.iter().zip(&d.brushes).any(|(a, b)| a.tip != b.tip) { s.brushes = d.brushes; }
+        // New brushes join at the end, so what both know stays as the user set it.
+        let known = s.brushes.iter().zip(&d.brushes).take_while(|(a, b)| a.tip == b.tip).count();
+        s.brushes.truncate(known);
+        s.brushes.extend_from_slice(&d.brushes[known..]);
+        s.brush_last.retain(|i| *i < d.brushes.len());
         s.kind = s.kind.min(s.brushes.len() - 1);
         s.split = s.split.clamp(0.2, 0.8);
         s.side_split = if s.side_split.is_finite() { s.side_split.clamp(0.15, 0.85) } else { d.side_split };
@@ -190,6 +196,18 @@ mod tests {
         assert_eq!(s.lang, Lang::Vi); assert!(!s.dark); assert!(s.large);
         assert_eq!(s.press, 1.7); assert_eq!(s.brushes, Settings::default().brushes);
         assert_eq!(s.fill, Settings::default().fill);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+    #[test]
+    fn brushes_from_an_older_version_stay_as_they_were_set() {
+        let dir = folder(); let p = dir.join("settings.json");
+        let mut old: Vec<Value> = Settings::default().brushes[..8].iter().map(|b| serde_json::to_value(b).unwrap()).collect();
+        for b in &mut old { for k in ["stray", "uneven", "twist", "vary"] { b.as_object_mut().unwrap().remove(k); } }
+        old[1]["size"] = Value::from(77.0);
+        std::fs::write(&p, serde_json::to_vec(&serde_json::json!({ "brushes": old, "kind": 1, "brush_last": [3, 999] })).unwrap()).unwrap();
+        let (s, d) = (Settings::load_from(&p), Settings::default());
+        assert_eq!(s.brushes.len(), d.brushes.len()); assert_eq!(s.brushes[1].size, 77.0); assert_eq!(s.kind, 1);
+        assert_eq!(s.brushes[8..], d.brushes[8..]); assert_eq!(s.brush_last, [3]);
         std::fs::remove_dir_all(dir).unwrap();
     }
     #[test]

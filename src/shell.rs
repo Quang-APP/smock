@@ -597,6 +597,7 @@ impl App {
                 ("j", true) => if !e.repeat { s.cut_selected(); },
                 ("j", _) => { let id = s.engine.state.active; s.copy_layer(id) }
                 ("g", false) => if !e.repeat { let id=s.engine.state.active; ui::side::group_layer(&self.ctx,s,id); },
+                ("l", _) => if !e.repeat { let id = s.engine.state.active; let on = !s.held(id); s.hold(id, on); },
                 ("m", true) => if !e.repeat { let id=s.engine.state.active; ui::side::mask_layer(&self.ctx,s,id); },
                 ("m", false) => { let id = s.engine.state.active; s.merge(id) }
                 ("c", _) => if let Some((w, h, px)) = s.cut_out() { copy_picture(el, w, h, &px); },
@@ -625,7 +626,7 @@ impl App {
             Key::Named(NamedKey::Enter) => { if s.tool == Tool::Gradient { if s.apply_gradient() { self.painting = None; } } else if s.hand.curve.is_some() { s.end_curve(); } else if s.engine.lifted() || s.tracing { s.go(Tool::Brush); } }
             Key::Named(NamedKey::Tab) => if !e.repeat { s.zen = !s.zen; },
             Key::Named(NamedKey::Delete | NamedKey::Backspace) => s.delete_part(),
-            Key::Named(n @ (NamedKey::ArrowLeft | NamedKey::ArrowRight | NamedKey::ArrowUp | NamedKey::ArrowDown)) => { let d = match n { NamedKey::ArrowLeft => vec2(-1.0, 0.0), NamedKey::ArrowRight => vec2(1.0, 0.0), NamedKey::ArrowUp => vec2(0.0, -1.0), _ => vec2(0.0, 1.0) } * if shift { 10.0 } else { 1.0 }; if let Some(mut f) = s.box_now() { f.c += d; s.place(f, e.repeat); } }
+            Key::Named(n @ (NamedKey::ArrowLeft | NamedKey::ArrowRight | NamedKey::ArrowUp | NamedKey::ArrowDown)) => { let d = match n { NamedKey::ArrowLeft => vec2(-1.0, 0.0), NamedKey::ArrowRight => vec2(1.0, 0.0), NamedKey::ArrowUp => vec2(0.0, -1.0), _ => vec2(0.0, 1.0) } * if shift { 10.0 } else { 1.0 }; if let Some(mut f) = s.box_now() { f.c += if s.sheet.flip { vec2(-d.x, d.y) } else { d }; s.place(f, e.repeat); } }
             Key::Character(c) => match c.to_lowercase().as_str() {
                 "b" => s.go(Tool::Brush), "e" => s.go(Tool::Eraser), "s" => s.go(Tool::Blend), "g" => s.go(Tool::Fill), "d" => s.gradient_tool(), "i" => s.go(Tool::Pick), "m" => s.go(Tool::Select), "j" => s.go(Tool::Cut), "v" => s.go(Tool::Move), "u" => s.go(Tool::Shape), "k" => s.go(Tool::Sticker), "p" => s.go(Tool::Guide),
                 "c" => if !e.repeat { if s.quick.is_some() { s.shut_quick(); } else { s.quick = Some(ui::quick::Quick::new(self.at)); } },
@@ -635,10 +636,11 @@ impl App {
                 "h" => if !e.repeat && !s.hand.busy() { let m = &mut s.engine.mirror; m.x = !m.x; let t = if m.x { crate::i18n::tr("Left/right symmetry on") } else { crate::i18n::tr("Left/right symmetry off") }; s.say(t); }
                 "l" => if !e.repeat { s.next_look(); },
                 "w" => if !e.repeat { s.wire = !s.wire; },
+                "n" => if !e.repeat && !s.hand.busy() { s.flip_view(); },
                 "r" => if !e.repeat { s.toggle_refs(); },
                 "0" => s.fit(true),
                 "=" | "+" | "-" => { let (at, by) = (self.at, if c == "-" { -2.0 } else { 2.0 }); s.wheel(at, Vec2::new(0.0, by), false); }
-                d if d.len() == 1 && ("1"..="8").contains(&d) => { s.set.kind = d.parse::<usize>().unwrap() - 1; s.go(Tool::Brush); }
+                d if d.len() == 1 && ("1"..="8").contains(&d) => { s.take_brush(d.parse::<usize>().unwrap() - 1); }
                 _ => {}
             },
             _ => {}

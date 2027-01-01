@@ -64,6 +64,20 @@ fn n21(p: vec2f) -> f32 {
         let k = h21(floor(px * 0.7) + i.d.z * 91.7);
         a = select(0.0, 1.0, k > 1.0 - 0.16 * a * a);
     }
+    if (v.tip >= 8u) { return vec4f(clamp(1.0 - dist / r, 0.0, 1.0)); } // how deep inside the stroke: commit.wgsl makes the look from it
+    if (v.tip == 6u) { // pencil: fine grain that fills in under pressure
+        let g = n21(px * 0.72) * 0.5 + n21(px * 1.55 + 11.0) * 0.5;
+        let press = i.d.y;
+        a = smoothstep(0.0, 0.34, a * mix(0.3, 0.78, press) - g * 0.78 + 0.1) * mix(0.5, 0.92, press);
+        return vec4f(clamp(a, 0.0, 1.0));
+    } else if (v.tip == 7u) { // dry ink: a full line that breaks up into streaks where it is light
+        let s = l.y / r;
+        let b = n21(vec2f(s * 6.0 + 3.0, 5.0)) * 0.55 + n21(vec2f(s * 15.0, 2.0)) * 0.45;
+        let long = n21(px * 0.22) * 0.5 + n21(px * 0.9) * 0.5;
+        let press = i.d.y;
+        a *= smoothstep(-0.03, 0.09, b * 0.95 + press * 0.62 - long * 0.62 - 0.36);
+        return vec4f(clamp(a, 0.0, 1.0));
+    }
     if (v.grain > 0.0) { a *= mix(1.0, 0.35 + 0.9 * n21(px * 0.8), v.grain); }
     return vec4f(clamp(a, 0.0, 1.0) * i.d.y);
 }

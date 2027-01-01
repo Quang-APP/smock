@@ -68,6 +68,22 @@ File Smock nhớ bảng của nó, lần sau mở là ảnh hiện lại. Ảnh 
 
 Bấm nút trên của bút, chuột phải, hoặc phím `C`. Chọn màu xong nó tự đóng. Giữ nút đó rồi kéo thì vẫn là lấy màu trên tranh.
 
+## Cọ
+
+Bấm tên cọ ở thanh phía trên để mở bảng cọ. Cọ xếp theo chỗ dùng trong game, mỗi ô là nét thật của cọ đó, và dòng chữ dưới cùng nói nó hợp để vẽ gì.
+
+- **Cơ bản:** 8 cọ cũ, vẫn là phím `1` đến `8`.
+- **Nhân vật:** bút chì, mực khô, màu nước, tóc, lông, gạch bóng.
+- **Cảnh vật:** cỏ, lá cây, dây leo, lá thông, hoa, mây, đá, sỏi.
+- **Hiệu ứng:** khói, lửa, lấp lánh, đèn neon, tia sét, bong bóng, văng màu.
+- **Viền và chất liệu:** có viền sẵn, chấm tròn, đường may, dây thừng, dây xích, mút xốp.
+
+Cọ nào cũng vẽ bằng màu bạn đang chọn. Chấm tròn ở góc ô là màu gợi ý: bấm vào đó thì lấy cọ kèm luôn màu. Nhấn bút mạnh thì hình to hơn. Kéo nhanh hay chậm không đổi khoảng cách giữa các hình; muốn thưa hay dày thì mở nút thanh chỉnh cạnh ô **Độ đậm**, ở đó còn có độ rải, cỡ to nhỏ lẫn lộn và độ sáng tối lẫn lộn. Cọ dùng được trên ảnh phẳng, trên model 3D, với đối xứng và với ảnh lặp liền mạch.
+
+## Soi gương
+
+Bấm `N` hoặc biểu tượng con mắt cạnh nút hoàn tác để nhìn hình như trong gương. Mắt quen hình rồi thì khó thấy chỗ lệch, lật lại là thấy ngay. Chỉ cách nhìn bị lật, hình và file vẫn nguyên. Bấm `N` lần nữa để về như cũ.
+
 ## Chuyển sắc
 
 Nhấn **D** hoặc chọn công cụ **Chuyển sắc** cạnh Xô màu. Dùng hai màu đang chọn ở bảng màu (hoặc chọn Mờ dần trong suốt), chọn tuyến tính hay tỏa tròn. Kéo từ điểm đầu đến điểm cuối trên ảnh phẳng; sau khi thả bút có thể kéo lại hai điểm điều khiển để chỉnh hướng, bán kính và vị trí. Giữ Shift để bước góc 45°; nhấn X hoặc nút hoán đổi để đổi màu hai đầu. Nhấn **Enter / Áp dụng** để ghi vào lớp bằng một bước hoàn tác; **Esc / Hủy** bỏ bản nháp mà không đổi ảnh.
@@ -88,7 +104,10 @@ Nhấn **Ctrl+Shift+N**, nút **+** hoặc chọn **Lớp mới** trong menu ch�
 
 ## Nhóm lớp và mặt nạ lớp
 
-- **Nhóm lớp (Layer Group):** chọn một lớp, bấm biểu tượng thư mục cạnh mục **Layers** (Lớp), hoặc mở dấu `…` và chọn **Nhóm lớp mới**. Các lớp mới tạo khi đang chọn một lớp trong nhóm sẽ nằm trong nhóm đó. Nhấp phải lên lớp khác, chọn **Chuyển vào nhóm** và tên nhóm. Bấm tên nhóm để thu gọn/mở, biểu tượng mắt để ẩn/hiện tất cả lớp trong nhóm; dấu `…` của nhóm có **Độ mờ của nhóm**, đổi tên, di chuyển và bỏ nhóm. Bỏ nhóm không xóa các lớp.
+- **Nhóm lớp (Layer Group):** chọn một lớp, bấm biểu tượng thư mục cạnh mục **Layers** (Lớp), hoặc mở dấu `…` và chọn **Nhóm lớp mới**. Các lớp mới tạo khi đang chọn một lớp trong nhóm sẽ nằm trong nhóm đó. Nhấp phải lên lớp khác, chọn **Chuyển vào nhóm** và tên nhóm. Bấm mũi tên cạnh tên nhóm để thu gọn/mở, biểu tượng mắt để ẩn/hiện tất cả lớp trong nhóm; dấu `…` của nhóm có **Độ mờ của nhóm**, đổi tên, di chuyển và bỏ nhóm. Bỏ nhóm không xóa các lớp.
+- **Dời, phóng, xoay cả nhóm:** bấm tên nhóm để chọn mọi lớp trong nhóm, rồi bấm `V`. Kéo trong khung để dời, kéo góc để phóng, kéo ngay ngoài góc để xoay, `Enter` để xong, `Esc` để bỏ. Mặt nạ, hình vector, sticker phẳng và khớp nối đi theo luôn.
+- **Chọn vài lớp không chung nhóm:** giữ `Ctrl` rồi bấm từng lớp, hoặc giữ `Shift` rồi bấm lớp cuối để lấy cả dãy. Bấm `V` để dời cùng lúc, `Ctrl+G` để gom thành một nhóm.
+- **Khoá lớp:** đưa chuột lên dòng của lớp rồi bấm ổ khoá, hoặc `Ctrl+L`. Lớp đang khoá thì không vẽ, dời hay xoá được. Dấu `…` của nhóm có **Khoá mọi lớp**.
 - **Mặt nạ lớp (Layer Mask):** chọn lớp muốn che một phần, bấm **Thêm mặt nạ lớp** trong dấu `…` (hoặc nút cạnh thư mục). Mặt nạ nằm bên dưới lớp trong danh sách; chọn dòng mặt nạ. Bấm **Che (đen)**, phím `B` và vẽ vào nơi muốn ẩn; bấm **Hiện (trắng)** và vẽ lại để khôi phục, hoặc dùng tẩy `E`. Dùng xám để che một phần, `X` để đảo độ sáng. Bấm mắt của mặt nạ để so sánh trước/sau; nhấp phải và **Xóa mặt nạ lớp** để bỏ mặt nạ. Bấm nút mũi tên **Về lớp gốc** hoặc chọn lại dòng lớp gốc để vẽ màu. Nét gốc không bị xóa bởi mặt nạ.
 - Cả 2 tính năng dùng được khi vẽ ảnh 2D và texture 3D; lưu file `.smock` để chỉnh sửa tiếp và xuất ảnh/model theo cách bình thường. File có nhóm hoặc mặt nạ cần Smock 0.4.1 trở lên.
 
@@ -130,6 +149,8 @@ Chọn lại lớp điều chỉnh bất cứ lúc nào để chỉnh thông s�
 | Giữ `Space` rồi kéo | Dời ảnh |
 | `Shift` | Nối thẳng từ nét trước |
 | `H` `X` | Đối xứng, đổi hai màu |
+| `N` | Soi gương |
+| `Ctrl+G` `Ctrl+L` | Gom nhóm, khoá lớp |
 | `C` hoặc chuột phải | Bảng màu ngay chỗ con trỏ |
 | `P` `R` | Phối cảnh, ảnh tham khảo |
 | `J` | Cắt thành từng phần |

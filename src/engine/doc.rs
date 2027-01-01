@@ -105,6 +105,8 @@ pub struct Layer {
     pub clip: bool,
     /// Paint only where there is paint already.
     pub lock: bool,
+    /// Locked as a whole: nothing paints on it, moves it or throws it away.
+    pub hold: bool,
     pub kind: Kind,
     pub mat: Material,
     pub cels: Rc<Vec<Cel>>,
@@ -119,7 +121,7 @@ pub struct Layer {
 }
 impl Layer {
     pub fn new(id: u32, name: impl Into<String>, count: usize) -> Self {
-        Self { id, name: name.into(), visible: true, opacity: 1.0, blend: Blend::Normal, clip: false, lock: false, kind: Kind::Paint, mat: Material::default(), cels: Rc::new(vec![Cel::Empty; count]), group: None, mask_of: None, joint: None, parent: None }
+        Self { id, name: name.into(), visible: true, opacity: 1.0, blend: Blend::Normal, clip: false, lock: false, hold: false, kind: Kind::Paint, mat: Material::default(), cels: Rc::new(vec![Cel::Empty; count]), group: None, mask_of: None, joint: None, parent: None }
     }
     pub fn is_blank(&self) -> bool { self.cels.iter().all(Cel::is_empty) }
     pub fn adjustment(&self) -> Option<Adjustment> { if let Kind::Adjustment(a) = self.kind { Some(a) } else { None } }
@@ -289,6 +291,7 @@ impl State {
         let mut owner = (*self.layers[r.start]).clone();
         owner.id = self.new_id();
         owner.name = format!("{} {suffix}", owner.name);
+        owner.hold = false;
         let id = owner.id;
         let mut pair = vec![Rc::new(owner)];
         if r.len() == 2 {
@@ -318,6 +321,23 @@ impl State {
         let group = self.new_id();
         Rc::make_mut(&mut self.groups).push(Group { id: group, name: name.into(), visible: true, opacity: 1.0 });
         for i in r { Rc::make_mut(&mut self.layers[i]).group = Some(group); }
+        Some(group)
+    }
+    /// Takes several layers into one new group, which lies where the topmost of them was.
+    pub fn group_all(&mut self, ids: &[u32], name: impl Into<String>) -> Option<u32> {
+        let goes = |l: &Layer| ids.contains(&l.mask_of.unwrap_or(l.id));
+        let top = self.layers.iter().rposition(|l| goes(l))?;
+        // Not into the middle of a group the topmost one leaves.
+        let at = self.layers[top].group.and_then(|g| self.bounds(g)).map_or(top + 1, |r| r.end);
+        let group = self.new_id();
+        let above = self.layers.split_off(at);
+        let (mut mine, rest): (Vec<_>, Vec<_>) = self.layers.drain(..).partition(|l| goes(l));
+        for l in &mut mine { Rc::make_mut(l).group = Some(group); }
+        self.layers = rest;
+        self.layers.extend(mine);
+        self.layers.extend(above);
+        Rc::make_mut(&mut self.groups).push(Group { id: group, name: name.into(), visible: true, opacity: 1.0 });
+        self.prune_groups();
         Some(group)
     }
     pub fn ungroup(&mut self, id: u32) {

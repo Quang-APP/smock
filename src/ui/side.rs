@@ -411,6 +411,11 @@ pub fn new_layer(ctx: &egui::Context, st: &mut Studio) {
     open_group_of(ctx,st,st.engine.state.active);
 }
 pub fn group_layer(ctx:&egui::Context,st:&mut Studio,id:u32) {
+    if st.several() {
+        st.group_chosen();
+        open_group_of(ctx,st,id);
+        return;
+    }
     if st.engine.state.index(id).is_some_and(|i|st.engine.state.layers[i].mask_of.is_none() && st.engine.state.layers[i].group.is_none()) {
         st.make_group(id);
         open_group_of(ctx,st,id);
@@ -430,7 +435,7 @@ fn layers(ui: &mut Ui, st: &mut Studio, shelf: &mut Shelf) {
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             ui.spacing_mut().item_spacing.x = 2.0;
             if shortcut(small(ui,PLUS,false,""),tr("New layer"),"Ctrl+Shift+N").clicked(){new_layer(ui.ctx(),st);}
-            if ui.add_enabled_ui(now.mask_of.is_none() && now.group.is_none(), |ui| shortcut(small(ui,FOLDER,false,""),tr("New layer group"),"Ctrl+G")).inner.clicked() { group_layer(ui.ctx(),st,now.id); }
+            if ui.add_enabled_ui(st.several() || now.mask_of.is_none() && now.group.is_none(), |ui| shortcut(small(ui,FOLDER,false,""),tr("New layer group"),"Ctrl+G")).inner.clicked() { group_layer(ui.ctx(),st,now.id); }
             // Masks have their own menu action and a direct button, so the
             // new workflow is visible without hunting through preferences.
             if ui.add_enabled_ui(now.mask_of.is_none(), |ui| mask_button(ui,tr(if st.engine.state.mask_for(now.id).is_some() {"Edit layer mask"}else{"Add layer mask"}))).inner.clicked() { mask_layer(ui.ctx(),st,now.id); }
@@ -535,8 +540,17 @@ fn group_row(ui: &mut Ui, st: &mut Studio, id: u32, r: Rect) {
     let closed = ui.data(|d| d.get_temp::<bool>(closed_id).unwrap_or(false));
     let body = Rect::from_min_max(r.min, pos2(r.right() - 54.0, r.bottom()));
     let resp = ui.interact(body, base, Sense::click());
-    ui.painter().rect_filled(r, 8.0, t.raised.gamma_multiply(if resp.hovered() { 1.0 } else { 0.6 }));
-    if closed { RIGHT } else { DOWN }.paint(ui.painter(), pos2(r.left()+9.0, r.center().y), 14.0, false, t.dim);
+    let box_ = r.expand2(vec2(6.0, 0.0));
+    ui.painter().rect_filled(box_, 9.0, t.raised.gamma_multiply(if resp.hovered() { 1.0 } else { 0.6 }));
+    let mine = st.in_group(id);
+    let chosen = st.picks();
+    let all = !mine.is_empty() && mine.iter().all(|i| chosen.contains(i));
+    let k = motion::ease(ui.ctx(), base.with("all"), all, 0.14);
+    ui.painter().rect_filled(box_, 9.0, t.hover.gamma_multiply(k));
+    let fold_c = pos2(r.left()+9.0, r.center().y);
+    let fold = ui.interact(Rect::from_center_size(fold_c, vec2(24.0, 30.0)), base.with("fold"), Sense::click());
+    if closed { RIGHT } else { DOWN }.live(ui.painter(), &fold, fold_c, 14.0, false, if fold.hovered() { t.text } else { t.dim });
+    if fold.on_hover_text(tr("Open or close the group")).clicked() { ui.data_mut(|d| d.insert_temp(closed_id, !closed)); }
     FOLDER.paint(ui.painter(), pos2(r.left()+25.0, r.center().y), 17.0, false, t.dim);
     let edit = base.with("name");
     let name = Rect::from_min_max(pos2(r.left()+39.0,r.center().y-10.0),pos2(body.right(),r.center().y+10.0));
@@ -569,15 +583,21 @@ fn group_row(ui: &mut Ui, st: &mut Studio, id: u32, r: Rect) {
         let last = st.engine.state.layers.last().is_some_and(|l| l.group == Some(id));
         if ui.add_enabled_ui(!last, |ui| item(ui, Some(RIGHT), tr("Move group up"), "")).inner.clicked() { st.group_move(id, true); ui.close(); }
         if ui.add_enabled_ui(!first, |ui| item(ui, Some(DOWN), tr("Move group down"), "")).inner.clicked() { st.group_move(id, false); ui.close(); }
+        if item(ui, Some(MOVE), tr("Move the whole group"), "").clicked() { st.pick_group(id, false); st.go(Tool::Move); ui.close(); }
+        let locked = mine.iter().all(|i| st.held(*i));
+        if item(ui, Some(if locked { UNLOCK } else { LOCK }), if locked { tr("Unlock all layers") } else { tr("Lock all layers") }, "").clicked() { st.hold_all(mine.clone(), !locked); ui.close(); }
         if item(ui, Some(FOLDER), tr("Ungroup"), "").clicked() { st.ungroup(id); ui.close(); }
     });
-    if resp.clicked() { ui.data_mut(|d| d.insert_temp(closed_id, !closed)); }
-    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, &g.name));
+    resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, all, &g.name));
+    if resp.double_clicked() { ui.data_mut(|d| d.insert_temp(edit, g.name.clone())); }
+    let resp = resp.on_hover_text(tr("Click to choose the whole group. Then V moves, resizes and turns it as one"));
+    if resp.clicked() { let m = ui.input(|i| i.modifiers); st.pick_group(id, m.command || m.shift); }
 }
 fn layer_row(ui: &mut Ui, st: &mut Studio, l: &Rc<Layer>, r: Rect, held: bool, n: usize) {
     let t = theme();
     let id = Id::unique(("layer", l.id));
-    let on = st.engine.state.active == l.id;
+    let now = st.engine.state.active == l.id;
+    let on = now || st.picks().contains(&l.id) && l.mask_of.is_none();
     let shown = l.visible && l.group.and_then(|g|st.engine.state.group(g)).is_none_or(|g|g.visible);
     let resp = ui.interact(r, id, if l.mask_of.is_some() { Sense::click() } else { Sense::click_and_drag() });
     let k = motion::ease(ui.ctx(), id.with("on"), on, 0.14);
@@ -610,7 +630,17 @@ fn layer_row(ui: &mut Ui, st: &mut Studio, l: &Rc<Layer>, r: Rect, held: bool, n
     let eye = eye.on_hover_text(tr(if l.mask_of.is_some() { "Enable or disable mask" } else { "Show or hide" }));
     if eye.clicked() { let v = !l.visible; st.again = None; st.layer(l.id, "Show or hide", |l| l.visible = v); st.again = None; }
     let sign = match l.kind { Kind::Vector(_) => Some(SHAPES), Kind::Sticker(_) => Some(STICKER), Kind::Paint | Kind::Adjustment(_) => None };
-    for s in [l.lock.then_some(LOCK), sign].into_iter().flatten() { s.paint(&p, pos2(right - 6.0, r.center().y), 13.0, false, t.dim); right -= 18.0; }
+    let bolt = l.mask_of.is_none() && (l.hold || resp.hovered() || ui.rect_contains_pointer(r)) && l.adjustment().is_none() && !held;
+    if bolt {
+        let c = pos2(right - 6.0, r.center().y);
+        let b = ui.interact(Rect::from_center_size(c, vec2(20.0, 30.0)), id.with("bolt"), Sense::click());
+        if l.hold { LOCK } else { UNLOCK }.live(&p, &b, c, 15.0, l.hold, if l.hold || b.hovered() { t.text } else { t.dim.gamma_multiply(0.6) });
+        let words = if l.hold { tr("Unlock layer") } else { tr("Lock layer") };
+        b.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, l.hold, words));
+        if shortcut_hint(b, words, "Ctrl+L", tr("A locked layer cannot be painted on, moved or deleted")).clicked() { st.hold(l.id, !l.hold); }
+        right -= 20.0;
+    }
+    for s in [l.lock.then_some(SEE_THROUGH), sign].into_iter().flatten() { s.paint(&p, pos2(right - 6.0, r.center().y), 13.0, false, t.dim); right -= 18.0; }
     let edit = id.with("name");
     let tx = th.right() + 9.0;
     let name = Rect::from_min_max(pos2(tx, r.center().y - 10.0), pos2(right, r.center().y + 10.0));
@@ -625,11 +655,14 @@ fn layer_row(ui: &mut Ui, st: &mut Studio, l: &Rc<Layer>, r: Rect, held: bool, n
         let two = sub.is_some();
         let c = if shown { t.text } else { t.dim };
         let q = p.with_clip_rect(name.expand2(vec2(0.0, 8.0)).intersect(p.clip_rect()));
-        q.text(pos2(tx, r.center().y - if two { 7.0 } else { 0.0 }), Align2::LEFT_CENTER, &l.name, if on { bold(12.5) } else { font(12.5) }, c);
+        q.text(pos2(tx, r.center().y - if two { 7.0 } else { 0.0 }), Align2::LEFT_CENTER, &l.name, if now { bold(12.5) } else { font(12.5) }, c);
         if let Some(sub)=sub { q.text(pos2(tx, r.center().y + 8.0), Align2::LEFT_CENTER, sub, font(10.5), t.dim); }
     }
     resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, on, &l.name));
-    if resp.clicked() { st.pick_layer(l.id); }
+    if resp.clicked() {
+        let m = ui.input(|i| i.modifiers);
+        if l.mask_of.is_none() && m.command { st.pick_also(l.id); } else if l.mask_of.is_none() && m.shift { st.pick_through(l.id); } else { st.pick_layer(l.id); }
+    }
     if resp.double_clicked() { ui.data_mut(|d| d.insert_temp(edit, l.name.clone())); }
     if l.mask_of.is_none() && resp.dragged() && n > 1 && let Some(q) = resp.interact_pointer_pos() { if st.engine.state.active != l.id { st.pick_layer(l.id); } ui.data_mut(|d| d.insert_temp(Id::unique("pull-layer"), (l.id, q.y))); }
     resp.context_menu(|ui| { ui.set_width(LAYER_MENU_WIDTH); layer_menu(ui, st, l) });
@@ -637,7 +670,7 @@ fn layer_row(ui: &mut Ui, st: &mut Studio, l: &Rc<Layer>, r: Rect, held: bool, n
 fn layer_menu(ui: &mut Ui, st: &mut Studio, l: &Rc<Layer>) {
     ui.set_width(LAYER_MENU_WIDTH);
     let max_height=(ui.ctx().content_rect().height()-30.0).max(90.0);
-    egui::ScrollArea::vertical().id_salt("layer-menu-scroll").auto_shrink([false,true]).max_height(max_height).show(ui,|ui| {
+    egui::ScrollArea::vertical().id_salt("layer-menu-scroll").auto_shrink([false,true]).max_height(max_height).min_scrolled_height(max_height).show(ui,|ui| {
         ui.set_width(LAYER_MENU_WIDTH);
         layer_menu_items(ui,st,l);
     });
@@ -659,7 +692,7 @@ fn layer_menu_items(ui: &mut Ui, st: &mut Studio, l: &Rc<Layer>) {
     if st.engine.state.mask_for(id).is_none() {
         if item(ui, Some(GRAY), tr("Add layer mask"), "Ctrl+Shift+M").clicked() { mask_layer(ui.ctx(),st,id); done = true; }
     } else if item(ui, Some(GRAY), tr("Edit layer mask"), "Ctrl+Shift+M").clicked() { mask_layer(ui.ctx(),st,id); done = true; }
-    if l.group.is_none() && item(ui, Some(FOLDER), tr("New layer group"), "Ctrl+G").clicked() { group_layer(ui.ctx(),st,id); done = true; }
+    if (l.group.is_none() || st.several()) && item(ui, Some(FOLDER), tr("New layer group"), "Ctrl+G").clicked() { group_layer(ui.ctx(),st,id); done = true; }
     let groups = st.engine.state.groups.clone();
     if !groups.is_empty() {
         for g in groups.iter().filter(|g| l.group != Some(g.id)) {
@@ -675,7 +708,8 @@ fn layer_menu_items(ui: &mut Ui, st: &mut Studio, l: &Rc<Layer>) {
     if item(ui, Some(PEN_), tr("Rename"), "").clicked() { ui.data_mut(|d| d.insert_temp(Id::unique(("layer", id)).with("name"), l.name.clone())); done = true; }
     rule(ui);
     if l.adjustment().is_none() && item_on(ui, Some(CLIP), tr("Clip to layer below"), "", l.clip).on_hover_text(tr("Shows only where the layer below has paint")).clicked() { let v = !l.clip; st.again = None; st.layer(id, "Clip to layer below", |l| l.clip = v); st.again = None; done = true; }
-    if matches!(l.kind, Kind::Paint) && item_on(ui, Some(LOCK), tr("Lock transparency"), "", l.lock).on_hover_text(tr("Paint only where this layer already has paint")).clicked() { let v = !l.lock; st.again = None; st.layer(id, "Lock transparency", |l| l.lock = v); st.again = None; done = true; }
+    if matches!(l.kind, Kind::Paint) && item_on(ui, Some(SEE_THROUGH), tr("Lock transparency"), "", l.lock).on_hover_text(tr("Paint only where this layer already has paint")).clicked() { let v = !l.lock; st.again = None; st.layer(id, "Lock transparency", |l| l.lock = v); st.again = None; done = true; }
+    if l.adjustment().is_none() && item_on(ui, Some(LOCK), tr("Lock layer"), "Ctrl+L", l.hold).on_hover_text(tr("A locked layer cannot be painted on, moved or deleted")).clicked() { st.hold(id, !l.hold); done = true; }
     rule(ui);
     if ui.add_enabled_ui(st.can_drop_layer(id), |ui| item(ui, Some(TRASH), tr("Delete layer"), "")).inner.clicked() { st.drop_layer(id); done = true; }
     if done { ui.close(); }

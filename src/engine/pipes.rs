@@ -1,5 +1,5 @@
 //! The programs that run on the graphics card. Each is made when it is first needed, so the app starts fast.
-use crate::gpu::{Gpu, MASK, PipeOpts, RGBA};
+use crate::gpu::{Gpu, MASK, PipeOpts, RGBA, TONED};
 use std::sync::{Arc, OnceLock};
 use wgpu::{BlendComponent, BlendFactor as F, BlendOperation as O, BlendState, RenderPipeline, VertexFormat as V, VertexStepMode as S};
 
@@ -19,7 +19,7 @@ macro_rules! lazy {
             $(pub fn $name(&self) -> &RenderPipeline { self.slots.$name.get_or_init(|| self.make(stringify!($name))) })* }
     };
 }
-lazy!(comp_color, mip, dab_max, commit, model_max, dab_add, model_add, stamp, decal, comp_all, mip_mask, smear_in, smear, smear_out, normal);
+lazy!(comp_color, mip, dab_max, commit, model_max, dab_add, model_add, stamp, decal, comp_all, mip_mask, smear_in, smear, smear_out, normal, dab_over, model_over);
 
 pub struct Pipes { gpu: Arc<Gpu>, slots: Slots, layer_color: OnceLock<RenderPipeline>, layer_all: OnceLock<RenderPipeline>, adjust_color: OnceLock<RenderPipeline>, adjust_all: OnceLock<RenderPipeline>, adjust_warm_color: OnceLock<()>, adjust_warm_all: OnceLock<()>, gradient: OnceLock<RenderPipeline> }
 
@@ -27,6 +27,9 @@ pub struct Pipes { gpu: Arc<Gpu>, slots: Slots, layer_color: OnceLock<RenderPipe
 const MAX: BlendState = BlendState { color: BlendComponent { src_factor: F::One, dst_factor: F::One, operation: O::Max }, alpha: BlendComponent { src_factor: F::One, dst_factor: F::One, operation: O::Max } };
 /// Marks lie on top of each other and add up.
 const ADD: BlendState = BlendState { color: BlendComponent { src_factor: F::One, dst_factor: F::OneMinusSrc, operation: O::Add }, alpha: BlendComponent { src_factor: F::One, dst_factor: F::OneMinusSrcAlpha, operation: O::Add } };
+
+/// A mark hides what lies below it; its tone comes multiplied by its coverage.
+const OVER: BlendState = BlendState { color: BlendComponent { src_factor: F::One, dst_factor: F::OneMinusSrcAlpha, operation: O::Add }, alpha: BlendComponent { src_factor: F::One, dst_factor: F::OneMinusSrcAlpha, operation: O::Add } };
 
 /// One tile to draw: its cell on the work sheet, its place in the picture, its old pixels.
 #[repr(C)]
@@ -62,6 +65,8 @@ impl Pipes {
         let tri = PipeOpts::default();
         let a_dab = wgpu::vertex_attr_array![0 => Float32x4, 1 => Float32x2];
         let a_model = wgpu::vertex_attr_array![0 => Float32x2, 1 => Float32x3, 2 => Float32x4, 3 => Float32x2];
+        let a_stamp = wgpu::vertex_attr_array![0 => Float32x4, 1 => Float32x2, 4 => Float32x3];
+        let a_solid = wgpu::vertex_attr_array![0 => Float32x2, 1 => Float32x3, 2 => Float32x4, 3 => Float32x2, 4 => Float32x3];
         let a_cell = wgpu::vertex_attr_array![0 => Uint32, 1 => Uint32x2, 2 => Uint32x2];
         let a_at = [wgpu::VertexAttribute { format: V::Uint32x2, offset: 4, shader_location: 0 }];
         let a_decal = wgpu::vertex_attr_array![0 => Float32x2, 1 => Float32x3];
@@ -69,15 +74,18 @@ impl Pipes {
         let cell = buf(20, S::Instance, &a_cell);
         let at = buf(20, S::Instance, &a_at);
         let dab = |vs, blend, b: &[Option<wgpu::VertexBufferLayout<'_>>], o| g.pipeline(&g.shader("dab", &[include_str!("../shaders/dab.wgsl")]), vs, "fs", b, &[(MASK, Some(blend))], o);
+        let stamp = |vs, b: &[Option<wgpu::VertexBufferLayout<'_>>], o| g.pipeline(&g.shader("stamps", &[include_str!("../shaders/stamps.wgsl")]), vs, "fs", b, &[(TONED, Some(OVER))], o);
         let comp = || g.shader("comp", &[COMMON, PATTERNS, include_str!("../shaders/comp.wgsl")]);
         let comp_layers = || g.shader("comp_layers", &[COMMON, PATTERNS, include_str!("../shaders/comp_layers.wgsl")]);
         let comp_adjust = || g.shader("comp_adjust", &[COMMON, PATTERNS, include_str!("../shaders/comp_adjust.wgsl")]);
         let blit = || g.shader("blit", &[include_str!("../shaders/blit.wgsl")]);
         match name {
-            "dab_max" => dab("flat_vs", MAX, &buf(24, S::Instance, &a_dab), quad),
-            "dab_add" => dab("flat_vs", ADD, &buf(24, S::Instance, &a_dab), quad),
-            "model_max" => dab("model_vs", MAX, &buf(44, S::Vertex, &a_model), tri),
-            "model_add" => dab("model_vs", ADD, &buf(44, S::Vertex, &a_model), tri),
+            "dab_max" => dab("flat_vs", MAX, &buf(36, S::Instance, &a_dab), quad),
+            "dab_add" => dab("flat_vs", ADD, &buf(36, S::Instance, &a_dab), quad),
+            "model_max" => dab("model_vs", MAX, &buf(56, S::Vertex, &a_model), tri),
+            "model_add" => dab("model_vs", ADD, &buf(56, S::Vertex, &a_model), tri),
+            "dab_over" => stamp("flat_vs", &buf(36, S::Instance, &a_stamp), quad),
+            "model_over" => stamp("model_vs", &buf(56, S::Vertex, &a_solid), tri),
             "commit" => g.pipeline(&g.shader("commit", &[COMMON, include_str!("../shaders/commit.wgsl")]), "vs", "fs", &cell, &[(RGBA, None)], quad),
             "gradient" => g.pipeline(&g.shader("gradient", &[COMMON, include_str!("../shaders/gradient.wgsl")]), "vs", "fs", &cell, &[(RGBA, None)], quad),
             "stamp" => g.pipeline(&g.shader("stamp", &[COMMON, include_str!("../shaders/stamp.wgsl")]), "vs", "fs", &cell, &[(RGBA, None)], quad),

@@ -10,11 +10,18 @@ A light, native drawing and painting app for illustration, pixel art, and game t
 
 ## What you can do
 
-- **Draw and paint:** pressure-sensitive brushes, sharp pixel art, seamless patterns, and editable vector shapes.
+- **Draw and paint:** 35 pressure-sensitive brushes sorted by what they are for in a game (basics, characters, nature, effects, trims and textures), sharp pixel art, seamless patterns, and editable vector shapes.
+- **Keep control of many layers:** move, resize and turn a whole group or several chosen layers at once (click the group or Ctrl+click layers, then `V`), lock layers (`Ctrl+L`), and mirror the view to spot mistakes (`N`).
 - **Refine non-destructively:** layer groups, masks, color adjustments, editable gradient drafts, movable symmetry guides, and a resizable Properties and Layers sidebar.
 - **Paint game assets:** work on a low-poly model and its UV texture side by side, import GLB files, and connect to Blender while you paint.
 - **Cut a character into parts:** draw a line around an arm or a head with the scissors (`J`). Each part gets a name, a joint and a round hidden end, and **Send to Ply** hands the figure over to [Ply](https://github.com/Quang-APP/Ply) with its skeleton. Send again after changes; the animation stays.
 - **Learn as you go:** 137 drawing lessons, from line control to form, light and shadow, color, perspective, and game art.
+
+### Brushes for more than characters
+
+![A small game scene with clouds, pines, a campfire, a rope bridge, a stone gate with a vine, a neon ring and lightning, painted only with Smock's own brushes](docs/screenshots/brushes.png)
+
+*Everything with a shape in this scene is a brush stroke. `cargo run --example scene -- out.png` paints it again.*
 
 ### Paint on models and textures together
 

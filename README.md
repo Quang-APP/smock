@@ -6,7 +6,7 @@ A lightweight native painting app for illustration, pixel art, and game textures
 
 ![Smock illustration workspace with atmospheric lighting, a masked color adjustment, and layered painting controls](docs/screenshots/painting.png)
 
-- Pressure-sensitive brushes, pixel art, and editable vector shapes.
+- 35 pressure-sensitive brushes, from ink and watercolor to grass, smoke and lightning; pixel art and editable vector shapes.
 - Layer groups, masks, gradients, symmetry, and color adjustments.
 - Cut a drawn character into parts with joints and send it to [Ply](https://github.com/Quang-APP/Ply) to animate for Godot.
 - Live Blender connection and paired model and UV painting.

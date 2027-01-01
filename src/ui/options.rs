@@ -80,33 +80,7 @@ pub fn show(ctx: &egui::Context, st: &mut Studio, area: Rect, k: f32, shelf: &mu
 fn px(v: f32) -> String { if v < 10.0 && v.fract() > 0.05 { format!("{v:.1}") } else { format!("{v:.0}") } }
 
 fn brush(ui: &mut Ui, st: &mut Studio, shelf: &mut Shelf) {
-    let t = theme();
-    if st.tool == Tool::Brush {
-        // The brush shows itself as a stroke.
-        let (r, resp) = ui.allocate_exact_size(vec2(122.0, 32.0), Sense::click());
-        let h = motion::ease(ui.ctx(), resp.id.with("h"), resp.hovered(), 0.12);
-        ui.painter().rect_filled(r, 9.0, t.raised.lerp_to_gamma(t.hover, h));
-        let img = sample(ui.ctx(), shelf, st, st.set.kind, t.dark);
-        ui.painter().image(img.id(), Rect::from_min_size(r.min + vec2(4.0, 2.0), vec2(56.0, 28.0)), full_uv(), Color32::WHITE);
-        ui.painter().text(pos2(r.left() + 64.0, r.center().y), Align2::LEFT_CENTER, tr(stock::BRUSHES[st.set.kind].name), bold(12.5), t.text);
-        resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tr("Brushes")));
-        popup(&resp, 268.0, |ui| {
-            egui::Grid::new("brushes").spacing(vec2(6.0, 6.0)).show(ui, |ui| for i in 0..stock::BRUSHES.len() {
-                let (r, b) = ui.allocate_exact_size(vec2(131.0, 58.0), Sense::click());
-                let on = st.set.kind == i;
-                let k = motion::ease(ui.ctx(), b.id.with("on"), on, 0.14);
-                let h = motion::ease(ui.ctx(), b.id.with("h"), b.hovered(), 0.12);
-                ui.painter().rect_filled(r, 9.0, t.raised.lerp_to_gamma(t.hover, h));
-                ui.painter().rect_stroke(r, 9.0, Stroke::new(1.5 * k, t.on), egui::StrokeKind::Inside);
-                let img = sample(ui.ctx(), shelf, st, i, t.dark);
-                ui.painter().image(img.id(), Rect::from_min_size(r.min + vec2(18.0, 0.0), vec2(96.0, 38.0)), full_uv(), Color32::WHITE);
-                ui.painter().text(pos2(r.left() + 9.0, r.bottom() - 11.0), Align2::LEFT_CENTER, tr(stock::BRUSHES[i].name), font(11.5), t.text);
-                ui.painter().text(pos2(r.right() - 9.0, r.bottom() - 11.0), Align2::RIGHT_CENTER, i + 1, font(11.0), t.dim);
-                if shortcut(b,tr(stock::BRUSHES[i].name),if i<8{["1","2","3","4","5","6","7","8"][i]}else{""}).clicked() { st.set.kind = i; ui.close(); }
-                if i % 2 == 1 { ui.end_row(); }
-            });
-        });
-    }
+    if st.tool == Tool::Brush { super::brushes::button(ui, st, shelf); }
     let tip = st.brush().tip;
     let mut b = *st.brush();
     let top = if tip == Tip::Pixel { 64.0 } else { 600.0 };
@@ -128,10 +102,21 @@ fn brush(ui: &mut Ui, st: &mut Studio, shelf: &mut Shelf) {
             (b.thin, b.faint) = (1.0 - w, 1.0 - f);
             ui.add_space(4.0);
             title(ui, tr("Stroke"));
-            c |= slide(ui, &mut b.hard, Slide { name: tr("Hardness"), min: 0.0, max: 1.0, curve: false, show: &percent }, 232.0).changed();
-            c |= slide(ui, &mut b.flow, Slide { name: tr("Flow"), min: 0.02, max: 1.0, curve: false, show: &percent }, 232.0).changed();
-            c |= slide(ui, &mut b.steady, Slide { name: tr("Smoothing"), min: 0.0, max: 1.0, curve: false, show: &percent }, 232.0).on_hover_text(tr("Smooths shaky lines. Higher values trail behind the pen")).changed();
-            c |= toggle(ui, &mut b.build, tr("Build up when overlapping")).changed();
+            let mut part = |ui: &mut Ui, v: &mut f32, name: &'static str, min: f32, max: f32, tip: &'static str| { let r = slide(ui, v, Slide { name: tr(name), min, max, curve: false, show: &|v| percent(v / max) }, 232.0); c |= if tip.is_empty() { r } else { r.on_hover_text(tr(tip)) }.changed(); };
+            if b.tip.look() == 0 { part(ui, &mut b.hard, "Hardness", 0.0, 1.0, ""); }
+            part(ui, &mut b.flow, "Flow", 0.02, 1.0, "");
+            if b.tip.stamped() && !matches!(b.tip, Tip::Hair | Tip::Vine) {
+                // Closer together is more, so the slider runs the other way.
+                let (lo, hi) = (0.08f32, 2.0f32); let mut near = 1.0 - ((b.spacing / lo).ln() / (hi / lo).ln()).clamp(0.0, 1.0); let was = near;
+                part(ui, &mut near, "Density", 0.0, 1.0, "How many marks there are along the line");
+                if near != was { b.spacing = lo * (hi / lo).powf(1.0 - near); }
+                part(ui, &mut b.stray, "Spread", 0.0, 1.5, "How far marks stray from the line");
+                part(ui, &mut b.uneven, "Uneven sizes", 0.0, 0.9, "");
+                part(ui, &mut b.twist, "Turn at random", 0.0, 1.0, "");
+            }
+            if b.tip.stamped() || b.tip == Tip::Edge { part(ui, &mut b.vary, "Light and dark", 0.0, 1.0, "How much the marks differ from your color"); }
+            part(ui, &mut b.steady, "Smoothing", 0.0, 1.0, "Smooths shaky lines. Higher values trail behind the pen");
+            if b.tip.look() == 0 { c |= toggle(ui, &mut b.build, tr("Build up when overlapping")).changed(); }
             if c { *st.brush_mut() = b; }
             ui.add_space(2.0);
             if button_w(ui, Some(RESET), tr("Reset brush"), false, Some(232.0)).clicked() {
@@ -145,29 +130,6 @@ fn brush(ui: &mut Ui, st: &mut Studio, shelf: &mut Shelf) {
     if st.scene().is_some() { rails(ui, st); }
 }
 fn full_uv() -> Rect { Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)) }
-
-/// A stroke of the brush, drawn once by the engine itself.
-fn sample(ctx: &egui::Context, shelf: &mut Shelf, st: &Studio, i: usize, dark: bool) -> egui::TextureHandle {
-    shelf.get(ctx, (if dark { 1 } else { 2 }, i as u64), || (192, 76, stroke_picture(st, i, if dark { 236 } else { 30 })))
-}
-// Borrow the live Studio rather than retaining a GPU in thread-local storage.
-// Windows can destroy TLS under the DLL loader lock, where DXGI object release is unsafe.
-fn stroke_picture(st: &Studio, i: usize, grey: u8) -> Vec<u8> {
-    use crate::engine::{Engine, Ink, Mode, brush::Touch};
-    let mut e = Engine::with(st.gpu.clone(), st.engine.pipes.clone(), 192, 76);
-    e.state.add("");
-    let mut b = stock::BRUSHES[i].brush;
-    b.size = match b.tip { Tip::Pixel => 7.0, Tip::Spray => 40.0, Tip::Round if b.hard < 0.1 => 38.0, Tip::Round if b.thin < 0.5 => 17.0, Tip::Flat => 22.0, _ => 24.0 };
-    if b.hard < 0.1 && b.tip == Tip::Round { b.flow = 0.3; }
-    b.steady = 0.0;
-    let v = grey as f32 / 255.0;
-    e.stroke_begin(b, Ink { color: [v; 3], pattern: None }, Mode::Paint, None);
-    let t: Vec<Touch> = (0..=60).map(|i| { let u = i as f32 / 60.0; let y = 38.0 - (u * std::f32::consts::TAU).sin() * 17.0; Touch { at: glam::vec2(22.0 + u * 148.0, if b.tip == Tip::Pixel { (y / 7.0).round() * 7.0 } else { y }), p: (u * std::f32::consts::PI).sin().powf(0.7).max(0.06), t: i as f64 * 0.008 } }).collect();
-    e.stroke_flat(&t);
-    e.stroke_end();
-    let l = e.state.layer().unwrap().clone();
-    e.layer_pixels(&l)
-}
 
 /// What the paint is: a plain colour, or a repeating picture.
 fn pattern(ui: &mut Ui, st: &mut Studio, shelf: &mut Shelf) {
@@ -312,6 +274,8 @@ fn moving(ui: &mut Ui, st: &mut Studio) {
     if st.box_now().is_none() && st.sticker_now().is_none() { ui.add_space(6.0); note(ui, tr("Click something on this layer to move it")); ui.add_space(6.0); return; }
     turns(ui, st);
     if st.engine.lifted() {
+        let n = st.picks().len();
+        if n > 1 { note(ui, &format!("{n} {}", tr("layers together"))); }
         if shortcut(button(ui, Some(CHECK), tr("Apply"), true),tr("Apply"),"Enter").clicked() { st.go(Tool::Brush); }
         if tool(ui, X, false, 32.0, &format!("{}\nEsc", tr("Cancel move"))).clicked() { st.undo(); }
     }

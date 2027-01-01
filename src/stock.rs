@@ -1,17 +1,62 @@
 //! What the app brings along: brushes, materials, patterns, stickers, colours.
 use crate::{engine::{brush::*, doc::Material}, vector::{Geo, Node, Shape}};
 
-pub struct BrushKind { pub name: &'static str, pub brush: Brush }
+pub struct BrushKind { pub name: &'static str, /// Where it is found.
+    pub rack: Rack, /// What it is good for, in one line.
+    pub about: &'static str, /// The colour it shows itself in; nothing: like a pencil on paper.
+    pub dress: Option<[u8; 3]>, pub brush: Brush }
+
+/// Brushes are sorted by the part of a game they are for.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Rack { Basics, Figures, Nature, Effects, Trims }
+impl Rack {
+    pub const ALL: [Rack; 5] = [Rack::Basics, Rack::Figures, Rack::Nature, Rack::Effects, Rack::Trims];
+    pub fn name(self) -> &'static str { match self { Rack::Basics => "Basics", Rack::Figures => "Characters", Rack::Nature => "Nature", Rack::Effects => "Effects", Rack::Trims => "Trims and textures" } }
+}
 const B: Brush = Brush::new(Tip::Round, 24.0);
-pub const BRUSHES: [BrushKind; 8] = [
-    BrushKind { name: "Ink", brush: Brush { size: 18.0, thin: 0.08, hard: 0.96, steady: 0.45, ..B } },
-    BrushKind { name: "Marker", brush: Brush { size: 48.0, hard: 0.94, ..B } },
-    BrushKind { name: "Soft", brush: Brush { size: 120.0, hard: 0.0, flow: 0.14, faint: 0.1, build: true, spacing: 0.05, ..B } },
-    BrushKind { name: "Gouache", brush: Brush { tip: Tip::Bristle, size: 70.0, thin: 0.45, hard: 0.86, spacing: 0.035, ..B } },
-    BrushKind { name: "Chalk", brush: Brush { tip: Tip::Chalk, size: 40.0, thin: 0.35, faint: 0.55, hard: 0.7, spacing: 0.08, ..B } },
-    BrushKind { name: "Flat", brush: Brush { tip: Tip::Flat, size: 40.0, thin: 0.6, hard: 0.95, spacing: 0.03, ..B } },
-    BrushKind { name: "Spray", brush: Brush { tip: Tip::Spray, size: 110.0, faint: 0.4, hard: 0.0, spacing: 0.22, steady: 0.0, ..B } },
-    BrushKind { name: "Pixel", brush: Brush { tip: Tip::Pixel, size: 1.0, hard: 1.0, steady: 0.0, ..B } },
+/// A brush whose marks are little pictures.
+const fn strewn(tip: Tip, size: f32, spacing: f32, stray: f32, uneven: f32, twist: f32, vary: f32) -> Brush { Brush { thin: 0.35, hard: 1.0, spacing, steady: 0.3, stray, uneven, twist, vary, ..Brush::new(tip, size) } }
+const fn kind(rack: Rack, name: &'static str, about: &'static str, dress: u32, brush: Brush) -> BrushKind {
+    BrushKind { name, rack, about, dress: if dress == 0 { None } else { Some([(dress >> 16) as u8, (dress >> 8) as u8, dress as u8]) }, brush }
+}
+use Rack::*;
+/// The first eight keep their places: they are on the keys 1 to 8. New ones only ever join at the end.
+pub const BRUSHES: [BrushKind; 35] = [
+    kind(Basics, "Ink", "Clean outlines that swell with pressure", 0, Brush { size: 18.0, thin: 0.08, hard: 0.96, steady: 0.45, ..B }),
+    kind(Basics, "Marker", "Even lines and flat areas of color", 0, Brush { size: 48.0, hard: 0.94, ..B }),
+    kind(Basics, "Soft", "Shadows, blush and soft light", 0, Brush { size: 120.0, hard: 0.0, flow: 0.14, faint: 0.1, build: true, spacing: 0.05, ..B }),
+    kind(Basics, "Gouache", "Painting backgrounds with visible strokes", 0, Brush { tip: Tip::Bristle, size: 70.0, thin: 0.45, hard: 0.86, spacing: 0.035, ..B }),
+    kind(Basics, "Chalk", "Rough ground, dust and sketches", 0, Brush { tip: Tip::Chalk, size: 40.0, thin: 0.35, faint: 0.55, hard: 0.7, spacing: 0.08, ..B }),
+    kind(Basics, "Flat", "Lettering and strokes with sharp sides", 0, Brush { tip: Tip::Flat, size: 40.0, thin: 0.6, hard: 0.95, spacing: 0.03, ..B }),
+    kind(Basics, "Spray", "Grain, sand and worn edges", 0, Brush { tip: Tip::Spray, size: 110.0, faint: 0.4, hard: 0.0, spacing: 0.22, steady: 0.0, ..B }),
+    kind(Basics, "Pixel", "Pixel art, one square at a time", 0, Brush { tip: Tip::Pixel, size: 1.0, hard: 1.0, steady: 0.0, ..B }),
+    kind(Figures, "Pencil", "Sketching a character before the clean lines", 0, Brush { tip: Tip::Pencil, size: 11.0, thin: 0.45, faint: 0.25, hard: 0.75, spacing: 0.07, steady: 0.25, ..B }),
+    kind(Figures, "Dry ink", "Outlines with a rough, hand-inked edge", 0, Brush { tip: Tip::Dry, size: 26.0, thin: 0.12, faint: 0.2, hard: 0.95, spacing: 0.035, steady: 0.4, ..B }),
+    kind(Figures, "Watercolor", "Soft washes for clothes, skin and skies", 0x3f86c9, Brush { tip: Tip::Water, size: 90.0, thin: 0.55, hard: 0.0, spacing: 0.035, ..B }),
+    kind(Figures, "Hair", "Locks of hair, manes and tails in one stroke", 0xb5542c, Brush { thin: 0.1, steady: 0.5, ..strewn(Tip::Hair, 70.0, 0.045, 0.0, 0.0, 0.0, 0.75) }),
+    kind(Figures, "Fur", "Animals, collars and fluffy hoods", 0xb07a46, strewn(Tip::Fur, 64.0, 0.085, 0.24, 0.35, 0.06, 0.8)),
+    kind(Figures, "Hatching", "Comic shading and scratches", 0, Brush { thin: 0.6, ..strewn(Tip::Hatch, 56.0, 0.15, 0.0, 0.22, 0.012, 0.0) }),
+    kind(Nature, "Grass", "Meadows and tufts along the ground", 0x5fa83a, strewn(Tip::Grass, 90.0, 0.16, 0.1, 0.45, 0.03, 0.9)),
+    kind(Nature, "Leaves", "Treetops, bushes and fallen leaves", 0x4f9d3c, strewn(Tip::Leaf, 46.0, 0.2, 0.75, 0.45, 0.0, 1.0)),
+    kind(Nature, "Vine", "Climbing plants on walls and frames", 0x3f9a55, Brush { steady: 0.45, ..strewn(Tip::Vine, 70.0, 0.1, 0.0, 0.35, 0.0, 0.9) }),
+    kind(Nature, "Pine", "Fir branches and ferns", 0x2f7d5b, strewn(Tip::Pine, 84.0, 0.26, 0.18, 0.3, 0.1, 0.9)),
+    kind(Nature, "Flowers", "Flowers in the grass and garlands", 0xe8638c, strewn(Tip::Flower, 44.0, 0.6, 0.7, 0.55, 0.06, 0.9)),
+    kind(Nature, "Clouds", "Clouds, foam and dust behind a runner", 0xa9c9ee, Brush { thin: 0.3, ..strewn(Tip::Cloud, 110.0, 0.2, 0.26, 0.5, 0.0, 0.8) }),
+    kind(Nature, "Rocks", "Cliffs, rubble and crystals", 0x8b8a94, strewn(Tip::Rock, 78.0, 0.5, 0.35, 0.6, 0.05, 1.0)),
+    kind(Nature, "Pebbles", "Paths, river beds and cave floors", 0xa99a86, strewn(Tip::Pebble, 34.0, 0.42, 0.9, 0.6, 0.06, 0.9)),
+    kind(Effects, "Smoke", "Smoke, mist and steam", 0x8d93a6, Brush { faint: 0.25, flow: 0.3, ..strewn(Tip::Smoke, 150.0, 0.13, 0.22, 0.45, 0.0, 0.7) }),
+    kind(Effects, "Flames", "Torches, campfires and burning swords", 0xf0701c, strewn(Tip::Flame, 96.0, 0.2, 0.14, 0.55, 0.03, 1.0)),
+    kind(Effects, "Sparkles", "Magic, treasure and shiny pickups", 0xf6b93b, strewn(Tip::Spark, 56.0, 0.75, 1.0, 0.75, 0.0, 1.0)),
+    kind(Effects, "Neon", "Lasers, magic circles and glowing signs", 0x22b8ff, Brush { tip: Tip::Neon, size: 44.0, thin: 0.5, hard: 0.0, spacing: 0.03, steady: 0.5, ..B }),
+    kind(Effects, "Lightning", "Lightning and electric attacks", 0x7a6bff, Brush { tip: Tip::Bolt, size: 30.0, thin: 0.5, hard: 0.0, vary: 1.0, spacing: 0.05, steady: 0.5, ..B }),
+    kind(Effects, "Bubbles", "Water, potions and soap", 0x39b5d8, strewn(Tip::Bubble, 60.0, 0.6, 0.85, 0.75, 0.0, 1.0)),
+    kind(Effects, "Splatter", "Paint, mud and slime hits", 0xd8434e, strewn(Tip::Splat, 90.0, 0.62, 0.35, 0.55, 0.0, 0.3)),
+    kind(Trims, "Outlined", "Tails, tentacles and buttons, filled and outlined at once", 0x58b368, Brush { tip: Tip::Edge, size: 46.0, thin: 0.3, hard: 0.0, spacing: 0.03, steady: 0.5, vary: 0.8, ..B }),
+    kind(Trims, "Dotted line", "Routes on a map and aiming lines", 0xe0573e, Brush { thin: 0.75, steady: 0.5, ..strewn(Tip::Dot, 14.0, 1.7, 0.0, 0.0, 0.0, 0.0) }),
+    kind(Trims, "Stitches", "Seams on clothes, bags and patches", 0xe9c98c, Brush { thin: 0.8, steady: 0.5, ..strewn(Tip::Stitch, 26.0, 1.18, 0.0, 0.0, 0.0, 0.8) }),
+    kind(Trims, "Rope", "Ropes, bridges and frames", 0xc79a5b, Brush { thin: 0.8, steady: 0.5, ..strewn(Tip::Rope, 34.0, 0.3, 0.0, 0.0, 0.0, 1.0) }),
+    kind(Trims, "Chain", "Chains, necklaces and hanging signs", 0x9aa3b5, Brush { thin: 0.85, steady: 0.5, ..strewn(Tip::Chain, 38.0, 0.6, 0.0, 0.0, 0.0, 1.0) }),
+    kind(Trims, "Sponge", "Moss, rust and worn walls", 0x6c8f5a, Brush { faint: 0.5, ..strewn(Tip::Sponge, 110.0, 0.24, 0.3, 0.3, 0.0, 0.9) }),
 ];
 pub const PIXEL: usize = 7;
 

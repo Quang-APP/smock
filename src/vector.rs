@@ -5,6 +5,23 @@ use glam::{Vec2, vec2};
 use serde::{Deserialize, Serialize};
 use tiny_skia as sk;
 
+/// How a box with everything in it went from one place to another: where it was (middle and half its size), and where it is now.
+#[derive(Clone, Copy, PartialEq, Debug, Default)]
+pub struct Going { pub c0: Vec2, pub h0: Vec2, pub c: Vec2, pub half: Vec2, pub angle: f32 }
+impl Going {
+    pub fn grow(&self) -> Vec2 { self.half / self.h0 }
+    pub fn arm(&self, v: Vec2) -> Vec2 { Vec2::from_angle(self.angle).rotate(v * self.grow()) }
+    pub fn point(&self, p: Vec2) -> Vec2 { self.c + self.arm(p - self.c0) }
+    /// Where a box inside it goes. Exact unless that box stands askew and is pulled one way only.
+    pub fn frame(&self, c: Vec2, half: Vec2, angle: f32) -> (Vec2, Vec2, f32) {
+        let k = self.grow();
+        if angle == 0.0 { return (self.point(c), half * k, self.angle); }
+        let (x, y) = (Vec2::from_angle(angle) * k, Vec2::from_angle(angle).perp() * k);
+        let turned = if k.x * k.y < 0.0 { -1.0 } else { 1.0 };
+        (self.point(c), vec2(half.x * x.length(), half.y * y.length() * turned), x.to_angle() + self.angle)
+    }
+}
+
 #[derive(Clone, Copy, PartialEq, Debug, Serialize, Deserialize)]
 pub struct Node { pub p: [f32; 2], /// Handles, measured from the point itself; zero = a corner.
     pub a: [f32; 2], pub b: [f32; 2] }
@@ -176,6 +193,24 @@ impl Shape {
             for n in nodes { n.p = (c + Vec2::from(v((Vec2::from(n.p) - c0).into()))).into(); n.a = v(n.a); n.b = v(n.b); }
         }
         self.c = c.into(); self.half = half.into(); self.angle = angle;
+    }
+
+    /// Goes along with everything around it, when several layers are moved at once. Lines grow with the shape.
+    pub fn carry(&mut self, g: &Going) {
+        let k = g.grow();
+        let even = (k.x.abs() - k.y.abs()).abs() < 1e-4 * k.abs().max_element();
+        // Pulled only one way while it stands askew, a box would no longer be a box.
+        let askew = (self.angle / std::f32::consts::FRAC_PI_2).fract().abs();
+        if !even && askew.min(1.0 - askew) > 1e-4 { self.loosen(); }
+        self.width *= (k.x * k.y).abs().sqrt();
+        if let Geo::Rect { round } = &mut self.geo { *round *= k.abs().min_element(); }
+        if let Geo::Path { nodes, .. } = &mut self.geo {
+            for n in nodes { n.p = g.point(n.p.into()).into(); n.a = g.arm(n.a.into()).into(); n.b = g.arm(n.b.into()).into(); }
+            self.fit();
+            return;
+        }
+        let (c, h, a) = g.frame(self.c.into(), self.half.into(), self.angle);
+        (self.c, self.half, self.angle) = (c.into(), h.into(), a);
     }
 
     /// The box around everything it draws: x0, y0, x1, y1.

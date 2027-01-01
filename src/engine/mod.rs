@@ -7,8 +7,8 @@ pub mod parts;
 pub mod pipes;
 pub mod pool;
 
-use crate::{crew, gpu::{Gpu, MASK, RGBA, pass, view}, mesh::Mesh};
-use brush::{Brush, Path, PixelLine, Tip, Touch};
+use crate::{crew, gpu::{Gpu, MASK, RGBA, TONED, pass, view}, mesh::Mesh, vector::{Going, Shape}};
+use brush::{Way, Brush, Path, PixelLine, Tip, Touch};
 use comp::Comp;
 use doc::*;
 use glam::{Mat3, Vec2, Vec3};
@@ -49,16 +49,21 @@ impl Mirror {
 
 #[repr(C)]
 #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
-struct Dab { x: f32, y: f32, r: f32, flow: f32, angle: f32, seed: f32 }
+struct Dab { x: f32, y: f32, r: f32, flow: f32, angle: f32, seed: f32, /// Lighter or darker, mirrored, which mark.
+    extra: [f32; 3] }
 #[repr(C)]
 #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
-struct DabV { uv: [f32; 2], l: [f32; 3], d: [f32; 4], turn: [f32; 2] }
+struct DabV { uv: [f32; 2], l: [f32; 3], d: [f32; 4], turn: [f32; 2], extra: [f32; 3] }
 #[repr(C)]
 #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
 struct DabU { size: [f32; 2], tip: u32, grain: f32, hard: f32, round: f32, pad: [f32; 2] }
 #[repr(C)]
 #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
-struct CommitU { ink: [f32; 4], size: [f32; 2], pat_scale: f32, pat_turn: f32, pat_size: [f32; 2], opacity: f32, mode: u32, sel: u32, pattern: u32, wrap: u32, pad: u32 }
+struct CommitU { ink: [f32; 4], size: [f32; 2], pat_scale: f32, pat_turn: f32, pat_size: [f32; 2], opacity: f32, mode: u32, sel: u32, pattern: u32, wrap: u32, look: u32, vary: f32, pad: [f32; 3] }
+
+/// One mark of a brush that strews them: where it lies next to the line (x along the picture, y down it), and how.
+#[derive(Clone, Copy)]
+struct Mark { off: Vec2, r: f32, flow: f32, angle: f32, seed: f32, tone: f32, flip: bool, tip: Tip }
 
 /// How the model is looked at while someone paints on it.
 #[derive(Clone, Copy, Debug)]
@@ -89,6 +94,91 @@ struct Stroke {
     smear: Option<Smear>,
     any: bool,
     on_model: bool,
+    /// How far along the stroke the last mark is, in pixels of the picture, and what comes next at which place.
+    run: f32,
+    next: f32,
+    from: f32,
+    gap: f32,
+    /// Two strokes of the same brush strew differently.
+    salt: u32,
+    /// A brush that looks along its stroke has to wait until there is a direction.
+    waits: Option<Touch>,
+    bend: [f32; 2],
+    was: Vec2,
+}
+impl Mark {
+    fn extra(self, mirrored: bool) -> [f32; 3] { [self.tone, if self.flip != mirrored { -1.0 } else { 1.0 }, self.tip as u32 as f32] }
+    fn dab(self, p: Vec2, x: CopyTurn) -> Dab { Dab { x: p.x, y: p.y, r: self.r, flow: self.flow, angle: x.angle(self.angle), seed: self.seed, extra: self.extra(x.x != x.y) } }
+}
+/// What a brush leaves at one place of its stroke, and how far the next place is. `None` while it is still
+/// unknown which way the stroke goes.
+fn strew(s: &mut Stroke, t: Touch, r: f32, flow: f32) -> Option<(Vec<Mark>, f32)> {
+    use std::f32::consts::{PI, TAU};
+    let b = s.brush;
+    let way = b.tip.way();
+    if way == Way::Along && s.last.is_none() { (s.last, s.waits) = (Some(t.at), Some(t)); return None; }
+    (s.last, s.waits) = (Some(t.at), None);
+    s.run += s.gap;
+    let n = s.count;
+    s.count += 1;
+    let salt = s.salt;
+    let rnd = |k: u32| { let mut h = (n.wrapping_mul(0x9E37_79B1)) ^ (k.wrapping_add(1).wrapping_mul(0x85EB_CA77)) ^ salt.wrapping_mul(0xC2B2_AE3D); h ^= h >> 15; h = h.wrapping_mul(0x2C1B_3C6D); h ^= h >> 12; h = h.wrapping_mul(0x297A_2D39); h ^= h >> 15; h as f32 / u32::MAX as f32 };
+    let (dir, mut out) = (Vec2::from_angle(s.angle), vec![]);
+    let side = dir.perp();
+    let step = match b.tip {
+        Tip::Vine => {
+            let stem = (r * 0.085).max(0.6);
+            let off = side * (s.run / (b.size * 0.65).max(1.0)).sin() * r * 0.14;
+            out.push(Mark { off, r: stem, flow, angle: s.angle, seed: 0.0, tone: -0.55, flip: false, tip: Tip::Dot });
+            if s.run >= s.next {
+                s.next = s.run + r * (0.42 + 0.3 * rnd(0));
+                s.bend[0] = if s.bend[0] > 0.0 { -1.0 } else { 1.0 };
+                let (lr, a) = (r * 0.5 * (1.0 - b.uneven * rnd(1)), s.angle + s.bend[0] * (0.7 + 0.55 * rnd(2)));
+                out.push(Mark { off: off + Vec2::from_angle(a) * lr * 0.96, r: lr, flow, angle: a, seed: rnd(3), tone: rnd(4) * 2.0 - 1.0, flip: s.bend[0] < 0.0, tip: Tip::Leaf });
+            }
+            (stem * 0.6).max(0.5)
+        }
+        Tip::Bolt => {
+            let small = (r * 0.1).max(0.5);
+            let mut dab = |off: Vec2, r: f32| out.push(Mark { off, r, flow: 1.0, angle: 0.0, seed: 0.0, tone: 0.0, flip: false, tip: Tip::Bolt });
+            let way = |k: u32| (0.2 + 1.3 * rnd(k)) * r * 1.05;
+            if s.run >= s.next {
+                (s.from, s.next) = (s.next, s.next + r * (1.2 + 3.2 * rnd(0) * rnd(20)));
+                let was = s.bend[1];
+                s.bend = [was, if was > 0.0 { -way(1) } else { way(1) }];
+                // Now and then a thinner arm leaves from the corner.
+                if n > 0 && rnd(2) < 0.28 {
+                    let out_ = if was > 0.0 { 1.0 } else { -1.0 };
+                    let mut at = side * was; let mut a = s.angle + out_ * (0.5 + 0.5 * rnd(3));
+                    let parts = 2 + (rnd(4) * 2.0) as u32;
+                    for p in 0..parts {
+                        let long = r * (0.9 + 1.2 * rnd(5 + p));
+                        let mut gone = 0.0;
+                        while gone < long { let w = r * 0.62 * (1.0 - 0.8 * (p as f32 + gone / long) / parts as f32); let d = (w * 0.14).max(0.4); gone += d; at += Vec2::from_angle(a) * d; dab(at, w); }
+                        a += out_ * if p % 2 == 0 { -1.0 } else { 1.0 } * (0.5 + 0.7 * rnd(9 + p));
+                    }
+                }
+            }
+            let k = ((s.run - s.from) / (s.next - s.from).max(1e-3)).clamp(0.0, 1.0);
+            let here = side * (s.bend[0] + (s.bend[1] - s.bend[0]) * k);
+            // Where the bolt runs steeply the places lie far apart; fill in between.
+            if n > 0 { let was = s.was - dir * s.gap; let m = (was.distance(here) / (r * 0.12).max(0.5)).ceil().min(200.0); for i in 1..m as u32 { dab(was.lerp(here, i as f32 / m), r); } }
+            s.was = here;
+            dab(here, r);
+            small
+        }
+        tip => {
+            let stray = (rnd(0).sqrt() * b.stray * r * 2.0, rnd(1) * TAU);
+            let base = match way { Way::Along => s.angle, Way::Up => if tip == Tip::Hatch { -0.9 } else { 0.0 }, Way::Any => rnd(2) * TAU };
+            let flip = tip.flips() && rnd(3) < 0.5;
+            let angle = base + (rnd(4) - 0.5) * TAU * b.twist + if flip && way == Way::Up { PI } else { 0.0 };
+            let seed = match tip { Tip::Chain => (n % 2) as f32, _ => rnd(5) };
+            out.push(Mark { off: Vec2::from_angle(stray.1) * stray.0, r: r * (1.0 - b.uneven * rnd(6)), flow, angle, seed, tone: rnd(7) * 2.0 - 1.0, flip, tip });
+            (r * 2.0 * b.spacing * if b.stray > 0.0 { 0.65 + 0.7 * rnd(8) } else { 1.0 }).max(0.5)
+        }
+    };
+    s.gap = step;
+    Some((out, step))
 }
 struct Smear { wet: wgpu::Texture, amount: f32, last: Option<Vec2>, marks: Vec<(Vec2, Vec2, f32, f32)>, laid: Vec<bool> }
 
@@ -120,8 +210,11 @@ pub struct Engine {
 }
 
 /// A part of a layer that is being moved, turned or stretched.
-struct Lift { layer: u32, base: Rc<Vec<Cel>>, pic: wgpu::Texture, rect: [f32; 4], before: State, shown: Vec<bool>, /// Where it lies now: middle, half its size, turn.
-    now: (Vec2, Vec2, f32) }
+struct Lift { pieces: Vec<Piece>, /// All the layers that go along, empty ones too.
+    layers: Vec<u32>, rect: [f32; 4], before: State, now: Going }
+/// What is taken up from one layer.
+struct Piece { layer: u32, rect: [f32; 4], what: Taken }
+enum Taken { Paint { base: Rc<Vec<Cel>>, pic: wgpu::Texture }, Shapes(Rc<Vec<Shape>>), Sticker(Rc<Sticker>) }
 
 pub const STEPS: usize = 300;
 
@@ -311,7 +404,7 @@ impl Engine {
 
     /// Ink through a mask into tiles. Mode: 0 paint, 1 erase, 2 only over existing paint, 3 keep only what is under the mask.
     #[allow(clippy::too_many_arguments)]
-    fn ink(&mut self, mask: &wgpu::Texture, ink: &Ink, opacity: f32, mode: u32, tiles: &[usize], base: &[Cel], cels: &mut Vec<Cel>, fresh: &mut HashMap<usize, TileRef>, use_sel: bool) {
+    fn ink(&mut self, mask: &wgpu::Texture, look: (u32, f32), ink: &Ink, opacity: f32, mode: u32, tiles: &[usize], base: &[Cel], cels: &mut Vec<Cel>, fresh: &mut HashMap<usize, TileRef>, use_sel: bool) {
         if tiles.is_empty() { return; }
         let sel = if use_sel { self.chosen() } else { None };
         let wrap = self.state.mesh.is_some();
@@ -325,7 +418,7 @@ impl Engine {
                 (p.scale, [fit(self.state.w as f32, w * p.scale) / p.scale, fit(self.state.h as f32, h * p.scale) / p.scale])
             } else { (p.scale, [w, h]) }
         });
-        let u = CommitU { ink: [ink.color[0], ink.color[1], ink.color[2], 1.0], size: [self.state.w as f32, self.state.h as f32], pat_scale: scale, pat_turn: ink.pattern.as_ref().map_or(0.0, |p| p.angle), pat_size: size, opacity, mode, sel: sel.is_some() as u32, pattern: ink.pattern.as_ref().map_or(0, |p| 1 + p.tinted as u32), wrap: wrap as u32, pad: 0 };
+        let u = CommitU { ink: [ink.color[0], ink.color[1], ink.color[2], 1.0], size: [self.state.w as f32, self.state.h as f32], pat_scale: scale, pat_turn: ink.pattern.as_ref().map_or(0.0, |p| p.angle), pat_size: size, opacity, mode, sel: sel.is_some() as u32, pattern: ink.pattern.as_ref().map_or(0, |p| 1 + p.tinted as u32), wrap: wrap as u32, look: look.0, vary: look.1, pad: [0.0; 3] };
         // Old tiles may have to come back to the card first, which can move the pool.
         for &i in tiles { self.pool.code(&base[i]); }
         for &i in tiles { let t = fresh.entry(i).or_insert_with(|| self.pool.fresh()).clone(); self.pool.slot(&t); }
@@ -395,8 +488,9 @@ impl Engine {
         let l = self.state.layer().unwrap();
         let mode = match mode { Mode::Erase => 1, Mode::Paint if l.lock => 2, _ => 0 };
         let (w, h) = (self.state.w, self.state.h);
-        if self.mask.as_ref().is_none_or(|m| m.width() != w || m.height() != h) {
-            self.mask = Some(self.gpu.texture(w, h, 1, 1, 1, MASK, U::RENDER_ATTACHMENT | U::TEXTURE_BINDING));
+        let form = if brush.tip.stamped() { TONED } else { MASK };
+        if self.mask.as_ref().is_none_or(|m| m.width() != w || m.height() != h || m.format() != form) {
+            self.mask = Some(self.gpu.texture(w, h, 1, 1, 1, form, U::RENDER_ATTACHMENT | U::TEXTURE_BINDING));
         }
         let mut e = self.gpu.encoder();
         { let v = view(self.mask.as_ref().unwrap()); pass(&mut e, &[(&v, Some([0.0; 4]))], None); }
@@ -406,7 +500,7 @@ impl Engine {
             amount, last: None, marks: vec![], laid: vec![false; self.state.count()],
         });
         let base = self.state.layer().unwrap().cels.clone();
-        self.stroke = Some(Stroke { layer, path: Path::new(brush.steady), brush, ink, mode, mirror: self.mirror, pixels: vec![], base, fresh: HashMap::new(), flat: vec![], solid: vec![], runs: vec![], touched: vec![false; self.state.count()], last: None, angle: 0.0, count: 0, before, smear, any: false, on_model: false });
+        self.stroke = Some(Stroke { layer, path: Path::new(brush.steady), brush, ink, mode, mirror: self.mirror, pixels: vec![], base, fresh: HashMap::new(), flat: vec![], solid: vec![], runs: vec![], touched: vec![false; self.state.count()], last: None, angle: 0.0, count: 0, before, smear, any: false, on_model: false, run: 0.0, next: 0.0, from: 0.0, gap: 0.0, salt: self.edits as u32 % 9973, waits: None, bend: [0.0; 2], was: Vec2::ZERO });
     }
 
     /// The hand moved, on the flat picture. Places are in pixels of the picture.
@@ -441,6 +535,11 @@ impl Engine {
             sm.last = Some(t.at);
             return (r * 0.12).max(1.0);
         }
+        if s.brush.tip.look() == 1 || s.brush.tip == Tip::Bolt {
+            let Some((marks, step)) = strew(s, t, r, flow) else { return 1.0 };
+            for m in &marks { copies(s.mirror, c, t.at + m.off, |_, p, x| self.put(s, m.dab(p, x))); }
+            return step;
+        }
         s.last = Some(t.at);
         copies(s.mirror, c, t.at, |n, p, x| self.lay(s, n, p, r, flow, |a| x.angle(a)));
         step
@@ -452,19 +551,19 @@ impl Engine {
                 while s.pixels.len() <= n { s.pixels.push(PixelLine::default()); }
                 let mut cells = vec![];
                 s.pixels[n].to(p.x.floor() as i32, p.y.floor() as i32, &mut cells);
-                for (x, y) in cells { self.put(s, Dab { x: x as f32 + 0.5, y: y as f32 + 0.5, r: 0.5, flow, angle: 0.0, seed: 0.0 }); }
+                for (x, y) in cells { self.put(s, Dab { x: x as f32 + 0.5, y: y as f32 + 0.5, r: 0.5, flow, angle: 0.0, seed: 0.0, extra: [0.0; 3] }); }
                 return;
             }
             // Even widths sit on a corner of the grid, odd ones on the middle of a pixel.
             let q = if d as i32 % 2 == 0 { p.round() } else { p.floor() + 0.5 };
-            self.put(s, Dab { x: q.x, y: q.y, r: d * 0.5 - 0.01, flow, angle: 0.0, seed: 0.0 });
+            self.put(s, Dab { x: q.x, y: q.y, r: d * 0.5 - 0.01, flow, angle: 0.0, seed: 0.0, extra: [0.0; 3] });
             return;
         }
         s.count += 1;
         let seed = (s.count as f32 * 0.618_034).fract();
         let angle = match s.brush.tip { Tip::Flat => turn(0.7), Tip::Spray => seed * std::f32::consts::TAU, _ => turn(s.angle) };
         let seed = if s.brush.tip == Tip::Bristle { 0.37 } else { seed };
-        self.put(s, Dab { x: p.x, y: p.y, r, flow, angle, seed });
+        self.put(s, Dab { x: p.x, y: p.y, r, flow, angle, seed, extra: [0.0; 3] });
     }
     fn put(&self, s: &mut Stroke, d: Dab) {
         let (w, h) = (self.state.w as f32, self.state.h as f32);
@@ -515,24 +614,39 @@ impl Engine {
             return ((r * 0.12).max(1.0) * on_screen).max(0.5);
         }
         if let Some(l) = s.last && l.distance_squared(t.at) > 0.04 { s.angle = (t.at - l).to_angle(); }
+        if s.brush.tip.look() == 1 || s.brush.tip == Tip::Bolt {
+            // Distances along the stroke are counted on the picture, as everywhere else.
+            let flow = s.brush.strength(t.p);
+            let Some((marks, step)) = strew(s, t, r, flow) else { return 1.0 };
+            for d in &marks { self.solid(s, &m, tri, at, d.r / k, d.flow, eye, Some(*d)); }
+            if s.mirror.x {
+                let c = m.middle();
+                let flip = |p: Vec3| Vec3::new(2.0 * c - p.x, p.y, p.z);
+                if let Some((tri, q, d)) = m.nearest(flip(at)) && d < r / k * 1.5 {
+                    let e = Eye { pos: flip(eye.pos), dir: Vec3::new(-eye.dir.x, eye.dir.y, eye.dir.z), ortho: eye.ortho, flip: !eye.flip };
+                    for d in &marks { self.solid(s, &m, tri, q, d.r / k, d.flow, e, Some(*d)); }
+                }
+            }
+            return (step * on_screen).max(0.35);
+        }
         s.last = Some(t.at);
         s.count += 1;
         let world = r / k;
         let step = (step * on_screen).max(0.35);
         let flow = s.brush.strength(t.p);
-        self.solid(s, &m, tri, at, world, flow, eye);
+        self.solid(s, &m, tri, at, world, flow, eye, None);
         if s.mirror.x {
             let c = m.middle();
             let flip = |p: Vec3| Vec3::new(2.0 * c - p.x, p.y, p.z);
             if let Some((tri, q, d)) = m.nearest(flip(at)) && d < world * 1.5 {
                 let e = Eye { pos: flip(eye.pos), dir: Vec3::new(-eye.dir.x, eye.dir.y, eye.dir.z), ortho: eye.ortho, flip: !eye.flip };
-                self.solid(s, &m, tri, q, world, flow, e);
+                self.solid(s, &m, tri, q, world, flow, e, None);
             }
         }
         step
     }
     #[allow(clippy::too_many_arguments)]
-    fn solid(&self, s: &mut Stroke, m: &Mesh, tri: usize, at: Vec3, r: f32, flow: f32, eye: Eye) {
+    fn solid(&self, s: &mut Stroke, m: &Mesh, tri: usize, at: Vec3, r: f32, flow: f32, eye: Eye, mark: Option<Mark>) {
         let size = Vec2::new(self.state.w as f32, self.state.h as f32);
         let k = m.density(tri, size);
         let n = m.face_normal(tri);
@@ -557,6 +671,9 @@ impl Engine {
         let seed = (s.count as f32 * 0.618_034).fract();
         let angle = match s.brush.tip { Tip::Flat => 0.7, Tip::Spray => seed * std::f32::consts::TAU, Tip::Pixel => 0.0, _ => s.angle };
         let seed = if s.brush.tip == Tip::Bristle { 0.37 } else { seed };
+        let (angle, seed, extra) = mark.map_or((angle, seed, [0.0; 3]), |m| (m.angle, m.seed, m.extra(false)));
+        // The mark lies beside the line.
+        let at = mark.map_or(at, |m| at + (t * m.off.x - b * m.off.y) * (r / m.r.max(1e-6)));
         let turn = [angle.cos(), angle.sin()];
         let d = [r * k, flow, seed, 1.0];
         let reach = r * if s.brush.tip == Tip::Pixel { 1.5 } else { 1.0 } + 1.5 / k.max(1e-6);
@@ -578,7 +695,7 @@ impl Engine {
             let start = s.solid.len() as u32;
             for j in 0..3 {
                 let q = c[j] - at;
-                s.solid.push(DabV { uv: (uv[j] * size).into(), l: (Vec3::new(q.dot(t), -q.dot(b), q.dot(n)) * k).into(), d, turn });
+                s.solid.push(DabV { uv: (uv[j] * size).into(), l: (Vec3::new(q.dot(t), -q.dot(b), q.dot(n)) * k).into(), d, turn, extra });
             }
             let area = ((uv[1] - uv[0]) * size).perp_dot((uv[2] - uv[0]) * size).abs() * 0.5;
             let part = (rect[2] - rect[0]) * (rect[3] - rect[1]);
@@ -610,14 +727,14 @@ impl Engine {
             let g = &self.gpu;
             let mut p = pass(&mut e, &[(&v, None)], None);
             if !s.flat.is_empty() {
-                let pipe = if s.brush.build { self.pipes.dab_add() } else { self.pipes.dab_max() };
+                let pipe = if s.brush.tip.stamped() { self.pipes.dab_over() } else if s.brush.build && s.brush.tip.look() == 0 { self.pipes.dab_add() } else { self.pipes.dab_max() };
                 p.set_pipeline(pipe);
                 p.set_bind_group(0, &g.group(&pipe.get_bind_group_layout(0), &[u.as_entire_binding()]), &[]);
                 p.set_vertex_buffer(0, g.vertices(&s.flat).slice(..));
                 p.draw(0..4, 0..s.flat.len() as u32);
             }
             if !s.solid.is_empty() {
-                let pipe = if s.brush.build { self.pipes.model_add() } else { self.pipes.model_max() };
+                let pipe = if s.brush.tip.stamped() { self.pipes.model_over() } else if s.brush.build && s.brush.tip.look() == 0 { self.pipes.model_add() } else { self.pipes.model_max() };
                 p.set_pipeline(pipe);
                 p.set_bind_group(0, &g.group(&pipe.get_bind_group_layout(0), &[u.as_entire_binding()]), &[]);
                 p.set_vertex_buffer(0, g.vertices(&s.solid).slice(..));
@@ -634,7 +751,7 @@ impl Engine {
         let tiles: Vec<usize> = s.touched.iter_mut().enumerate().filter_map(|(i, t)| std::mem::take(t).then_some(i)).filter(|i| (s.mode == 0 || !s.base[*i].is_empty()) && self.selected(*i)).collect();
         let Some(i) = self.state.index(s.layer) else { return };
         let mut cels = (*self.state.layers[i].cels).clone();
-        self.ink(mask, &s.ink, s.brush.opacity, s.mode, &tiles, &s.base, &mut cels, &mut s.fresh, true);
+        self.ink(mask, (s.brush.tip.look(), s.brush.vary), &s.ink, s.brush.opacity, s.mode, &tiles, &s.base, &mut cels, &mut s.fresh, true);
         Rc::make_mut(&mut self.state.layers[i]).cels = Rc::new(cels);
     }
     /// Whether the picked part, if there is one, reaches into a tile.
@@ -715,11 +832,12 @@ impl Engine {
         if tail && !s.on_model {
             let mut path = s.path.clone();
             path.end(&mut |t| self.mark_flat(&mut s, t));
+            if let Some(t) = s.waits.take() { self.mark_flat(&mut s, t); }
         }
         for mut l in std::mem::take(&mut s.pixels) {
             let mut c = vec![];
             l.end(&mut c);
-            for (x, y) in c { let flow = s.brush.strength(1.0); self.put(&mut s, Dab { x: x as f32 + 0.5, y: y as f32 + 0.5, r: 0.5, flow, angle: 0.0, seed: 0.0 }); }
+            for (x, y) in c { let flow = s.brush.strength(1.0); self.put(&mut s, Dab { x: x as f32 + 0.5, y: y as f32 + 0.5, r: 0.5, flow, angle: 0.0, seed: 0.0, extra: [0.0; 3] }); }
         }
         self.stroke = Some(s);
         self.stroke_flush();
@@ -733,6 +851,7 @@ impl Engine {
         if let Some(mut s) = self.stroke.take() {
             let mut path = s.path.clone();
             path.end(&mut |t| self.mark_model(&mut s, t, eye, aim));
+            if let Some(t) = s.waits.take() { self.mark_model(&mut s, t, eye, aim); }
             self.stroke = Some(s);
         }
         self.stroke_finish(false);
@@ -764,7 +883,7 @@ impl Engine {
             for y in y0..y1 { for v in &mask[(y * w + x0) as usize..(y * w + x1) as usize] { all &= *v == 255; any |= *v > 0; } }
             if all && plain { cels[i] = Cel::Solid(byte(ink.color)); } else if all && mode == 1 && opacity >= 1.0 && self.state.sel.is_none() { cels[i] = Cel::Empty; } else if any { tiles.push(i); }
         }
-        self.ink(&t, ink, opacity, mode, &tiles, &l.cels, &mut cels, &mut HashMap::new(), true);
+        self.ink(&t, (0, 0.0), ink, opacity, mode, &tiles, &l.cels, &mut cels, &mut HashMap::new(), true);
         self.state.layer_mut().unwrap().cels = Rc::new(cels);
         self.did(label, before);
     }
@@ -778,8 +897,40 @@ impl Engine {
         self.finish();
         let l = self.state.layer()?.clone();
         if !matches!(l.kind, Kind::Paint) { return None; }
-        let before = self.state.clone();
-        let px = self.layer_pixels(&l);
+        let p = self.grab(&l)?;
+        Some(self.hold(vec![l.id], vec![p], self.state.clone()))
+    }
+    /// Takes up several layers at once, with their masks: paint, shapes and flat stickers. Inside a selection only paint moves.
+    pub fn lift_all(&mut self, ids: &[u32]) -> Option<[f32; 4]> {
+        self.finish();
+        let s = self.state.clone();
+        let goes: Vec<Rc<Layer>> = s.layers.iter().filter(|l| ids.contains(&l.mask_of.unwrap_or(l.id))).cloned().collect();
+        let mut pieces = vec![];
+        for l in &goes {
+            pieces.extend(match &l.kind {
+                Kind::Paint => self.grab(l),
+                Kind::Vector(v) if s.sel.is_none() => around(v.iter().map(|s| { let b = s.bounds(); [b[0] + 1.0, b[1] + 1.0, b[2] - 1.0, b[3] - 1.0] })).map(|rect| Piece { layer: l.id, rect, what: Taken::Shapes(v.clone()) }),
+                Kind::Sticker(k) if s.sel.is_none() && let Place::Flat { x, y, w, h, angle } = k.place => {
+                    let (_, b, _) = placing(Vec2::new(x, y), Vec2::new(w, h), angle, Vec2::ONE);
+                    Some(Piece { layer: l.id, rect: [b[0] + 1.0, b[1] + 1.0, b[2] - 1.0, b[3] - 1.0], what: Taken::Sticker(k.clone()) })
+                }
+                _ => None,
+            });
+        }
+        if pieces.is_empty() { return None; }
+        Some(self.hold(goes.iter().map(|l| l.id).collect(), pieces, s))
+    }
+    fn hold(&mut self, layers: Vec<u32>, pieces: Vec<Piece>, before: State) -> [f32; 4] {
+        // The box goes around what can be seen; masks and hidden layers only when there is nothing else.
+        let seen = |p: &&Piece| before.index(p.layer).is_some_and(|i| { let l = &before.layers[i]; l.visible && l.mask_of.is_none() });
+        let rect = around(pieces.iter().filter(seen).map(|p| p.rect)).or_else(|| around(pieces.iter().map(|p| p.rect))).unwrap();
+        self.lift = Some(Lift { layers, pieces, rect, before, now: Going::default() });
+        self.place_lift(Vec2::new((rect[0] + rect[2]) * 0.5, (rect[1] + rect[3]) * 0.5), Vec2::new(rect[2] - rect[0], rect[3] - rect[1]) * 0.5, 0.0, true);
+        rect
+    }
+    /// The picked paint of one layer as a picture, and what stays behind.
+    fn grab(&mut self, l: &Layer) -> Option<Piece> {
+        let px = self.layer_pixels(l);
         let (w, h) = (self.state.w as usize, self.state.h as usize);
         let sel = self.state.sel.clone();
         let pick = sel.as_ref().map(|s| &s.px[..]);
@@ -817,11 +968,7 @@ impl Engine {
             }
         });
         let rect = [x0 as f32, y0 as f32, x1 as f32, y1 as f32];
-        let mut shown = vec![];
-        self.state.tiles_in(rect, &mut shown);
-        self.lift = Some(Lift { layer: l.id, base, pic, rect, before, shown, now: Default::default() });
-        self.place_lift(Vec2::new((rect[0] + rect[2]) * 0.5, (rect[1] + rect[3]) * 0.5), Vec2::new(rect[2] - rect[0], rect[3] - rect[1]) * 0.5, 0.0, true);
-        Some(rect)
+        Some(Piece { layer: l.id, rect, what: Taken::Paint { base, pic } })
     }
     pub fn lifted(&self) -> bool { self.lift.is_some() }
     /// Puts a pasted picture on a new layer and takes it up.
@@ -839,37 +986,59 @@ impl Engine {
         // What was copied here goes back to where it was.
         let corner = match at { Some(a) if k == 1.0 => Vec2::new(a[0] as f32, a[1] as f32), _ => (c - half * k).round() };
         let rect = [corner.x, corner.y, corner.x + w as f32 * k, corner.y + h as f32 * k];
-        let mut shown = vec![];
-        self.state.tiles_in(rect, &mut shown);
-        self.lift = Some(Lift { layer: l.id, base: l.cels.clone(), pic, rect, before, shown, now: Default::default() });
+        self.lift = Some(Lift { layers: vec![l.id], pieces: vec![Piece { layer: l.id, rect, what: Taken::Paint { base: l.cels.clone(), pic } }], rect, before, now: Going::default() });
         self.place_lift(corner + half * k, half * k, 0.0, k == 1.0);
         rect
     }
     /// Shows the part that was taken up at another place, size (half of it) and turn.
     pub fn place_lift(&mut self, c: Vec2, half: Vec2, angle: f32, crisp: bool) {
-        let Some(l) = self.lift.take() else { return };
-        let (inv, bounds, lod) = placing(c, half, angle, Vec2::new(l.pic.width() as f32, l.pic.height() as f32));
-        let mut now = vec![];
-        self.state.tiles_in(bounds, &mut now);
-        now.resize(self.state.count(), false);
-        let tiles: Vec<usize> = now.iter().enumerate().filter(|(_, n)| **n).map(|(i, _)| i).collect();
-        let mut cels = (*l.base).clone();
-        self.stamp(&l.pic, inv, 1.0, crisp, lod, &tiles, &l.base, &mut cels);
-        if let Some(y) = self.state.edit(l.layer) { y.cels = Rc::new(cels); }
-        self.lift = Some(Lift { shown: now, now: (c, half, angle), ..l });
+        let Some(mut l) = self.lift.take() else { return };
+        let [x0, y0, x1, y1] = l.rect;
+        let was = l.now;
+        let go = Going { c0: Vec2::new(x0 + x1, y0 + y1) * 0.5, h0: Vec2::new(x1 - x0, y1 - y0) * 0.5, c, half, angle };
+        for p in &l.pieces {
+            let (a, b) = (Vec2::new(p.rect[0], p.rect[1]), Vec2::new(p.rect[2], p.rect[3]));
+            match &p.what {
+                Taken::Paint { base, pic } => {
+                    let (c, half, angle) = go.frame((a + b) * 0.5, (b - a) * 0.5, 0.0);
+                    let (inv, bounds, lod) = placing(c, half, angle, Vec2::new(pic.width() as f32, pic.height() as f32));
+                    let mut now = vec![];
+                    self.state.tiles_in(bounds, &mut now);
+                    let tiles: Vec<usize> = now.iter().enumerate().filter(|(_, n)| **n).map(|(i, _)| i).collect();
+                    let mut cels = (**base).clone();
+                    self.stamp(pic, inv, 1.0, crisp, lod, &tiles, base, &mut cels);
+                    if let Some(y) = self.state.edit(p.layer) { y.cels = Rc::new(cels); }
+                }
+                _ if go == was || was == Going::default() && go.c == go.c0 && go.half == go.h0 && angle == 0.0 => {}
+                Taken::Shapes(v) => {
+                    let Some(i) = self.state.index(p.layer) else { continue };
+                    let mut new = (**v).clone();
+                    for s in &mut new { s.carry(&go); }
+                    let mut only = vec![];
+                    if let Kind::Vector(old) = &self.state.layers[i].kind { for s in old.iter().chain(&new) { self.state.tiles_in(s.bounds(), &mut only); } }
+                    only.resize(self.state.count(), false);
+                    let mut cels = (*self.state.layers[i].cels).clone();
+                    crate::vector::raster(&self.pool, &self.state, &new, &mut cels, Some(&only));
+                    let y = Rc::make_mut(&mut self.state.layers[i]);
+                    (y.kind, y.cels) = (Kind::Vector(Rc::new(new)), Rc::new(cels));
+                }
+                Taken::Sticker(s) => {
+                    let mut s = (**s).clone();
+                    if let Place::Flat { x, y, w, h, angle } = s.place { let (c, q, a) = go.frame(Vec2::new(x, y), Vec2::new(w, h), angle); s.place = Place::Flat { x: c.x, y: c.y, w: q.x, h: q.y, angle: a }; }
+                    if let Some(y) = self.state.edit(p.layer) { y.kind = Kind::Sticker(Rc::new(s)); }
+                    self.draw_sticker(p.layer);
+                }
+            }
+        }
+        l.now = go;
+        self.lift = Some(l);
     }
     /// Puts the part down where it is, or back where it was.
     pub fn drop_lift(&mut self, keep: bool) {
         let Some(l) = self.lift.take() else { return };
         if !keep { self.state = l.before; return; }
-        let _ = &l.shown;
-        // A whole part was moved: the joint it turns about goes along.
-        if l.before.sel.is_none() && let Some(j) = l.before.index(l.layer).and_then(|i| l.before.layers[i].joint) {
-            let (a, b) = (Vec2::new(l.rect[0], l.rect[1]), Vec2::new(l.rect[2], l.rect[3]));
-            let (c, half, angle) = l.now;
-            let q = (Vec2::from(j) - (a + b) * 0.5) / ((b - a) * 0.5) * half;
-            if let Some(y) = self.state.edit(l.layer) { y.joint = Some((c + Vec2::from_angle(angle).rotate(q)).into()); }
-        }
+        // Whole parts were moved: the joints they turn about go along.
+        if l.before.sel.is_none() { for &id in &l.layers { if let Some(j) = l.before.index(id).and_then(|i| l.before.layers[i].joint) && let Some(y) = self.state.edit(id) { y.joint = Some(l.now.point(j.into()).into()); } } }
         self.state.sel = None;
         self.did("Move", l.before);
     }
@@ -1020,6 +1189,11 @@ pub fn cels_from(pool: &Pool, st: &State, px: &[u8]) -> Vec<Cel> {
     }).into_iter().map(|l| pool.from_look(l)).collect()
 }
 
+/// One rectangle around several.
+fn around(all: impl Iterator<Item = [f32; 4]>) -> Option<[f32; 4]> {
+    let r = all.filter(|r| r[2] > r[0] && r[3] > r[1]).reduce(|a, b| [a[0].min(b[0]), a[1].min(b[1]), a[2].max(b[2]), a[3].max(b[3])])?;
+    Some([r[0].floor(), r[1].floor(), r[2].ceil(), r[3].ceil()])
+}
 /// From a place on the picture back to 0..1 on what is laid there; the box around it; which smaller copy to use.
 fn placing(c: Vec2, half: Vec2, angle: f32, pic: Vec2) -> (Mat3, [f32; 4], f32) {
     let half = Vec2::new(if half.x.abs() < 0.5 { 0.5 } else { half.x }, if half.y.abs() < 0.5 { 0.5 } else { half.y });

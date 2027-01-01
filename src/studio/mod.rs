@@ -10,6 +10,7 @@ pub mod ply;
 pub mod refs;
 pub mod scene;
 pub mod settings;
+pub mod several;
 pub mod symmetry;
 
 use crate::{engine::{Engine, Ink, Mirror, Mode, Pattern, brush::Brush, doc::*}, gpu::Gpu, i18n::tr, mesh::Mesh, stock, view::{Camera, Look, Sheet, View}};
@@ -128,6 +129,7 @@ pub struct Studio {
     /// The box around the part that was taken up.
     pub frame: Option<Frame>,
     pub shape: Option<usize>,
+    with: several::With,
     pub nodes: bool,
     /// The point of it that was pressed last.
     pub node: Option<usize>,
@@ -188,7 +190,7 @@ impl Studio {
         let mut s = Self {
             engine: Engine::new(gpu.clone(), 1, 1), view: View::new(&gpu, format), gpu, doc: None, tool: Tool::Brush, before_tool: None,
             sheet: Sheet::default(), cam: Camera::default(), sheet_to: None, cam_to: None, sheet_area: None, space_area: None, scale: 1.0, hand: hand::Hand::default(),
-            pattern: None, mask_gray: 0.0, spare: (false, None), frame: None, shape: None, nodes: false, node: None, armed: None, stickers: vec![], patterns: vec![], toasts: vec![], dialog: None, jobs: vec![], saving: false, news, tell: tell.clone(), wake: wake.clone(),
+            pattern: None, mask_gray: 0.0, spare: (false, None), frame: None, shape: None, with: Default::default(), nodes: false, node: None, armed: None, stickers: vec![], patterns: vec![], toasts: vec![], dialog: None, jobs: vec![], saving: false, news, tell: tell.clone(), wake: wake.clone(),
             kept: Default::default(), rescues: files::Rescue::left_over(), link: crate::link::Link::new(tell, wake), quit: false, class: None, zen: false, light: 0.0, wire: false, owners: None, plain_cache:None, again: None, thumbs: Default::default(), watch: Instant::now(), waiting: vec![], stir: false, refs: Default::default(), tracing: false, quick: None, guide: Default::default(), block: None, grown: None, gradient_draft: None, cutting: None, cut_ask: None, cut_count: 0, hidden: None, copied: None, set,
         };
         s.load_library();
@@ -284,6 +286,13 @@ impl Studio {
         self.frame = None;
         self.again = None;
     }
+    /// Takes a brush from the rack into the hand.
+    pub fn take_brush(&mut self, i: usize) {
+        let was = self.set.kind;
+        if was != i { self.set.brush_last.retain(|k| *k != was && *k != i); self.set.brush_last.insert(0, was); self.set.brush_last.truncate(crate::ui::brushes::LAST + 1); }
+        self.set.kind = i;
+        self.go(Tool::Brush);
+    }
     pub fn brush(&self) -> &Brush { match self.tool { Tool::Eraser => &self.set.eraser, Tool::Blend => &self.set.smear, _ => &self.set.brushes[self.set.kind] } }
     pub fn brush_mut(&mut self) -> &mut Brush { match self.tool { Tool::Eraser => &mut self.set.eraser, Tool::Blend => &mut self.set.smear, _ => &mut self.set.brushes[self.set.kind] } }
     pub fn shut_quick(&mut self) { if let Some(q) = &mut self.quick { q.shut.get_or_insert_with(Instant::now); } }
@@ -331,6 +340,13 @@ impl Studio {
 
     // ---- looking ----
 
+    /// The picture as in a mirror, only on the screen: mistakes stand out when a drawing is seen the other way round.
+    pub fn flip_view(&mut self) {
+        self.sheet_to = None;
+        let s = &mut self.sheet;
+        (s.flip, s.pan.x, s.angle) = (!s.flip, -s.pan.x, -s.angle);
+        if self.pane() == Pane::Model { self.set.pane = Pane::Both; }
+    }
     pub fn pane(&self) -> Pane { if self.has_model() { self.set.pane } else { Pane::Picture } }
     pub fn fit(&mut self, smooth: bool) {
         if let Some(a) = self.sheet_area { let to = Sheet { flip: self.sheet.flip, ..Sheet::fit(a, self.size(), 58.0 * self.scale) }; self.sheet_to = smooth.then_some((self.sheet, to, Instant::now())); if !smooth { self.sheet = to; } }

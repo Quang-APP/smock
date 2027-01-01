@@ -36,6 +36,20 @@ pub fn show(ui: &mut Ui, st: &mut Studio, area: Rect) {
         ui.painter().vline(x, area.y_range(), Stroke::new(1.0 + 1.5 * h, theme().line.lerp_to_gamma(theme().dim, h)));
     }
     over(ui, st, area, k);
+    if st.sheet.flip && let Some(a) = st.sheet_area { mirrored(ui, st, Rect::from_min_size(pos2(a[0] / k, a[1] / k), vec2(a[2] / k, a[3] / k))); }
+}
+/// A reminder that the picture is only seen in a mirror; a click ends it.
+fn mirrored(ui: &mut Ui, st: &mut Studio, area: Rect) {
+    let t = theme();
+    let g = ui.painter().layout_no_wrap(tr("Mirrored view").into(), font(12.0), t.text);
+    let size = vec2(g.size().x + 42.0, 28.0);
+    let r = Rect::from_min_size(pos2(area.right() - size.x - 14.0, area.bottom() - size.y - 14.0), size);
+    let b = ui.interact(r, Id::unique("mirrored"), egui::Sense::click());
+    ui.painter().rect_filled(r, 14.0, t.panel.lerp_to_gamma(t.hover, motion::ease(ui.ctx(), b.id.with("h"), b.hovered(), 0.12)));
+    icons::FLIP_VIEW.live(ui.painter(), &b, pos2(r.left() + 17.0, r.center().y), 16.0, false, t.text);
+    ui.painter().galley(pos2(r.left() + 30.0, r.center().y - g.size().y * 0.5), g, t.text);
+    b.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tr("Mirrored view")));
+    if b.on_hover_text(tr("Click or press N to see the picture the right way round again")).clicked() { st.flip_view(); }
 }
 
 fn over(ui: &mut Ui, st: &mut Studio, area: Rect, k: f32) {
@@ -264,6 +278,6 @@ fn grip_cursor(st: &Studio, g: crate::studio::hand::Grip) -> winit::cursor::Curs
     match g {
         Grip::Inside => C::Move,
         Grip::Turn => C::Alias,
-        Grip::Side(q) => { let a = st.box_now().map_or(0.0, |f| f.angle) + st.sheet.angle + q.to_angle(); match ((a / std::f32::consts::FRAC_PI_4).round() as i32).rem_euclid(4) { 0 => C::EwResize, 1 => C::NwseResize, 2 => C::NsResize, _ => C::NeswResize } }
+        Grip::Side(q) => { let a = st.box_now().map_or(0.0, |f| f.angle) + q.to_angle(); let a = if st.sheet.flip { std::f32::consts::PI - a } else { a } + st.sheet.angle; match ((a / std::f32::consts::FRAC_PI_4).round() as i32).rem_euclid(4) { 0 => C::EwResize, 1 => C::NwseResize, 2 => C::NsResize, _ => C::NeswResize } }
     }
 }

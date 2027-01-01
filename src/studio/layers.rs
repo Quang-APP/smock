@@ -25,7 +25,7 @@ impl Studio {
         });
         self.again = if dragging { Some(label) } else { None };
     }
-    pub fn can_drop_layer(&self, id: u32) -> bool { self.engine.state.index(id).is_some_and(|i| self.engine.state.layers[i].mask_of.is_some() || self.engine.state.paint_count() > 1) }
+    pub fn can_drop_layer(&self, id: u32) -> bool { !self.held(id) && self.engine.state.index(id).is_some_and(|i| self.engine.state.layers[i].mask_of.is_some() || self.engine.state.paint_count() > 1) }
     pub fn drop_layer(&mut self, id: u32) {
         if !self.can_drop_layer(id) { return; }
         self.settle_down(); self.shape = None; self.engine.change("Delete layer", |s| s.remove(id));
@@ -50,7 +50,8 @@ impl Studio {
     }
     pub fn pick_layer(&mut self, id: u32) {
         if self.tracing { self.go(Tool::Brush); }
-        if self.engine.state.active == id || self.engine.state.index(id).is_none() { return; }
+        if self.engine.state.active == id && !self.several() || self.engine.state.index(id).is_none() { return; }
+        self.with = Default::default();
         self.settle_down(); self.shape = None; self.engine.state.active = id;
         if self.editing_mask() { self.go(Tool::Brush); }
         else if self.tool == Tool::Move { self.take_up(); }
@@ -99,10 +100,11 @@ impl Studio {
     }
     pub fn can_merge(&self, id: u32) -> bool {
         let s = &self.engine.state;
-        s.index(id).is_some_and(|i| i > 0 && { let (a, b) = (&s.layers[i], &s.layers[i - 1]); matches!(b.kind, Kind::Paint) && a.adjustment().is_none() && !a.mat.on && !b.mat.on && a.blend==Blend::Normal && b.blend==Blend::Normal && !a.clip && !b.clip && a.visible && b.visible && a.group.is_none() && b.group.is_none() && a.mask_of.is_none() && b.mask_of.is_none() && s.mask_for(a.id).is_none() && s.mask_for(b.id).is_none() })
+        s.index(id).is_some_and(|i| i > 0 && { let (a, b) = (&s.layers[i], &s.layers[i - 1]); matches!(b.kind, Kind::Paint) && !a.hold && !b.hold && a.adjustment().is_none() && !a.mat.on && !b.mat.on && a.blend==Blend::Normal && b.blend==Blend::Normal && !a.clip && !b.clip && a.visible && b.visible && a.group.is_none() && b.group.is_none() && a.mask_of.is_none() && b.mask_of.is_none() && s.mask_for(a.id).is_none() && s.mask_for(b.id).is_none() })
     }
     pub fn merge(&mut self, id: u32) {
         self.settle_down();
+        if self.barred(id) { return; }
         if !self.can_merge(id) { self.say(tr("Merge requires visible normal layers without clipping, masks or materials")); return; }
         let i = self.engine.state.index(id).unwrap();
         let mut two = self.engine.state.clone();
@@ -119,6 +121,7 @@ impl Studio {
     /// Shapes or a sticker become ordinary paint.
     pub fn to_paint(&mut self, id: u32) {
         if self.engine.state.index(id).is_some_and(|i| self.engine.state.layers[i].adjustment().is_some()) { return; }
+        if self.barred(id) { return; }
         self.settle_down(); self.shape = None; self.engine.change("Convert to paint", |s| if let Some(l) = s.edit(id) { l.kind = Kind::Paint; });
     }
     pub fn set_material(&mut self, id: u32, i: Option<usize>) {
@@ -256,6 +259,7 @@ impl Studio {
     /// Changes the shapes of the layer and draws anew only where something moved.
     pub fn shapes(&mut self, label: &'static str, again: bool, f: impl FnOnce(&mut Vec<Shape>)) {
         let Some(old) = self.shapes_now().cloned() else { return };
+        if self.barred(self.engine.state.active) { return; }
         let mut new = (*old).clone();
         f(&mut new);
         if new == *old { return; }
@@ -269,7 +273,7 @@ impl Studio {
         self.engine.adjust(label, again, |s| if let Some(l) = s.edit(id) { l.kind = Kind::Vector(Rc::new(new)); l.cels = Rc::new(cels); });
     }
     /// Goes to a layer that holds shapes; makes one if there is none here. Answers whether it is new.
-    pub fn shape_layer(&mut self) { if self.shapes_now().is_none() { self.engine.change("New shapes", |s| { s.add(tr("Shapes")).kind = Kind::Vector(Rc::default()); }); } }
+    pub fn shape_layer(&mut self) { if self.shapes_now().is_none() || self.held(self.engine.state.active) { self.engine.change("New shapes", |s| { s.add(tr("Shapes")).kind = Kind::Vector(Rc::default()); }); } }
     pub fn add_shape(&mut self, s: Shape) { self.shape_layer(); self.shapes("Shape", false, |v| v.push(s)); self.shape = self.shapes_now().map(|v| v.len() - 1); }
     pub fn shape_now(&self) -> Option<&Shape> { self.shapes_now()?.get(self.shape?) }
     pub fn drop_shape(&mut self) { if let Some(i) = self.shape.take() { self.nodes = false; self.shapes("Delete shape", false, |v| { if i < v.len() { v.remove(i); } }); } }
@@ -304,6 +308,7 @@ impl Studio {
     pub fn sticker_now(&self) -> Option<Rc<Sticker>> { match &self.engine.state.layer()?.kind { Kind::Sticker(s) => Some(s.clone()), _ => None } }
     pub fn sticker(&mut self, label: &'static str, again: bool, f: impl FnOnce(&mut Sticker)) {
         let Some(s) = self.sticker_now() else { return };
+        if self.barred(self.engine.state.active) { return; }
         let mut s = (*s).clone();
         f(&mut s);
         let id = self.engine.state.active;
@@ -325,6 +330,16 @@ impl Studio {
         if self.tracing { return; }
         self.engine.finish();
         self.frame = None;
+        let all = self.picks();
+        if all.len() > 1 {
+            let free: Vec<u32> = all.iter().copied().filter(|i| !self.held(*i)).collect();
+            match self.engine.lift_all(&free) {
+                Some(r) => { self.frame = Some(Frame::round(r)); if free.len() < all.len() { self.say(tr("Locked layers stay where they are")); } }
+                None => self.say(if free.is_empty() { tr("These layers are locked") } else { tr("There is nothing on these layers to move") }),
+            }
+            return;
+        }
+        if self.barred(self.engine.state.active) { return; }
         match self.engine.state.layer().map(|l| l.kind.clone()) {
             Some(Kind::Paint) => match self.engine.lift() { Some(r) => self.frame = Some(Frame::round(r)), None => self.say(tr("There is nothing on this layer to move")) },
             _ => {}
@@ -352,6 +367,7 @@ impl Studio {
     pub fn box_now(&self) -> Option<Frame> {
         if self.tracing { return self.trace().filter(|t| t.lay.visible).map(|t| Frame { c: t.lay.c.into(), half: t.lay.half.into(), angle: t.lay.angle }); }
         if self.engine.lifted() { return self.frame; }
+        if self.tool == Tool::Move && self.several() { return None; }
         if matches!(self.tool, Tool::Move | Tool::Sticker) && let Some(s) = self.sticker_now() && let Place::Flat { x, y, w, h, angle } = s.place { return Some(Frame { c: vec2(x, y), half: vec2(w, h), angle }); }
         if self.tool == Tool::Shape || self.tool == Tool::Move { let s = self.shape_now()?; return Some(Frame { c: s.c.into(), half: s.half.into(), angle: s.angle }); }
         None
@@ -372,6 +388,7 @@ impl Studio {
         if self.tool == Tool::Guide { self.drop_block(); return; }
         if self.tracing { self.drop_trace(); return; }
         if self.engine.lifted() { self.engine.drop_lift(true); self.frame = None; }
+        if self.barred(self.engine.state.active) { return; }
         if self.tool == Tool::Shape && self.shape.is_some() { if self.nodes { self.delete_point(); return; } self.drop_shape(); return; }
         if self.sticker_now().is_some() { let id = self.engine.state.active; if self.engine.state.layers.len() > 1 { self.engine.change("Delete sticker", |s| s.remove(id)); } return; }
         if !matches!(self.engine.state.layer().map(|l| &l.kind), Some(Kind::Paint)) { return; }
