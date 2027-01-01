@@ -6,13 +6,15 @@ pub(super) struct PlainCache {key:(u64,u64,u32),px:Arc<[u8]>}
 
 /// The pixels that hang together with one and look like it. 255 inside, less on the soft edge.
 /// `across`: pixels that touch on the model though they lie apart in the picture.
-fn flood(px: &[u8], w: usize, h: usize, x: usize, y: usize, tol: f32, tiling: bool, soft: bool, allowed: Option<&dyn Fn(usize) -> bool>, across: &[[usize; 2]]) -> Vec<u8> {
+/// `gap`: an opening in a line that is no wider than this many pixels counts as closed.
+fn flood(px: &[u8], w: usize, h: usize, x: usize, y: usize, tol: f32, gap: u32, tiling: bool, soft: bool, allowed: Option<&dyn Fn(usize) -> bool>, across: &[[usize; 2]]) -> Vec<u8> {
     let of = |i: usize| -> [i32; 4] { let p = &px[i * 4..i * 4 + 4]; [p[0] as i32, p[1] as i32, p[2] as i32, p[3] as i32] };
     let c = of(y * w + x);
     let limit = (tol * 255.0) as i32;
     let far = |i: usize| -> i32 { let p = of(i); (0..4).map(|k| (p[k] - c[k]).abs()).max().unwrap() };
     let ok = |i: usize| far(i) <= limit && allowed.is_none_or(|a| a(i));
     let mut out = vec![0u8; w * h];
+    let start = (x, y);
     let mut todo = vec![(x, y)];let(mut min_x,mut min_y,mut max_x,mut max_y)=(w,h,0usize,0usize);
     // Row by row: fast on large even areas.
     loop {
@@ -31,6 +33,7 @@ fn flood(px: &[u8], w: usize, h: usize, x: usize, y: usize, tol: f32, tiling: bo
             for i in a..=b { let k = ny * w + i; let good = out[k] == 0 && ok(k); if good && !open { todo.push((i, ny)); } open = good; }
         }
     }
+    if gap > 0 && !tiling && across.is_empty() && max_x > min_x && max_y > min_y { seal(&mut out, w, [min_x, min_y, max_x, max_y], start, gap); }
     if soft && max_x>min_x && max_y>min_y {
         // A marked fringe is 160, not an interior 255, so it cannot spread.
         // Scan only the occupied bounds plus one pixel; no full-size mask clone.
@@ -40,6 +43,61 @@ fn flood(px: &[u8], w: usize, h: usize, x: usize, y: usize, tol: f32, tiling: bo
         }}
     }
     out
+}
+
+/// Keeps the part of a filled area that holds one pixel and that is not reached through narrow places only.
+/// Where two wide parts meet in an opening, the border runs through its narrowest place. An area that is narrow all
+/// over stays as it is.
+fn seal(out: &mut [u8], w: usize, [x0, y0, x1, y1]: [usize; 4], (sx, sy): (usize, usize), gap: u32) {
+    let (bw, bh) = (x1 - x0, y1 - y0);
+    let on: Vec<bool> = (0..bw * bh).map(|i| out[(y0 + i / bw) * w + x0 + i % bw] == 255).collect();
+    // How far it is to the nearest line, in thirds of a pixel. The edge of the picture is no line.
+    const FAR: u16 = u16::MAX - 8;
+    let most = (gap * 3 + 3).div_ceil(2) as u16;
+    let mut d: Vec<u16> = on.iter().map(|o| if *o { FAR } else { 0 }).collect();
+    // Around the box there is only what was not filled, or the edge of the picture.
+    let h = out.len() / w;
+    let (wall_l, wall_t, wall_r, wall_b) = (x0 > 0, y0 > 0, x1 < w, y1 < h);
+    for y in 0..bh { for x in 0..bw {
+        let i = y * bw + x;
+        if d[i] == 0 { continue; }
+        let mut v = d[i];
+        if x > 0 { v = v.min(d[i - 1] + 3); } else if wall_l { v = v.min(3); }
+        if y > 0 { v = v.min(d[i - bw] + 3); if x > 0 { v = v.min(d[i - bw - 1] + 4); } if x + 1 < bw { v = v.min(d[i - bw + 1] + 4); } } else if wall_t { v = v.min(3); }
+        d[i] = v.min(FAR);
+    } }
+    for y in (0..bh).rev() { for x in (0..bw).rev() {
+        let i = y * bw + x;
+        if d[i] == 0 { continue; }
+        let mut v = d[i];
+        if x + 1 < bw { v = v.min(d[i + 1] + 3); } else if wall_r { v = v.min(3); }
+        if y + 1 < bh { v = v.min(d[i + bw] + 3); if x + 1 < bw { v = v.min(d[i + bw + 1] + 4); } if x > 0 { v = v.min(d[i + bw - 1] + 4); } } else if wall_b { v = v.min(3); }
+        d[i] = v.min(FAR);
+    } }
+    // Each wide part gets a number, then all of them grow into the narrow places, the widest of these first.
+    let mut part = vec![0u32; bw * bh];
+    let near = |i: usize| { let (x, y) = (i % bw, i / bw); [(x > 0).then(|| i - 1), (x + 1 < bw).then(|| i + 1), (y > 0).then(|| i - bw), (y + 1 < bh).then(|| i + bw)].into_iter().flatten() };
+    let mut rest: Vec<Vec<u32>> = vec![vec![]; most as usize + 1];
+    let (mut n, mut todo) = (0, vec![]);
+    for s in 0..d.len() {
+        if d[s] <= most || part[s] != 0 { continue; }
+        n += 1;
+        part[s] = n; todo.push(s);
+        while let Some(i) = todo.pop() {
+            for j in near(i) { if part[j] != 0 || d[j] == 0 { continue; } if d[j] > most { part[j] = n; todo.push(j); } else { part[j] = n; rest[d[j] as usize].push(j as u32); } }
+        }
+    }
+    if n < 2 { return; }
+    for level in (1..rest.len()).rev() {
+        let mut k = 0;
+        while k < rest[level].len() {
+            let i = rest[level][k] as usize; k += 1;
+            for j in near(i) { if part[j] == 0 && d[j] != 0 { part[j] = part[i]; let to = (d[j] as usize).min(level); rest[to].push(j as u32); } }
+        }
+    }
+    let keep = part[(sy - y0) * bw + sx - x0];
+    if keep == 0 { return; }
+    for (i, p) in part.iter().enumerate() { if on[i] && *p != keep { out[(y0 + i / bw) * w + x0 + i % bw] = 0; } }
 }
 
 /// How much of each pixel lies inside a closed line.
@@ -110,10 +168,13 @@ impl Studio {
                 // Gutters between the pieces belong to nobody: a fill stays on the surface.
                 let on = own.as_ref().map(|o| { let o = o.clone(); let inside = o[y * w + x] != u32::MAX; move |i: usize| (o[i] != u32::MAX) == inside });
                 let across = match (&self.engine.state.mesh, t) { (Some(m), Some(_)) => m.joints(w as u32, h as u32), _ => vec![] };
-                Some(flood(&px, w, h, x, y, self.set.tolerance, self.engine.state.tiling, !self.crisp(), on.as_ref().map(|f| f as &dyn Fn(usize) -> bool), &across))
+                Some(flood(&px, w, h, x, y, self.set.tolerance, self.gap(), self.engine.state.tiling, !self.crisp(), on.as_ref().map(|f| f as &dyn Fn(usize) -> bool), &across))
             }
         }
     }
+    /// Openings in lines that a fill does not run through. On a model, in a repeating picture and for hard pixels it goes by the pixels alone.
+    fn gap(&self) -> u32 { if self.seals() { (self.set.gap.round() as u32).min(self.engine.state.w.max(self.engine.state.h) / 20) } else { 0 } }
+    pub fn seals(&self) -> bool { !self.has_model() && !self.engine.state.tiling && !self.crisp() }
     pub fn fill_at(&mut self, at: Vec2, erase: bool) {
         if !self.engine.state.active_visible(){self.say(tr("This layer is hidden. Show it or pick another one"));return;}
         if self.engine.state.layer().is_some_and(|l| l.adjustment().is_some()) { self.say(tr("Choose a paint layer, or edit the adjustment's mask.")); return; }
@@ -189,15 +250,54 @@ mod tests {
         let (w, h) = (16, 16);
         let mut px = vec![255u8; w * h * 4];
         for y in 0..h { px[(y * w + 8) * 4] = 0; }
-        let m = flood(&px, w, h, 2, 2, 0.1, false, false, None, &[]);
+        let m = flood(&px, w, h, 2, 2, 0.1, 0, false, false, None, &[]);
         assert_eq!(m.iter().filter(|v| **v == 255).count(), 8 * 16);
         // Across the edge of a repeating picture it reaches the other side.
-        let m = flood(&px, w, h, 2, 2, 0.1, true, false, None, &[]);
+        let m = flood(&px, w, h, 2, 2, 0.1, 0, true, false, None, &[]);
         assert_eq!(m.iter().filter(|v| **v == 255).count(), 15 * 16);
         // Over a joint of the model it goes on behind the line.
-        let m = flood(&px, w, h, 2, 2, 0.1, false, false, None, &[[7 * w + 7, 3 * w + 12]]);
+        let m = flood(&px, w, h, 2, 2, 0.1, 0, false, false, None, &[[7 * w + 7, 3 * w + 12]]);
         assert_eq!(m.iter().filter(|v| **v == 255).count(), 15 * 16);
-        let m = flood(&px, w, h, 2, 2, 0.1, false, true, None, &[]);
+        let m = flood(&px, w, h, 2, 2, 0.1, 0, false, true, None, &[]);
         assert_eq!(m[8], 160);
+    }
+    /// A white picture with black lines.
+    fn drawn(w: usize, h: usize, black: impl Fn(usize, usize) -> bool) -> Vec<u8> { (0..w * h).flat_map(|i| if black(i % w, i / w) { [0, 0, 0, 255] } else { [255; 4] }).collect() }
+    #[test]
+    fn a_fill_does_not_run_through_a_small_opening() {
+        let (w, h) = (120, 90);
+        // A box of lines two pixels thick, with an opening of five pixels on the right.
+        let px = drawn(w, h, |x, y| (20..80).contains(&x) && (20..70).contains(&y) && !((22..78).contains(&x) && (22..68).contains(&y)) && !(x >= 78 && (40..45).contains(&y)));
+        let count = |gap| flood(&px, w, h, 30, 30, 0.1, gap, false, false, None, &[]).iter().filter(|v| **v == 255).count();
+        let inside = 56 * 46;
+        assert!(count(0) > inside * 2, "without it the colour runs out");
+        assert!(count(4) > inside * 2, "an opening wider than asked stays open");
+        for gap in [6, 10, 20] { let n = count(gap); assert!((inside..=inside + 2 * 5 + 3).contains(&n), "{gap}: {n}"); }
+        // From outside it stops there as well, and the two never overlap.
+        let out = flood(&px, w, h, 2, 2, 0.1, 8, false, false, None, &[]);
+        let inn = flood(&px, w, h, 30, 30, 0.1, 8, false, false, None, &[]);
+        assert!(out.iter().zip(&inn).all(|(a, b)| *a == 0 || *b == 0));
+        assert!((0..w * h).all(|i| px[i * 4] == 0 || out[i] == 255 || inn[i] == 255), "nothing is left between them");
+    }
+    #[test]
+    fn a_large_picture_is_filled_at_once() {
+        let (w, h) = (4096, 4096);
+        let px = drawn(w, h, |x, y| x % 512 < 4 && y % 1024 > 9 || y % 700 < 4);
+        let t = std::time::Instant::now();
+        let m = flood(&px, w, h, 100, 100, 0.1, 20, false, true, None, &[]);
+        let n = m.iter().filter(|v| **v == 255).count();
+        assert!((340_000..370_000).contains(&n), "{n}");
+        println!("4096 x 4096: {:?}", t.elapsed());
+    }
+    #[test]
+    fn corners_and_narrow_shapes_are_filled_to_the_end() {
+        // A wedge that ends in a point, and a strip that is narrower than the opening it would close.
+        let (w, h) = (120, 60);
+        let px = drawn(w, h, |x, y| (y as i32 - 30).unsigned_abs() as usize * 4 > x);
+        let all = px.chunks_exact(4).filter(|c| c[0] == 255).count();
+        for at in [(110, 30), (1, 30)] { let m = flood(&px, w, h, at.0, at.1, 0.1, 12, false, false, None, &[]); assert_eq!(m.iter().filter(|v| **v == 255).count(), all); }
+        let px = drawn(w, h, |_, y| !(20..26).contains(&y));
+        let m = flood(&px, w, h, 50, 22, 0.1, 20, false, false, None, &[]);
+        assert_eq!(m.iter().filter(|v| **v == 255).count(), 6 * w);
     }
 }

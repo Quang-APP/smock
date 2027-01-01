@@ -32,6 +32,8 @@ pub struct Settings {
     pub recent: Vec<Recent>,
     pub fill: FillKind,
     pub tolerance: f32,
+    /// A fill takes an opening in a line up to this many pixels for closed.
+    pub gap: f32,
     pub gradient_kind: GradientKind,
     pub gradient_fade: bool,
     pub gradient_start_alpha: f32,
@@ -70,7 +72,7 @@ impl Default for Settings {
             lang: Lang::En, dark: true, calm: false, brushes: stock::BRUSHES.iter().map(|b| b.brush).collect(), kind: 0,
             eraser: Brush { size: 40.0, thin: 0.3, hard: 0.9, ..Brush::new(Tip::Round, 40.0) }, smear: Brush { hard: 0.4, thin: 0.6, faint: 0.3, steady: 0.2, ..Brush::new(Tip::Round, 60.0) }, smear_by: 0.7,
             color: f([232, 78, 62]), other: f([40, 38, 46]), last: vec![], palette: stock::PALETTE.map(f).to_vec(), recent: vec![],
-            fill: FillKind::Area, tolerance: 0.12, gradient_kind: GradientKind::Linear, gradient_fade:false, gradient_start_alpha:1.0, gradient_end_alpha:1.0, gradient_mask_end:1.0, sel: SelKind::Rect, shape: ShapeKind::Rect, shape_fill: true, shape_line: false, shape_width: 8.0, material_new: true, shape_round: 0.0, shape_sides: 5,
+            fill: FillKind::Area, tolerance: 0.12, gap: 12.0, gradient_kind: GradientKind::Linear, gradient_fade:false, gradient_start_alpha:1.0, gradient_end_alpha:1.0, gradient_mask_end:1.0, sel: SelKind::Rect, shape: ShapeKind::Rect, shape_fill: true, shape_line: false, shape_width: 8.0, material_new: true, shape_round: 0.0, shape_sides: 5,
             pane: Pane::Both, split: 0.56, side_split: 0.51, look: Look::Lit, press: 1.0, pen: PenButton::View, material_open: false, window: None, large: false, blender: false, refs_width: 320.0, boards: None, refs_hint: true,
         }
     }
@@ -93,7 +95,7 @@ impl Settings {
             if let Ok(value) = serde_json::from_value(value.clone()) { s.$f = value; }
         })* }; }
         read!(lang, dark, calm, brushes, kind, eraser, smear, smear_by, color, other, last, palette,
-            blender, recent, fill, tolerance, gradient_kind, gradient_fade, gradient_start_alpha,
+            blender, recent, fill, tolerance, gap, gradient_kind, gradient_fade, gradient_start_alpha,
             gradient_end_alpha, gradient_mask_end, sel, shape, shape_fill, shape_line, shape_width,
             material_new, shape_round, shape_sides, pane, split, side_split, look, press, pen,
             material_open, window, large, refs_width, boards, refs_hint);
@@ -103,6 +105,7 @@ impl Settings {
         s.kind = s.kind.min(s.brushes.len() - 1);
         s.split = s.split.clamp(0.2, 0.8);
         s.side_split = if s.side_split.is_finite() { s.side_split.clamp(0.15, 0.85) } else { d.side_split };
+        s.gap = if s.gap.is_finite() { s.gap.clamp(0., 60.) } else { d.gap };
         s.gradient_start_alpha = s.gradient_start_alpha.clamp(0.,1.);
         s.gradient_end_alpha = s.gradient_end_alpha.clamp(0.,1.);
         s.gradient_mask_end = s.gradient_mask_end.clamp(0.,1.);

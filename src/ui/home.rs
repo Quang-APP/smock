@@ -17,7 +17,9 @@ pub fn show(ui: &mut Ui, st: &mut Studio, shelf: &mut Shelf) {
             ui.label(egui::RichText::new(tr("What will you paint today?")).font(bold(30.0)));
             ui.add_space(8.0);
             // Something was left behind by a crash: that comes first.
-            for (i, r) in st.rescues.iter().enumerate() {
+            let more = Id::unique("older-rescues");
+            let few = if ui.data(|d| d.get_temp::<bool>(more)).unwrap_or(false) { st.rescues.len() } else { 2 };
+            for (i, r) in st.rescues.iter().enumerate().take(few) {
                 let (b, _) = ui.allocate_exact_size(vec2(w, 56.0), Sense::hover());
                 ui.painter().rect_filled(b, 13.0, t.raised);
                 RECENT.paint(ui.painter(), pos2(b.left() + 26.0, b.center().y), 20.0, false, t.text);
@@ -27,6 +29,7 @@ pub fn show(ui: &mut Ui, st: &mut Studio, shelf: &mut Shelf) {
                 if button(&mut u, None, tr("Restore"), true).clicked() { do_ = Some(Box::new(move |s| s.restore(i))); }
                 if button(&mut u, None, tr("Discard"), false).clicked() { do_ = Some(Box::new(move |s| s.forget(i))); }
             }
+            if st.rescues.len() > few && button(ui, None, tr("Show the older ones too"), false).clicked() { ui.data_mut(|d| d.insert_temp(more, true)); }
             // A board came before there was a picture: it goes with the next one.
             if st.refs.waiting && let Some(b) = &st.refs.board {
                 let (r, _) = ui.allocate_exact_size(vec2(w, 56.0), Sense::hover());

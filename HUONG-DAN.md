@@ -16,7 +16,7 @@ Bạn mới làm texture cứ theo đúng thứ tự này.
 
 1. **Cài nút vào Blender, chỉ một lần.** Trong Smock bấm **Blender** ở góc trên, rồi **Add to Blender**. Mở lại Blender nếu nó đang chạy.
 2. **Gửi nhân vật.** Trong Blender chọn các phần của nhân vật (kéo khung chọn hết cũng được), bấm **Paint in Smock** ở góc trên bên phải khung 3D. Smock tự mở. Model chưa có UV thì Smock tự trải, bạn không cần làm gì.
-3. **Đổ màu nền.** Phím `G`, chọn màu, bấm vào từng phần. **Part** đổ cả khối, **Face** đổ một mặt.
+3. **Đổ màu nền.** Phím `G`, chọn màu, bấm vào từng phần. **Part** đổ cả khối, **Face** đổ một mặt. Nét vẽ còn hở một khe nhỏ cũng không sao: **Close gaps** ở thanh trên coi khe đó như đã kín, kéo lớn hơn nếu màu vẫn tràn.
 4. **Vẽ chi tiết.** Phím `B`, vẽ thẳng lên model. Bật đối xứng bằng phím `H` để hai bên giống nhau. Nút dưới của bút hoặc chuột giữa để xoay model.
 5. **Thêm chất liệu nếu muốn.** Bấm **Material** bên phải, chọn Knit, Gold, Leather… App tạo layer mới, vẽ hoặc đổ màu lên đó là ra chất liệu đó.
 6. **Mắt, miệng, logo.** Phím `K`, chọn sticker rồi bấm lên mặt. Kéo góc để phóng to, kéo giữa để dời.

@@ -1977,3 +1977,15 @@ Không có chỗ nào bị che
 
 Show all
 Hiện tất cả
+
+Close gaps
+Khép nét hở
+
+Openings in a line up to this size count as closed, so the color does not run out
+Khe hở trên nét nhỏ hơn mức này coi như đã kín, để màu không tràn ra ngoài
+
+Off
+Tắt
+
+Show the older ones too
+Xem cả các bản cũ hơn

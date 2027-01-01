@@ -40,6 +40,8 @@ impl Rescue {
             let r = Self { file, name: String::new(), path: None, lock: None };
             match told { Some((name, path)) if r.file.exists() => out.push(Self { name, path, ..r }), _ => r.remove() }
         }
+        // The newest first.
+        out.sort_by_key(|r| std::cmp::Reverse(std::fs::metadata(&r.file).and_then(|m| m.modified()).ok()));
         out
     }
     pub fn remove(self) { let Self { file, lock, .. } = self; drop(lock); for e in [crate::brand::EXT, "json", "lock", "part"] { let _ = std::fs::remove_file(file.with_extension(e)); } }

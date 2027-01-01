@@ -284,14 +284,18 @@ fn fill(ui: &mut Ui, st: &mut Studio, shelf: &mut Shelf) {
     let mut k = st.set.fill;
     if st.has_model() { if pick(ui, &mut k, &[(FillKind::Area, tr("Same color")), (FillKind::Face, tr("Face")), (FillKind::Piece, tr("Part")), (FillKind::All, tr("All"))], 300.0) { st.set.fill = k; } }
     else { let mut all = k == FillKind::All; if pick(ui, &mut all, &[(false, tr("Same color")), (true, tr("All"))], 180.0) { st.set.fill = if all { FillKind::All } else { FillKind::Area }; } }
-    if st.set.fill == FillKind::Area || !st.has_model() && st.set.fill != FillKind::All { slide(ui, &mut st.set.tolerance, Slide { name: tr("Tolerance"), min: 0.0, max: 0.8, curve: false, show: &|v| percent(v / 0.8) }, 140.0).on_hover_text(tr("How different a color can be and still get filled")); }
+    if st.set.fill == FillKind::Area || !st.has_model() && st.set.fill != FillKind::All { slide(ui, &mut st.set.tolerance, Slide { name: tr("Tolerance"), min: 0.0, max: 0.8, curve: false, show: &|v| percent(v / 0.8) }, 140.0).on_hover_text(tr("How different a color can be and still get filled")); gaps(ui, st); }
     pattern(ui, st, shelf);
+}
+fn gaps(ui: &mut Ui, st: &mut Studio) {
+    if !st.seals() { return; }
+    slide(ui, &mut st.set.gap, Slide { name: tr("Close gaps"), min: 0.0, max: 60.0, curve: true, show: &|v| if v < 0.5 { tr("Off").to_string() } else { format!("{v:.0} px") } }, 140.0).on_hover_text(tr("Openings in a line up to this size count as closed, so the color does not run out"));
 }
 fn select(ui: &mut Ui, st: &mut Studio) {
     for (k, i, n) in [(SelKind::Rect, SELECT, "Rectangle"), (SelKind::Lasso, LASSO, "Lasso"), (SelKind::Wand, WAND, "Magic wand")] { if tool(ui, i, st.set.sel == k, 32.0, &format!("{}\n{}", tr(n), tr("Shift adds, Alt subtracts"))).clicked() { st.set.sel = k; } }
     if st.set.sel == SelKind::Wand {
         if st.has_model() { let mut k = if st.set.fill == FillKind::All { FillKind::Piece } else { st.set.fill }; if pick(ui, &mut k, &[(FillKind::Area, tr("Same color")), (FillKind::Face, tr("Face")), (FillKind::Piece, tr("Part"))], 230.0) { st.set.fill = k; } }
-        if st.set.fill == FillKind::Area || !st.has_model() { slide(ui, &mut st.set.tolerance, Slide { name: tr("Tolerance"), min: 0.0, max: 0.8, curve: false, show: &|v| percent(v / 0.8) }, 140.0); }
+        if st.set.fill == FillKind::Area || !st.has_model() { slide(ui, &mut st.set.tolerance, Slide { name: tr("Tolerance"), min: 0.0, max: 0.8, curve: false, show: &|v| percent(v / 0.8) }, 140.0); gaps(ui, st); }
     }
     let on = st.engine.state.sel.is_some();
     ui.add_enabled_ui(on, |ui| {
